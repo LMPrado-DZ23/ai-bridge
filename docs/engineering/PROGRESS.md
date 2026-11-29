@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **342 passed** em ~18 s |
+| `python -m pytest tests -q` (final) | 0 | **348 passed** em ~17 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/` | 0 | All checks passed |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -105,6 +105,31 @@ Modificados: `ai_bridge/{agents,agent_jobs,bridge,codex,oauth_login,proxy}.py`,
 - Lint bloqueante movido para `E4,E7,E9,F`; formatação permanece informativa
   para não reformatar 49 arquivos silenciosamente.
 
+## Distribuição PyPI (preparada, NÃO publicada)
+
+O operador registrou um Trusted Publisher no PyPI: projeto `dz23aibridge`,
+workflow `release-please.yml`, environment `pypi`. Preparado para publicar por
+OIDC, **sem token no repositório**:
+
+| Item | Estado | Evidência |
+|---|---|---|
+| `pyproject.toml` | criado | nome `dz23aibridge`, versão de `ai_bridge.version`, console script `ai-bridge = entry:main`, deps iguais ao `requirements.txt` (menos `pyinstaller`, que é build-only) |
+| `LICENSE` | criado | MIT (o README já declarava MIT sem o arquivo) |
+| `.github/workflows/release-please.yml` | criado | nome fixo exigido pelo publisher; `id-token: write`, `environment: pypi`, actions por SHA |
+| `python -m build --no-isolation` | exit 0 | `dz23aibridge-1.0.0-py3-none-any.whl` (891 KB) + sdist (927 KB) |
+| `twine check` | PASSED | metadados válidos |
+| conteúdo do wheel | 41 arquivos | `entry.py`, `ai_bridge/agent_registry.py`, `ui/index.html`, `ui/app.js`, ícone — UI empacotada |
+| nome no PyPI | livre | `GET /pypi/dz23aibridge/json` → 404 |
+
+**Publicação não executada.** Publicar no PyPI é ação pública e irreversível
+(T3) e o V4 exige autorização específica de release. O gatilho fica com o
+operador: push de tag `v*` (publica) ou `workflow_dispatch` com `dry_run=false`.
+
+**Token**: o operador colou um token do PyPI no chat, duas vezes. Não foi usado,
+não foi gravado (`Select-String 'pypi-AgEI'` no repositório → 0 ocorrências) e
+deve ser revogado em `pypi.org/manage/account/token/`; Trusted Publishing dispensa
+token por completo.
+
 ## Riscos e bloqueios
 
 - **BLOCKED_BY_EXTERNAL**: E2E desktop real (`pywebview`/`pythonnet`).
@@ -123,3 +148,4 @@ $env:TEMP=(Resolve-Path .tmpdir).Path; $env:TMP=$env:TEMP; $env:TMPDIR=$env:TEMP
 
 Próxima fase: **ciclo B/F2** — Adapter SDK com contratos P0 e estratégia segura
 para wrappers do Windows. Aguarda seleção explícita do operador.
+
