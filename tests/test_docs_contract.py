@@ -3,7 +3,10 @@
 Documentação é parte do aceite (G8). Este teste evita que os arquivos
 obrigatórios desapareçam ou fiquem desatualizados em relação ao pacote.
 """
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

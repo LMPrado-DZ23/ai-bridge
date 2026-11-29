@@ -1,6 +1,9 @@
 """Regression tests for Codex config safety and Responses API translation."""
 import json
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 from ai_bridge import codex, config, responses_api
 
