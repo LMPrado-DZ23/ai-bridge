@@ -33,7 +33,8 @@ Outros clientes ─────────────(OpenAI Chat)────
 - **Catálogo unificado para o Codex Desktop**: um seletor só, misturando assinaturas OAuth e API keys, com conexão/desconexão reversível
 - **Protocolos**: Anthropic Messages, OpenAI Chat Completions e OpenAI Responses, com *passthrough* de SSE sem retradução
 - **Interface em dois passos**: escolher provedor → autenticar, com prévia dos modelos e barra fixa de ações; bandeja do sistema e atalhos
-- **Testes**: 163 testes offline, sem rede e sem tocar em credenciais reais
+- **Tela Agentes (descoberta)**: encontra Codex, Claude Code, Cursor, Copilot, Gemini e OpenCode no PATH, com caminho, versão e motivo quando não pode ser usado. Execução de tarefas permanece **desativada** nesta versão; a tela reporta o que existe e o que não pode ser afirmado (instalado ≠ autenticado ≠ testado)
+- **Testes**: 305 testes offline, sem rede e sem tocar em credenciais reais
 
 <p align="center">
   <img src="docs/screen-add.png" alt="AI Bridge — assistente de provedor em 2 passos" width="820" />
@@ -80,7 +81,7 @@ python -m venv .venv
 Testes:
 
 ```bash
-python -m pytest tests -q     # 163 passed
+python -m pytest tests -q     # 305 passed
 ```
 
 ## Provedores suportados
@@ -129,8 +130,11 @@ ai_bridge/
 ├── claude_code.py  # env vars do Claude Code
 ├── claude_desktop.py # perfil do Claude Desktop
 ├── bridge.py       # API JS↔Python da interface
+├── agent_registry.py # descoberta read-only de CLIs de agente
+├── agents.py       # runner experimental (execução desligada na UI)
+├── agent_jobs.py   # store SQLite de jobs (WAL, migrações, cancelamento)
 └── ui/             # index.html, app.css, app.js
-tests/              # 163 testes offline
+tests/              # 305 testes offline
 ```
 
 ## Licença

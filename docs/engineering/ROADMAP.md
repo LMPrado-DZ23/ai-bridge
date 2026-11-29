@@ -1,0 +1,43 @@
+# ROADMAP — ciclos A/B/C e fatias UX
+
+Cada linha tem um critério de entrada verificável. Nada abaixo é promessa de
+data; é ordem de execução.
+
+## Ciclo A / UX0 — F0–F1 + descoberta read-only  ← esta sessão
+
+| Fase | Entrega | Estado |
+|---|---|---|
+| F0 | baseline, threat model, comparação main×branch | ✅ `BASELINE.md` |
+| F1 | correções P0/P1: credencial OAuth no preflight, output limitado, morte de árvore, máquina de estados, recuperação, listagem, WAL/migrações | ✅ `SECURITY_AUDIT.md` |
+| UX0 | tela **Agentes** somente leitura, acessível por teclado, estados não confundidos, erro em vez de spinner | ✅ `PROGRESS.md` |
+
+Pendências declaradas de F1 (não bloqueiam UX0, exigem F2):
+Job Object nativo no Windows (hoje `taskkill /T`), estratégia segura para
+`.cmd`/`.bat`, persistência de job com heartbeat/lease.
+
+## Ciclo B — F2–F4 + UX1/UX2
+
+| Fase | Entrega | Pré-requisito |
+|---|---|---|
+| F2 | Adapter SDK + contratos P0 (Codex, Claude Code, Cursor, Copilot, Gemini, OpenCode); resolução segura de executável nativo | DoD A/UX0 |
+| F3 | Supervisor durável: SQLite com lease/heartbeat, cancelamento confirmado, recovery, backpressure | F2 |
+| F4 | CLI (`ai-bridge doctor/agents/jobs/mcp`) + MCP stdio (`bridge_*`) | F3 |
+| UX1 | Execução/delegação E2E com aprovação humana, jobs, resultado, diff e cancelamento na UI | F2+F3 |
+| UX2 | Review/adversarial/rescue/status/result/cancel na UI e CLI/MCP | F4 |
+
+## Ciclo C — F5–F9 + UX3/UX4
+
+| Fase | Entrega |
+|---|---|
+| F5 | Context exchange portátil, review adversarial, consensus, DAG de workflows |
+| F6 | UX3: workflows/consenso, MCP manager, plugins oficiais quando existirem |
+| F7 | Gateway: ampliar provedores por interface oficial, circuit breaker, rate limit |
+| F8 | Distribuição: builds por SO, instalador, upgrade/uninstall, SBOM |
+| F9 | Auditoria final, documentação, release candidate |
+
+## Regras permanentes
+
+1. Nenhum menu decorativo: tela nova exige backend, erro tratado e teste.
+2. Execução mutável só com adaptador homologado e aprovação explícita.
+3. Sempre distinguir `installed` / `authenticated` / `connected` / `tested` / `unavailable`.
+4. Gate só passa com comando, exit code, SHA e ambiente registrados.

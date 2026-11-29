@@ -1,0 +1,71 @@
+# BASELINE — ambiente e estado de partida
+
+Registro do estado medido antes de qualquer alteração deste ciclo (UX0).
+Nada aqui é estimativa: cada linha tem o comando que a produziu.
+
+## Ambiente
+
+| Item | Valor medido | Como |
+|---|---|---|
+| OS | Windows (win32) | `sys.platform` |
+| Python | 3.12.10 | `python --version` |
+| pytest | 9.2.0 (global) | `python -m pytest --version` |
+| Node | v26.13.1 | `node --version` |
+| git | 2.56.0.windows.4 | `git --version` |
+| gh | 2.105.0, conta `LMPrado-DZ23` | `gh auth status` |
+| .NET Framework | 4.8.1 (Release 534296) | registro `NDP\v4\Full` |
+| pywebview | 6.2.1 (no venv) | `pip list` |
+| pythonnet | 3.2.1 (no venv) | `pip list` |
+
+## Repositório
+
+O material de partida era um ZIP sem histórico git (`Test-Path .git` → `False`).
+A árvore foi comparada com o remoto antes de qualquer checkout:
+
+- `git fetch origin` + `git reset --mixed origin/main` → **1 diferença**:
+  `.github/workflows/build.yml` ausente no ZIP (`git status` → ` D`).
+- Conclusão: nenhum trabalho local seria perdido. O arquivo foi restaurado
+  (`git checkout -- .github/workflows/build.yml`) e a árvore ficou limpa.
+- Checkout da branch do PR: `git checkout -B feat/agent-orchestration origin/feat/agent-orchestration`
+  → HEAD `d340341`, 5 arquivos, +167 linhas (agents.py, agent_jobs.py, docs/AGENTS.md, 2 testes).
+
+## Baseline de testes
+
+| Passo | Comando | Resultado |
+|---|---|---|
+| main (ZIP, sem git) | `python -m pytest tests -q` com `PYTHONPATH=.venv\Lib\site-packages` | **227 passed** em 10,34 s |
+| branch `feat/agent-orchestration` (`d340341`) | idem | **235 passed** em 9,39 s |
+| após UX0 | idem | **263 passed** em 9,98 s |
+
+Das 235 → 263, **28 testes são novos** (13 contrato do registry, 14 UI/contrato da tela, 1 do probe).
+Nenhum teste existente foi alterado, removido ou enfraquecido: `git diff --stat` mostra apenas
+adições nos arquivos de teste.
+
+## Falhas pré-existentes
+
+Nenhuma. A suíte estava verde em `main` e na branch antes das mudanças.
+
+## Nota de reprodução (ambiente desta máquina)
+
+Duas armadilhas que **não** são defeito do projeto e não devem ser confundidas com regressão:
+
+1. `pip install -r requirements.txt` travava no self-check de versão do pip.
+   Funciona com `PIP_DISABLE_PIP_VERSION_CHECK=1` e execução sem `--upgrade pip`.
+2. `pytest` não instalou no venv; a execução usou o `pytest` global com
+   `PYTHONPATH` apontando para `.venv\Lib\site-packages`. Python 3.12.10 nas duas pontas.
+
+## Bloqueio de ambiente registrado
+
+`python -m webview`/`pywebview` **não inicializa nesta máquina**:
+
+```
+RuntimeError: Failed to resolve Python.Runtime.Loader.Initialize from
+...\.venv\Lib\site-packages\pythonnet\runtime\Python.Runtime.dll
+```
+
+`dotnet` não existe no PATH e `PYTHONNET_RUNTIME=coreclr` falha
+("Failed to create a .NET runtime (coreclr)"). Portanto `entry.py` e os scripts
+E2E que abrem janela (`scripts/ui_form_e2e.py`, `scripts/desktop_smoke.py`,
+`scripts/agents_screen_e2e.py`) estão **BLOCKED_BY_EXTERNAL** neste ambiente.
+A tela foi validada em DOM real (Chromium/Playwright) com o payload verdadeiro do
+backend — ver `PROGRESS.md`.

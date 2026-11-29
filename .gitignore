@@ -5,3 +5,6 @@ __pycache__/
 build/
 dist/
 *.spec.bak
+.coverage
+.tmpdir/
+pytest-of-*/
