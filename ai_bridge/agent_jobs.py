@@ -35,8 +35,12 @@ class JobStore:
                 id TEXT PRIMARY KEY, agent TEXT NOT NULL,
                 state TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_epoch REAL NOT NULL DEFAULT 0)""")
+                updated_epoch REAL NOT NULL DEFAULT 0,
+                idempotency_key TEXT,
+                lease_until REAL NOT NULL DEFAULT 0)""")
             db.execute("CREATE INDEX IF NOT EXISTS jobs_state_idx ON jobs(state)")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS jobs_idem_idx "
+                       "ON jobs(idempotency_key) WHERE idempotency_key IS NOT NULL")
             db.execute("CREATE INDEX IF NOT EXISTS jobs_updated_idx ON jobs(updated_epoch)")
             self._migrate(db)
 
@@ -50,6 +54,10 @@ class JobStore:
         columns = {r[1] for r in db.execute("PRAGMA table_info(jobs)").fetchall()}
         if "updated_epoch" not in columns:
             db.execute("ALTER TABLE jobs ADD COLUMN updated_epoch REAL NOT NULL DEFAULT 0")
+        if "idempotency_key" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN idempotency_key TEXT")
+        if "lease_until" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN lease_until REAL NOT NULL DEFAULT 0")
         db.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
 
     def connect(self):
@@ -60,14 +68,24 @@ class JobStore:
         db.execute("PRAGMA foreign_keys=ON")
         return db
 
-    def create(self, agent):
+    def create(self, agent, idempotency_key=None):
+        """Cria um job `queued`. Com a mesma chave, devolve o job existente."""
         from ai_bridge.agents import COMMANDS
         if agent not in COMMANDS:
             raise ValueError("Unknown agent")
+        if idempotency_key is not None:
+            with closing(self.connect()) as db:
+                row = db.execute("SELECT id FROM jobs WHERE idempotency_key=?",
+                                 (str(idempotency_key),)).fetchone()
+                if row is not None:
+                    return str(row[0])
         job = uuid.uuid4().hex
         with closing(self.connect()) as db, db:
-            db.execute("INSERT INTO jobs(id,agent,state,updated_epoch) VALUES(?,?,'queued',?)",
-                       (job, agent, time.time()))
+            db.execute(
+                "INSERT INTO jobs(id,agent,state,updated_epoch,idempotency_key) "
+                "VALUES(?,?,'queued',?,?)",
+                (job, agent, time.time(),
+                 str(idempotency_key) if idempotency_key is not None else None))
         return job
 
     def get(self, job):
@@ -112,6 +130,52 @@ class JobStore:
         if not self.transition(job, "cancel_requested", "cancelled"):
             raise ValueError("Job is not awaiting cancellation confirmation")
         return True
+
+    def claim_next(self, lease_seconds=60.0):
+        """Move o job `queued` mais antigo para `running` e toma um lease.
+
+        A seleção e o UPDATE acontecem na mesma transação `BEGIN IMMEDIATE`,
+        então dois workers nunca pegam o mesmo job.
+        """
+        now = time.time()
+        with closing(self.connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute(
+                    "SELECT id FROM jobs WHERE state='queued' ORDER BY created LIMIT 1"
+                ).fetchone()
+                if row is None:
+                    db.rollback()
+                    return None
+                cursor = db.execute(
+                    "UPDATE jobs SET state='running', updated=CURRENT_TIMESTAMP,"
+                    " updated_epoch=?, lease_until=? WHERE id=? AND state='queued'",
+                    (now, now + float(lease_seconds), row[0]))
+                db.commit()
+                return str(row[0]) if cursor.rowcount == 1 else None
+            except Exception:
+                db.rollback()
+                raise
+
+    def heartbeat(self, job, lease_seconds=60.0):
+        """Renova o lease enquanto o worker está vivo."""
+        now = time.time()
+        with closing(self.connect()) as db, db:
+            cursor = db.execute(
+                "UPDATE jobs SET updated_epoch=?, lease_until=? "
+                "WHERE id=? AND state IN ('running','cancel_requested')",
+                (now, now + float(lease_seconds), job))
+            return cursor.rowcount == 1
+
+    def reclaim_expired(self, now=None):
+        """Jobs com lease vencido pertencem a worker morto: viram `interrupted`."""
+        moment = float(now if now is not None else time.time())
+        with closing(self.connect()) as db, db:
+            cursor = db.execute(
+                "UPDATE jobs SET state='interrupted', updated=CURRENT_TIMESTAMP,"
+                " updated_epoch=? WHERE state IN ('running','cancel_requested')"
+                " AND lease_until > 0 AND lease_until < ?", (moment, moment))
+            return cursor.rowcount
 
     def interrupt_stale(self, max_age_seconds=900):
         """Mark jobs stranded by a crash as interrupted. Returns how many."""

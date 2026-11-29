@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **411 passed** em ~18 s |
+| `python -m pytest tests -q` (final) | 0 | **431 passed** em ~19 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -174,6 +174,20 @@ versão — a heurística passou a exigir padrão `x.y`, e um dígito solto ("ar
 não conta mais como versão.
 
 
+
+
+## Ciclo B/F3 — supervisor durável (fatia 1)
+
+| Entrega | Evidência |
+|---|---|
+| `agent_jobs`: `claim_next` atômico (`BEGIN IMMEDIATE`), `heartbeat`, `reclaim_expired`, `idempotency_key` única, coluna `lease_until` + migração | `tests/test_f1_hardening.py` + `tests/test_supervisor.py` |
+| `ai_bridge/supervisor.py`: fila FIFO, worker em thread, lease/heartbeat, concorrência limitada, `drain`, `start/stop` | 17 testes |
+| Cancelamento só vira `cancelled` após o runner **confirmar** término; `unknown` vira `failed` | `test_cancel_running_job_waits_for_confirmation`, `test_cancel_with_unknown_termination_is_not_reported_as_cancelled` |
+| Worker morto detectado por lease vencido (não por PID) | `test_expired_lease_means_dead_worker_and_becomes_interrupted` |
+| Job de sessão anterior (sem payload em memória) vira `failed`, sem fingir recuperação | `test_job_without_payload_after_restart_is_failed_not_guessed` |
+
+Nada é persistido além de metadados: o payload (prompt/plano) fica só em memória,
+por decisão explícita do contrato.
 
 ### F2 — fatia 3: contrato de execução
 

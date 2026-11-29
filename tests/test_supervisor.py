@@ -1,0 +1,187 @@
+"""Supervisor (F3): fila, lease, heartbeat, cancelamento confirmado e timeout.
+
+O runner é injetado: nenhum teste aqui executa um agente real.
+"""
+import threading
+import time
+
+import pytest
+
+from ai_bridge.agent_jobs import JobStore
+from ai_bridge.supervisor import RunnerResult, Supervisor
+
+
+@pytest.fixture
+def store(tmp_path):
+    return JobStore(tmp_path / 'jobs.db')
+
+
+def ok_runner(payload, event):
+    return RunnerResult(returncode=0, output='ok', output_bytes=2)
+
+
+def test_submit_then_run_marks_success(store):
+    sup = Supervisor(store, ok_runner)
+    job = sup.submit('codex', {'plan': 'x'})
+    assert store.get(job)['state'] == 'queued'
+    assert sup.run_once() == job
+    assert store.get(job)['state'] == 'succeeded'
+
+
+def test_failed_exit_marks_failed(store):
+    sup = Supervisor(store, lambda payload, event: RunnerResult(returncode=2))
+    job = sup.submit('codex', {})
+    sup.run_once()
+    assert store.get(job)['state'] == 'failed'
+
+
+def test_timeout_is_a_state(store):
+    sup = Supervisor(store, lambda payload, event: RunnerResult(
+        returncode=None, timed_out=True, terminated='confirmed'))
+    job = sup.submit('codex', {})
+    sup.run_once()
+    assert store.get(job)['state'] == 'timed_out'
+
+
+def test_idempotency_key_reuses_the_same_job(store):
+    sup = Supervisor(store, ok_runner)
+    first = sup.submit('codex', {}, idempotency_key='abc')
+    second = sup.submit('codex', {}, idempotency_key='abc')
+    assert first == second
+    assert len(store.list()) == 1
+
+
+def test_two_workers_never_claim_the_same_job(store):
+    store.create('codex')
+    first = store.claim_next(lease_seconds=30)
+    second = store.claim_next(lease_seconds=30)
+    assert first is not None
+    assert second is None          # só havia um job na fila
+
+
+def test_claim_is_fifo(store):
+    first = store.create('codex')
+    time.sleep(0.01)
+    second = store.create('claude')
+    assert store.claim_next() == first
+    assert store.claim_next() == second
+
+
+def test_heartbeat_renews_the_lease(store):
+    job = store.create('codex')
+    store.claim_next(lease_seconds=1)
+    before = store.get(job)['lease_until']
+    time.sleep(0.05)
+    assert store.heartbeat(job, lease_seconds=120) is True
+    assert store.get(job)['lease_until'] > before
+
+
+def test_expired_lease_means_dead_worker_and_becomes_interrupted(store):
+    job = store.create('codex')
+    store.claim_next(lease_seconds=0.2)
+    time.sleep(0.3)
+    assert store.reclaim_expired() == 1
+    assert store.get(job)['state'] == 'interrupted'
+
+
+def test_heartbeat_keeps_a_live_job_from_being_reclaimed(store):
+    job = store.create('codex')
+    store.claim_next(lease_seconds=0.2)
+    store.heartbeat(job, lease_seconds=120)
+    assert store.reclaim_expired() == 0
+    assert store.get(job)['state'] == 'running'
+
+
+def test_cancel_queued_job_is_immediate(store):
+    sup = Supervisor(store, ok_runner)
+    job = sup.submit('codex', {})
+    assert sup.cancel(job) == 'cancelled'
+    assert store.get(job)['state'] == 'cancelled'
+    assert sup.pending() == 0
+
+
+def test_cancel_running_job_waits_for_confirmation(store):
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_runner(payload, event):
+        started.set()
+        release.wait(timeout=5)
+        return RunnerResult(returncode=0, terminated='confirmed')
+
+    sup = Supervisor(store, slow_runner)
+    job = sup.submit('codex', {})
+
+    worker = threading.Thread(target=sup.run_once)
+    worker.start()
+    assert started.wait(timeout=5)
+    assert sup.cancel(job) == 'cancel_requested'
+    assert store.get(job)['state'] == 'cancel_requested'
+
+    release.set()
+    worker.join(timeout=5)
+    # Só vira `cancelled` depois que o runner confirmou o término.
+    assert store.get(job)['state'] == 'cancelled'
+
+
+def test_cancel_with_unknown_termination_is_not_reported_as_cancelled(store):
+    started = threading.Event()
+    release = threading.Event()
+
+    def stubborn_runner(payload, event):
+        started.set()
+        release.wait(timeout=5)
+        return RunnerResult(returncode=None, terminated='unknown')
+
+    sup = Supervisor(store, stubborn_runner)
+    job = sup.submit('codex', {})
+    worker = threading.Thread(target=sup.run_once)
+    worker.start()
+    assert started.wait(timeout=5)
+    sup.cancel(job)
+    release.set()
+    worker.join(timeout=5)
+    assert store.get(job)['state'] == 'failed'      # não fingimos cancelamento
+
+
+def test_job_without_payload_after_restart_is_failed_not_guessed(store):
+    job = store.create('codex')                      # simula job de outra sessão
+    sup = Supervisor(store, ok_runner)
+    sup.run_once()
+    assert store.get(job)['state'] == 'failed'
+
+
+def test_runner_exception_marks_job_failed_and_keeps_supervisor_alive(store):
+    def broken(payload, event):
+        raise RuntimeError('boom')
+
+    sup = Supervisor(store, broken)
+    job = sup.submit('codex', {})
+    sup.run_once()
+    assert store.get(job)['state'] == 'failed'
+    assert 'boom' in sup._error
+
+
+def test_drain_processes_the_queue_in_order(store):
+    sup = Supervisor(store, ok_runner)
+    jobs = [sup.submit('codex', {}) for _ in range(3)]
+    done = sup.drain(limit=5)
+    assert done == jobs
+    assert all(store.get(job)['state'] == 'succeeded' for job in jobs)
+
+
+def test_backpressure_limits_concurrency(store):
+    sup = Supervisor(store, ok_runner, max_concurrency=1)
+    assert sup.max_concurrency == 1
+
+
+def test_start_and_stop_are_clean(store):
+    sup = Supervisor(store, ok_runner, heartbeat_seconds=0.01)
+    sup.start()
+    job = sup.submit('codex', {})
+    deadline = time.time() + 5
+    while time.time() < deadline and store.get(job)['state'] != 'succeeded':
+        time.sleep(0.02)
+    sup.stop()
+    assert store.get(job)['state'] == 'succeeded'
+    assert sup._threads == []

@@ -19,8 +19,8 @@ Job Object nativo no Windows (hoje `taskkill /T`), estratégia segura para
 
 | Fase | Entrega | Pré-requisito |
 |---|---|---|
-| F2 | Adapter SDK + contratos P0 (Codex, Claude Code, Cursor, Copilot, Gemini, OpenCode); resolução segura de executável nativo | DoD A/UX0 |
-| F3 | Supervisor durável: SQLite com lease/heartbeat, cancelamento confirmado, recovery, backpressure | F2 |
+| F2 | Adapter SDK: lançador seguro (shim→node/exe), capacidades por `--help`, contrato de execução | ✅ entregue para Codex e Claude; demais P0 `UNSUPPORTED` até haver CLI instalada |
+| F3 | Supervisor durável: fila, lease/heartbeat, cancelamento confirmado, recovery, idempotência — **fatia 1 entregue**; falta runner real de processo e CLI/MCP | ✅ fatia 1 |
 | F4 | CLI (`ai-bridge doctor/agents/jobs/mcp`) + MCP stdio (`bridge_*`) | F3 |
 | UX1 | Execução/delegação E2E com aprovação humana, jobs, resultado, diff e cancelamento na UI | F2+F3 |
 | UX2 | Review/adversarial/rescue/status/result/cancel na UI e CLI/MCP | F4 |
