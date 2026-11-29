@@ -8,6 +8,7 @@ Hardened in F1 (see docs/engineering/SECURITY_AUDIT.md):
 * ``list`` lets the desktop/CLI enumerate jobs;
 * SQLite runs with WAL, a busy timeout and a versioned schema.
 """
+import os
 import sqlite3
 import time
 import uuid
@@ -15,6 +16,15 @@ from contextlib import closing
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+DB_ENV = 'AI_BRIDGE_JOBS_DB'
+
+
+def default_db_path() -> Path:
+    """Caminho do banco de jobs, sobrescrevível por ambiente (testes/CLI)."""
+    override = os.environ.get(DB_ENV)
+    if override:
+        return Path(override)
+    return Path.home() / '.ai-bridge' / 'jobs.db'
 
 TRANSITIONS = {
     "queued": {"running", "cancelled"},

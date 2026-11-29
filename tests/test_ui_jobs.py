@@ -1,0 +1,86 @@
+"""Contrato da tela Tarefas (UX1): leitura, prévia e gate de execução."""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UI = ROOT / 'ai_bridge' / 'ui'
+HTML = (UI / 'index.html').read_text(encoding='utf-8')
+JS = (UI / 'app.js').read_text(encoding='utf-8')
+
+
+def _body(function: str) -> str:
+    match = re.search(rf'async function {function}\(.*?\n\}}\n', JS, re.S)
+    assert match, f'{function} não encontrada'
+    return match.group(0)
+
+
+def test_jobs_screen_exists_and_is_reachable_by_keyboard():
+    assert 'data-screen="jobs"' in HTML
+    assert re.search(r'<button id="btn-jobs"[^>]*>', HTML)
+    assert 'id="jobs-list"' in HTML
+
+
+def test_jobs_screen_is_accessible():
+    assert re.search(r'id="jobs-list"[^>]*aria-live="polite"', HTML)
+    assert re.search(r'id="jobs-error"[^>]*role="alert"', HTML)
+    assert 'aria-current' in JS
+
+
+def test_run_form_has_the_gate_visible():
+    assert re.search(r'id="btn-execute-run"[^>]*disabled', HTML)
+    assert 'id="run-preview"' in HTML
+    assert 'id="run-gate"' in HTML
+    assert 'Execução desativada' in HTML
+
+
+def test_run_form_fields_are_present():
+    for field in ('run-agent', 'run-mode', 'run-workspace', 'run-prompt', 'run-timeout'):
+        assert f'id="{field}"' in HTML, field
+    assert 'id="btn-preview-run"' in HTML
+
+
+def test_jobs_loading_is_finite_and_errors_replace_it():
+    body = _body('renderJobs')
+    assert 'aria-busy' in body
+    assert 'Lendo tarefas' in body
+    assert 'setInterval' not in body
+    assert 'jobs-error' in body
+
+
+def test_jobs_view_calls_the_backend_contract():
+    assert "api('get_jobs'" in JS
+    assert "api('cancel_job'" in JS
+    assert "api('preview_agent_run'" in JS
+
+
+def test_cancel_is_only_offered_for_cancellable_states():
+    body = _body('renderJobs')
+    assert "job.state === 'queued'" in body and "job.state === 'running'" in body
+    assert 'data-cancel' in body
+
+
+def test_preview_never_enables_execution():
+    body = _body('renderRunPreview')
+    assert 'execute.disabled = true' in body
+    assert 'execute.disabled = false' not in body
+
+
+def test_preview_shows_argv_cwd_and_limits():
+    body = _body('renderRunPreview')
+    for token in ('argv:', 'cwd:', 'timeout:', 'stdin_prompt'):
+        assert token in body, token
+
+
+def test_job_fields_are_escaped_before_innerhtml():
+    """Todo uso de dado do job passa por escHtml/jobBadge (que escapa)."""
+    body = _body('renderJobs')
+    for expr in re.findall(r'\$\{([^}]*job\.[^}]*)\}', body):
+        assert ('escHtml(' in expr) or ('jobBadge(' in expr), f'sem escape: {expr}'
+    # O id usado em data-attribute é escapado explicitamente.
+    assert 'data-cancel="${escHtml(job.id)}"' in body
+
+
+def test_job_badge_escapes_its_input():
+    match = re.search(r'function jobBadge\(.*?\n\}', JS, re.S)
+    assert match
+    assert 'escHtml(state)' in match.group(0)

@@ -15,7 +15,6 @@ Política das ferramentas (V4):
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -26,10 +25,8 @@ DEFAULT_DB_ENV = 'AI_BRIDGE_JOBS_DB'
 
 
 def jobs_db_path() -> Path:
-    override = os.environ.get(DEFAULT_DB_ENV)
-    if override:
-        return Path(override)
-    return Path.home() / '.ai-bridge' / 'jobs.db'
+    from .agent_jobs import default_db_path
+    return default_db_path()
 
 
 def _store():

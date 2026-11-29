@@ -17,7 +17,7 @@ Regras que o desenho impõe:
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .contract import LaunchPlan
@@ -125,15 +125,13 @@ def _is_within(root: Path, allowed_roots) -> bool:
     return False
 
 
-def build_request(agent: str, prompt: str, workspace, *, mode: str,
-                  consent: bool = False, allowed_roots=(), limits: Limits | None = None) -> RunRequest:
-    """Valida a intenção de execução. Não inicia nada."""
+def prepare_request(agent: str, prompt: str, workspace, *, mode: str,
+                    allowed_roots=(), limits: Limits | None = None) -> RunRequest:
+    """Valida tudo menos o consentimento — usado para pré-visualizar."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError('prompt vazio')
     if mode not in MODES:
         raise ValueError(f'modo inválido: {mode!r}')
-    if consent is not True:
-        raise PermissionError('execução exige consentimento explícito')
 
     limits = limits or Limits()
     limits.validate()
@@ -158,8 +156,18 @@ def build_request(agent: str, prompt: str, workspace, *, mode: str,
         raise PermissionError('workspace fora das raízes autorizadas')
 
     return RunRequest(agent=agent, prompt=prompt, workspace=root, mode=mode,
-                      limits=limits, consent=True,
+                      limits=limits, consent=False,
                       allowed_roots=tuple(str(item) for item in allowed_roots))
+
+
+def build_request(agent: str, prompt: str, workspace, *, mode: str,
+                  consent: bool = False, allowed_roots=(), limits: Limits | None = None) -> RunRequest:
+    """Prepara e exige consentimento explícito (execução de verdade)."""
+    request = prepare_request(agent, prompt, workspace, mode=mode,
+                              allowed_roots=allowed_roots, limits=limits)
+    if consent is not True:
+        raise PermissionError('execução exige consentimento explícito')
+    return replace(request, consent=True)
 
 
 def plan_run(request: RunRequest, launch: LaunchPlan | None, observed: dict) -> RunPlan:

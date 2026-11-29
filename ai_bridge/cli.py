@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import platform
 import sys
 from pathlib import Path
@@ -43,10 +42,8 @@ def _force_utf8() -> None:
 
 
 def jobs_db_path() -> Path:
-    override = os.environ.get(DB_ENV)
-    if override:
-        return Path(override)
-    return Path.home() / '.ai-bridge' / 'jobs.db'
+    from .agent_jobs import default_db_path
+    return default_db_path()
 
 
 def _emit(payload: dict, as_json: bool, lines: list[str]) -> None:

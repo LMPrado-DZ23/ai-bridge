@@ -7,6 +7,8 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Tela Tarefas** com fila persistente, cancelamento e prévia de execução
+  (argv/cwd/limites). Execução permanece desabilitada por política.
 - **Servidor MCP stdio** (`ai-bridge mcp serve`) com 8 ferramentas `bridge_*`,
   somente leitura por padrão e submissão bloqueada enquanto a execução está
   desligada. SDK oficial como extra opcional.

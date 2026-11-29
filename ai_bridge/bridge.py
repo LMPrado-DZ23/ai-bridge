@@ -1057,6 +1057,100 @@ class Bridge:
     def disconnect_claude(self) -> dict:
         return self.disconnect_target('claude_code')
 
+    # ── Tarefas (jobs) — leitura, cancelamento e prévia ─────────────────────
+
+    def _job_store(self):
+        from .agent_jobs import JobStore, default_db_path
+        return JobStore(default_db_path())
+
+    def get_jobs(self, limit: int = 50, state: str = None) -> dict:
+        """Fila persistente (apenas metadados: sem prompt nem saída)."""
+        from .adapters import execution
+
+        try:
+            jobs = self._job_store().list(state=state or None, limit=int(limit or 50))
+        except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, 'count': len(jobs), 'jobs': jobs,
+                'execution_enabled': execution.EXECUTION_ENABLED}
+
+    def get_job(self, job_id: str) -> dict:
+        try:
+            return {'ok': True, 'job': self._job_store().get(str(job_id))}
+        except KeyError:
+            return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
+        except Exception as exc:  # noqa: BLE001
+            return {'ok': False, 'error': str(exc)}
+
+    def cancel_job(self, job_id: str) -> dict:
+        store = self._job_store()
+        try:
+            job = store.get(str(job_id))
+        except KeyError:
+            return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
+        try:
+            return {'ok': True, 'id': job['id'], 'state': store.cancel(str(job_id))}
+        except ValueError as exc:
+            return {'ok': False, 'id': job['id'], 'state': job['state'],
+                    'error': f"não é possível cancelar job em '{job['state']}': {exc}"}
+
+    def preview_agent_run(self, agent: str, mode: str, workspace: str, prompt: str,
+                          timeout: int = 300, max_output: int = 200000) -> dict:
+        """Monta o plano de execução e **não executa**.
+
+        É o que a UI mostra antes de pedir aprovação humana: argv, cwd, limites
+        e avisos. Com a execução desligada, `blocked_reason` explica o gate.
+        """
+        from . import agent_registry
+        from .adapters import execution
+
+        try:
+            request = execution.prepare_request(
+                agent, prompt, workspace, mode=mode,
+                limits=execution.Limits(timeout_seconds=int(timeout),
+                                        max_output_bytes=int(max_output)))
+        except (ValueError, PermissionError, execution.Unsupported) as exc:
+            # Mostra quais modos existem, para a UI não oferecer opção inválida.
+            modes = {m: True for m in execution.supported_modes(str(agent))}
+            return {'ok': False, 'error': str(exc), 'modes': modes}
+
+        plan = agent_registry.launch_plan(agent)
+        caps = agent_registry.probe_capabilities(agent)
+        try:
+            run_plan = execution.plan_run(request, plan, caps.get('flags', {}))
+        except (ValueError, execution.Unsupported) as exc:
+            return {'ok': False, 'error': str(exc), 'modes': caps.get('modes', {})}
+
+        payload = run_plan.to_dict()
+        payload['ok'] = True
+        payload['prompt_bytes'] = len(prompt.encode('utf-8'))
+        payload['modes'] = caps.get('modes', {})
+        payload['blocked_reason'] = ('' if execution.EXECUTION_ENABLED
+                                     else 'execução desativada nesta versão; requer autorização local')
+        return payload
+
+    def submit_agent_run(self, agent: str, mode: str, workspace: str, prompt: str,
+                         approved: bool = False, timeout: int = 300,
+                         max_output: int = 200000) -> dict:
+        """Submeter exige aprovação humana explícita e execução habilitada."""
+        from .adapters import execution
+
+        if not execution.EXECUTION_ENABLED:
+            return {'ok': False, 'blocked': True, 'execution_enabled': False,
+                    'reason': 'execução desativada nesta versão'}
+        if approved is not True:
+            return {'ok': False, 'blocked': True,
+                    'reason': 'aprovação humana explícita é obrigatória'}
+        try:
+            request = execution.build_request(
+                agent, prompt, workspace, mode=mode, consent=True,
+                limits=execution.Limits(timeout_seconds=int(timeout),
+                                        max_output_bytes=int(max_output)))
+        except (ValueError, PermissionError, execution.Unsupported) as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': False, 'error': 'supervisor de UI ainda não ligado',
+                'cwd': str(request.workspace)}
+
     # ── Presets ──────────────────────────────────────────────────────────────
 
     def get_presets(self) -> dict:

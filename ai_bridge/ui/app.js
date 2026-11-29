@@ -64,6 +64,7 @@ function go(screen, extra) {
   else if (screen === 'monitor') renderMonitor();
   else if (screen === 'logs') renderLogs();
   else if (screen === 'agents') renderAgents();
+  else if (screen === 'jobs') renderJobs();
   renderSidebar();
 }
 
@@ -113,6 +114,12 @@ function renderSidebar() {
   if (monitorBtn) monitorBtn.classList.toggle('is-active', _currentScreen === 'monitor');
   const logsBtn = document.getElementById('btn-logs');
   if (logsBtn) logsBtn.classList.toggle('is-active', _currentScreen === 'logs');
+  const jobsBtn = document.getElementById('btn-jobs');
+  if (jobsBtn) {
+    jobsBtn.classList.toggle('is-active', _currentScreen === 'jobs');
+    if (_currentScreen === 'jobs') jobsBtn.setAttribute('aria-current', 'page');
+    else jobsBtn.removeAttribute('aria-current');
+  }
   const agentsBtn = document.getElementById('btn-agents');
   if (agentsBtn) {
     agentsBtn.classList.toggle('is-active', _currentScreen === 'agents');
@@ -492,6 +499,141 @@ async function renderAgents(force = false) {
         .filter(Boolean).join(' · ');
     });
   });
+}
+
+// ── Render: Tarefas ─────────────────────────────────────────────────────────
+
+const JOB_STATE_BADGE = {
+  queued: 'ab-badge--oauth', running: 'ab-badge--api', cancel_requested: 'ab-badge--off',
+  cancelled: 'ab-badge--off', succeeded: 'ab-badge--ok', failed: 'ab-badge--off',
+  timed_out: 'ab-badge--off', interrupted: 'ab-badge--off',
+};
+
+function jobBadge(state) {
+  const cls = JOB_STATE_BADGE[state] || 'ab-badge--off';
+  return `<span class="ab-badge ${cls}">${escHtml(state)}</span>`;
+}
+
+async function renderJobs() {
+  const list = document.getElementById('jobs-list');
+  const summary = document.getElementById('jobs-summary');
+  const errorBox = document.getElementById('jobs-error');
+  const errorMsg = document.getElementById('jobs-error-msg');
+  if (!list) return;
+
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = '<div class="ab-empty">Lendo tarefas…</div>';
+  if (errorBox) errorBox.hidden = true;
+
+  const res = await api('get_jobs', 100);
+  list.setAttribute('aria-busy', 'false');
+
+  if (!res || res.ok !== true) {
+    list.innerHTML = '<div class="ab-empty">Sem dados de tarefas.</div>';
+    if (summary) summary.innerHTML = '';
+    if (errorBox) {
+      errorBox.hidden = false;
+      if (errorMsg) errorMsg.textContent = (res && res.error) || 'Falha ao ler as tarefas.';
+    }
+    return;
+  }
+
+  const jobs = res.jobs || [];
+  const counts = jobs.reduce((acc, job) => {
+    acc[job.state] = (acc[job.state] || 0) + 1; return acc;
+  }, {});
+  if (summary) {
+    summary.innerHTML = [
+      ['Total', jobs.length],
+      ['Rodando', counts.running || 0],
+      ['Falhas', (counts.failed || 0) + (counts.timed_out || 0) + (counts.interrupted || 0)],
+    ].map(([label, value]) => `<div class="ab-stat"><span>${escHtml(String(value))}</span> <small>${escHtml(label)}</small></div>`).join('');
+  }
+
+  const navCount = document.getElementById('jobs-navcount');
+  if (navCount) navCount.textContent = String(jobs.length);
+  const navDot = document.getElementById('jobs-navdot');
+  if (navDot) navDot.className = `ab-navdot ab-navdot--${jobs.length ? 'on' : 'idle'}`;
+
+  if (jobs.length === 0) {
+    list.innerHTML = '<div class="ab-empty">Nenhuma tarefa ainda. Use a prévia abaixo para ver o que rodaria.</div>';
+    return;
+  }
+
+  list.innerHTML = jobs.map(job => {
+    const cancellable = job.state === 'queued' || job.state === 'running';
+    return `<div class="ab-provider-item">
+      <div class="ab-provider-item__icon">${escHtml((job.agent || '?').charAt(0).toUpperCase())}</div>
+      <div class="ab-provider-item__info">
+        <div class="ab-provider-item__name">${escHtml(String(job.id).slice(0, 12))} ${jobBadge(job.state)}</div>
+        <div class="ab-provider-item__sub">${escHtml(job.agent || '')} · ${escHtml(job.updated || '')}</div>
+      </div>
+      <div class="ab-provider-item__actions">
+        ${cancellable ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-cancel="${escHtml(job.id)}">Cancelar</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('[data-cancel]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const res = await api('cancel_job', btn.dataset.cancel);
+      btn.disabled = false;
+      if (res && res.ok) toast(`Cancelamento: ${res.state}`, 'success');
+      else toast((res && res.error) || 'Não foi possível cancelar.', 'error');
+      renderJobs();
+    });
+  });
+}
+
+async function renderRunPreview() {
+  const preview = document.getElementById('run-preview');
+  const gate = document.getElementById('run-gate');
+  const execute = document.getElementById('btn-execute-run');
+  if (!preview) return;
+
+  const agent = document.getElementById('run-agent')?.value || '';
+  const mode = document.getElementById('run-mode')?.value || 'delegate';
+  const workspace = document.getElementById('run-workspace')?.value || '';
+  const prompt = document.getElementById('run-prompt')?.value || '';
+  const timeout = parseInt(document.getElementById('run-timeout')?.value || '300', 10);
+
+  preview.textContent = 'Montando prévia…';
+  if (execute) execute.disabled = true;
+
+  const res = await api('preview_agent_run', agent, mode, workspace, prompt, timeout);
+  if (!res) {
+    preview.textContent = 'A prévia não respondeu. Verifique o log do aplicativo.';
+    return;
+  }
+  if (res.ok !== true) {
+    preview.textContent = res.error || 'Não foi possível montar a prévia.';
+    if (gate) gate.textContent = res.modes ? `Modos disponíveis: ${Object.keys(res.modes).join(', ')}` : '';
+    return;
+  }
+  preview.textContent = [
+    `argv: ${res.argv.join(' ')}`,
+    `cwd: ${res.cwd}`,
+    `timeout: ${res.timeout_seconds}s · saída máx: ${res.max_output_bytes} bytes`,
+    res.stdin_prompt ? 'prompt: enviado por stdin (não aparece em argv)' : 'prompt: em argv',
+    ...(res.warnings || []),
+  ].join('\n');
+  if (gate) gate.textContent = res.blocked_reason || '';
+  if (execute) {
+    execute.disabled = true;   // execução desligada nesta versão
+    execute.title = res.blocked_reason || 'Execução desativada';
+  }
+}
+
+async function populateRunAgents() {
+  const select = document.getElementById('run-agent');
+  if (!select) return;
+  const res = await api('get_agents');
+  if (!res || res.ok !== true) return;
+  const discovered = (res.agents || []).filter(a => a.state === 'discovered');
+  select.innerHTML = discovered.length
+    ? discovered.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.label)}</option>`).join('')
+    : '<option value="">nenhum agente lançável</option>';
 }
 
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
@@ -996,6 +1138,9 @@ function wireControls() {
   document.getElementById('btn-monitor')?.addEventListener('click', () => go('monitor'));
   document.getElementById('btn-logs')?.addEventListener('click', () => go('logs'));
   document.getElementById('btn-agents')?.addEventListener('click', () => go('agents'));
+  document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); });
+  document.getElementById('btn-refresh-jobs')?.addEventListener('click', () => renderJobs());
+  document.getElementById('btn-preview-run')?.addEventListener('click', () => renderRunPreview());
   document.getElementById('btn-refresh-agents')?.addEventListener('click', () => renderAgents(true));
   document.getElementById('btn-retry-agents')?.addEventListener('click', () => renderAgents(true));
   document.getElementById('btn-refresh-logs')?.addEventListener('click', () => renderLogs());

@@ -299,6 +299,21 @@ def reset_cache() -> None:
         _CACHE['at'] = 0.0
         _CACHE['payload'] = None
 
+def launch_plan(agent_id: str, *, force: bool = True, which=shutil.which):
+    """LaunchPlan do agente descoberto, ou None se não for lançável."""
+    payload = discover(force=force, which=which, probe=_probe_version)
+    entry = next((item for item in payload['agents'] if item['id'] == agent_id), None)
+    launch = (entry or {}).get('launch') or {}
+    if not entry or entry['state'] != 'discovered' or not launch.get('executable'):
+        return None
+    return LaunchPlan(
+        executable=launch['executable'],
+        extra_args=((launch.get('script') or ''),) if launch.get('via') == 'node-shim' else (),
+        via=launch.get('via', 'native'),
+        script=launch.get('script') or '',
+    )
+
+
 def probe_capabilities(agent_id: str, *, force: bool = True,
                        which=shutil.which, run=_run_capture) -> dict:
     """Verifica o que a CLI instalada oferece, lendo o `--help` real.
@@ -315,15 +330,8 @@ def probe_capabilities(agent_id: str, *, force: bool = True,
     if entry is None:  # pragma: no cover - defensivo
         return {'ok': False, 'error': f'agente ausente do payload: {agent_id}'}
 
-    plan = None
     launch = entry.get('launch') or {}
-    if entry['state'] == 'discovered' and launch.get('executable'):
-        plan = LaunchPlan(
-            executable=launch['executable'],
-            extra_args=((launch.get('script') or ''),) if launch.get('via') == 'node-shim' else (),
-            via=launch.get('via', 'native'),
-            script=launch.get('script') or '',
-        )
+    plan = launch_plan(agent_id, force=force, which=which)
 
     payload = _probe_help(plan, spec.capability_flags, run=run)
     # Modos só aparecem como disponíveis se as flags exigidas foram observadas.

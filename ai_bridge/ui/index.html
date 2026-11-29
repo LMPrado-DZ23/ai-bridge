@@ -84,6 +84,15 @@
           </div>
 
           <div class="ab-nav__group">
+            <p class="ab-nav__title">Tarefas</p>
+            <button id="btn-jobs" class="ab-navitem" type="button">
+              <span class="ab-navdot ab-navdot--idle" id="jobs-navdot"></span>
+              <span class="ab-navitem__name">Tarefas</span>
+              <span class="ab-navitem__hint" id="jobs-navcount"></span>
+            </button>
+          </div>
+
+          <div class="ab-nav__group">
             <p class="ab-nav__title">Sistema</p>
             <button id="btn-monitor" class="ab-navitem" type="button">
               <span class="ab-navdot ab-navdot--idle"></span>
@@ -219,6 +228,52 @@
           <div id="agents-list" class="ab-provider-list" aria-live="polite" aria-busy="false"></div>
 
           <p class="ab-hint">Execução de tarefas está desativada nesta versão; a tela apenas reporta o que existe e o que não pode ser afirmado.</p>
+        </section>
+
+        <!-- Screen: Jobs (tarefas) -->
+        <section data-screen="jobs" class="ab-screen" hidden>
+          <div class="ab-page-head">
+            <div>
+              <p class="ab-eyebrow">Orquestração</p>
+              <h1 class="ab-page-title">Tarefas</h1>
+              <p class="ab-page-sub">Fila persistente de execuções. A saída não é guardada; a execução está desligada nesta versão.</p>
+            </div>
+            <button id="btn-refresh-jobs" class="ab-btn ab-btn--ghost ab-btn--sm" type="button">Atualizar</button>
+          </div>
+
+          <div id="jobs-error" class="ab-callout" role="alert" hidden>
+            <strong>Não foi possível ler as tarefas</strong>
+            <p id="jobs-error-msg"></p>
+          </div>
+
+          <div id="jobs-summary" class="ab-stat-row"></div>
+          <div id="jobs-list" class="ab-provider-list" aria-live="polite" aria-busy="false"></div>
+
+          <div class="ab-card ab-run-form">
+            <h2 class="ab-label">Prévia de execução</h2>
+            <div class="ab-grid-2">
+              <label class="ab-field"><span class="ab-label">Agente</span>
+                <select id="run-agent"></select></label>
+              <label class="ab-field"><span class="ab-label">Modo</span>
+                <select id="run-mode">
+                  <option value="delegate">delegate</option>
+                  <option value="review">review</option>
+                </select></label>
+              <label class="ab-field"><span class="ab-label">Workspace (caminho local)</span>
+                <input id="run-workspace" type="text" placeholder="C:\caminho\do\repo" /></label>
+              <label class="ab-field"><span class="ab-label">Timeout (s)</span>
+                <input id="run-timeout" type="number" min="1" max="1800" value="300" /></label>
+            </div>
+            <label class="ab-field"><span class="ab-label">Prompt</span>
+              <textarea id="run-prompt" rows="3" placeholder="O que o agente deve fazer"></textarea></label>
+            <div class="ab-row">
+              <button id="btn-preview-run" class="ab-btn ab-btn--primary ab-btn--sm" type="button">Pré-visualizar</button>
+              <button id="btn-execute-run" class="ab-btn ab-btn--ghost ab-btn--sm" type="button" disabled
+                      title="Execução desativada nesta versão">Executar</button>
+            </div>
+            <div id="run-preview" class="ab-agent-caps" aria-live="polite"></div>
+            <p class="ab-hint" id="run-gate">A execução está desligada: a prévia mostra exatamente o que rodaria.</p>
+          </div>
         </section>
 
         <!-- Screen: Monitoring -->

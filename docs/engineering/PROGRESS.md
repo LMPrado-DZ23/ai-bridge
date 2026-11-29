@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **455 passed** em ~48 s (inclui interop MCP) |
+| `python -m pytest tests -q` (final) | 0 | **478 passed** em ~37 s (inclui interop MCP) |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -190,6 +190,21 @@ saída truncada sem travar o filho, prompt por stdin ausente do `argv`, timeout
 com término confirmado e cancelamento confirmado pelo supervisor.
 
 
+
+
+## Ciclo B/UX1 — tela Tarefas com prévia e gate (fatia 1)
+
+| Entrega | Evidência |
+|---|---|
+| Tela **Tarefas**: fila real, badges por estado, contagem e cancelamento só em estados canceláveis | `tests/test_ui_jobs.py` (11) + DOM real |
+| Formulário de delegação com **prévia**: agente, modo, workspace, prompt, timeout → argv/cwd/limites/avisos | DOM real: `argv: node codex.js exec -`, `prompt: enviado por stdin` |
+| Botão **Executar permanentemente desabilitado** nesta versão, com o motivo visível | `test_preview_never_enables_execution`, `test_run_form_has_the_gate_visible` |
+| `Bridge.preview_agent_run` usa `execution.prepare_request` + `plan_run` (sem consentir, sem executar) | `tests/test_bridge_jobs.py` (12) |
+| `Bridge.submit_agent_run` recusa por política e por falta de aprovação | `test_submit_is_blocked_while_execution_is_disabled`, `test_submit_requires_explicit_approval_when_enabled` |
+| `agent_jobs.default_db_path()` como fonte única (CLI, MCP e UI usavam três cópias) | refatoração + testes existentes |
+
+Nada executa: a prévia monta o plano e a submissão devolve `blocked: true`.
+Habilitar a execução continua sendo decisão explícita do operador.
 
 ## Ciclo B/F4 — MCP stdio (fatia 2)
 
