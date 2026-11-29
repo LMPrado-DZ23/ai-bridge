@@ -28,6 +28,8 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from .adapters.capabilities import probe as _probe_help
+from .adapters.contract import LaunchPlan
 from .adapters.wrappers import is_shim, resolve_launch
 
 SCHEMA = 'ai_bridge.agents/v1'
@@ -53,6 +55,8 @@ class AgentSpec:
     binaries: tuple[str, ...]
     docs: str = ''
     version_args: tuple[str, ...] = ('--version',)
+    # Candidatas: o probe só marca True se a string aparecer no --help real.
+    capability_flags: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ('win32', 'darwin', 'linux')
 
     def supports_current_platform(self) -> bool:
@@ -68,6 +72,7 @@ SPECS: tuple[AgentSpec, ...] = (
         description='CLI oficial do OpenAI Codex; executa tarefas de código em workspace.',
         binaries=('codex',),
         docs='https://developers.openai.com/codex/cli/',
+        capability_flags=('exec', 'review', 'doctor', 'mcp', '--sandbox', '--model', '--cd'),
     ),
     AgentSpec(
         id='claude',
@@ -75,6 +80,7 @@ SPECS: tuple[AgentSpec, ...] = (
         description='CLI da Anthropic; sessões de código com ferramentas locais.',
         binaries=('claude',),
         docs='https://docs.anthropic.com/en/docs/claude-code',
+        capability_flags=('-p', '--print', '--output-format', '--allowedTools', '--add-dir'),
     ),
     AgentSpec(
         id='cursor',
@@ -118,15 +124,14 @@ def _clean(text: str, limit: int = VERSION_OUTPUT_LIMIT) -> str:
     return cleaned[:limit]
 
 
-def _probe_version(executable: str, args: tuple[str, ...],
-                   timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
-    """Run ``<cli> --version`` once. Never raises; reports a typed status."""
+def _run_capture(argv, timeout: float) -> dict:
+    """Run a command with bounded output and no shell. Never raises."""
     creation_flags = 0
     if sys.platform == 'win32':
         creation_flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     try:
         completed = subprocess.run(
-            [executable, *args],
+            list(argv),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -137,23 +142,36 @@ def _probe_version(executable: str, args: tuple[str, ...],
             creationflags=creation_flags,
         )
     except subprocess.TimeoutExpired:
+        return {'status': 'timeout', 'output': '', 'returncode': None}
+    except FileNotFoundError:
+        return {'status': 'not_found', 'output': '', 'returncode': None}
+    except OSError:
+        return {'status': 'error', 'output': '', 'returncode': None}
+    return {'status': 'ok' if completed.returncode == 0 else 'error',
+            'output': completed.stdout or '', 'returncode': completed.returncode}
+
+
+def _probe_version(executable: str, args: tuple[str, ...],
+                   timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
+    """Run ``<cli> --version`` once. Never raises; reports a typed status."""
+    result = _run_capture((executable, *args), timeout)
+    status = result['status']
+    if status == 'timeout':
         return {'status': 'timeout', 'version': '',
                 'detail': f'não respondeu a {args[0]} em {timeout:g}s'}
-    except FileNotFoundError:
+    if status == 'not_found':
         return {'status': 'not_found', 'version': '', 'detail': 'executável desapareceu'}
-    except OSError as exc:
-        return {'status': 'error', 'version': '',
-                'detail': f'falha ao executar: {type(exc).__name__}'}
-    first_line = next((line for line in (completed.stdout or '').splitlines()
-                       if line.strip()), '')
+    output = result['output']
+
+    first_line = next((line for line in output.splitlines() if line.strip()), '')
     version = _clean(first_line)
-    if completed.returncode != 0:
+    if result['returncode'] not in (0, None):
         return {'status': 'error', 'version': version,
-                'detail': f'exit {completed.returncode}'}
+                'detail': f'exit {result["returncode"]}'}
     if not _VERSION_RE.search(version):
         # Muitas CLIs imprimem avisos antes da versão; procura x.y nas demais
         # linhas. Um dígito solto ("arg0") não é versão.
-        for line in (completed.stdout or '').splitlines():
+        for line in output.splitlines():
             candidate = _clean(line)
             if _VERSION_RE.search(candidate):
                 return {'status': 'ok', 'version': candidate, 'detail': ''}
@@ -279,3 +297,36 @@ def reset_cache() -> None:
     with _LOCK:
         _CACHE['at'] = 0.0
         _CACHE['payload'] = None
+
+def probe_capabilities(agent_id: str, *, force: bool = True,
+                       which=shutil.which, run=_run_capture) -> dict:
+    """Verifica o que a CLI instalada oferece, lendo o `--help` real.
+
+    Nunca habilita execução e nunca transforma declaração em capacidade: as
+    flags voltam `True` só quando aparecem no help da versão instalada.
+    """
+    spec = next((item for item in SPECS if item.id == agent_id), None)
+    if spec is None:
+        return {'ok': False, 'error': f'agente desconhecido: {agent_id}'}
+
+    entry = next((item for item in discover(force=force, which=which, probe=_probe_version)['agents']
+                  if item['id'] == agent_id), None)
+    if entry is None:  # pragma: no cover - defensivo
+        return {'ok': False, 'error': f'agente ausente do payload: {agent_id}'}
+
+    plan = None
+    launch = entry.get('launch') or {}
+    if entry['state'] == 'discovered' and launch.get('executable'):
+        plan = LaunchPlan(
+            executable=launch['executable'],
+            extra_args=((launch.get('script') or ''),) if launch.get('via') == 'node-shim' else (),
+            via=launch.get('via', 'native'),
+            script=launch.get('script') or '',
+        )
+
+    payload = _probe_help(plan, spec.capability_flags, run=run)
+    payload['agent'] = agent_id
+    payload['state'] = entry['state']
+    payload['via'] = launch.get('via')
+    payload['version'] = entry.get('version')
+    return payload

@@ -1082,6 +1082,19 @@ class Bridge:
             return {'ok': False, 'schema': agent_registry.SCHEMA,
                     'error': f'falha na descoberta de agentes: {exc}'}
 
+    def probe_agent_capabilities(self, agent_id: str) -> dict:
+        """Lê o `--help` da CLI instalada e reporta o que ela realmente oferece.
+
+        Somente leitura: execução continua desativada e flags de bypass de
+        permissão nunca são adotadas (apenas registradas).
+        """
+        from . import agent_registry
+
+        try:
+            return agent_registry.probe_capabilities(str(agent_id))
+        except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
+            return {'ok': False, 'error': f'falha ao verificar capacidades: {exc}'}
+
     # ── Descoberta automática de modelos ─────────────────────────────────────
 
     def fetch_models(self, name: str = '', base_url: str = '', api_key: str = '',

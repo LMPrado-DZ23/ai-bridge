@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **381 passed** em ~17 s |
+| `python -m pytest tests -q` (final) | 0 | **394 passed** em ~17 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -173,6 +173,18 @@ Dois achados reais corrigidos no caminho: (a) `claude.cmd` aponta para um
 versão — a heurística passou a exigir padrão `x.y`, e um dígito solto ("arg0")
 não conta mais como versão.
 
+
+### F2 — fatia 2: capacidades verificadas
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge/adapters/capabilities.py` — probe de `--help`, digest SHA-256, lista de flags proibidas | `tests/test_adapter_capabilities.py` (12) |
+| `agent_registry.probe_capabilities(id)` + flags candidatas por agente | `tests/test_adapter_capabilities.py` + descoberta real |
+| Botão **Verificar** em cada cartão (lê `--help` ao vivo, mostra ✓/✗ e bypass ignorado) | DOM real: `exec ✓ · review ✓ · … · bypass ignorado: …` |
+| `bridge.probe_agent_capabilities` (fronteira UI↔serviço) | mesmo teste de UI |
+
+Resultado real: codex e claude expõem 7 e 5 flags verificadas; as flags de
+bypass que as CLIs oferecem ficam registradas e **nunca** são adotadas.
 ## Acessibilidade e documentação (rodada 5)
 
 | Verificação | Resultado |

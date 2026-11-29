@@ -453,12 +453,42 @@ async function renderAgents(force = false) {
         <div class="ab-provider-item__sub" title="${escHtml(agent.path || '')}">${escHtml(agent.path || agent.reason || '')}</div>
         <div class="${noteClass}">${note}</div>
         <div class="ab-agent-claims">${escHtml(agentClaims(agent))}</div>
+        <div class="ab-agent-caps" data-caps="${escHtml(agent.id)}" aria-live="polite"></div>
       </div>
       <div class="ab-provider-item__actions">
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
+                data-probe="${escHtml(agent.id)}">Verificar</button>
         <span class="ab-hint">execução desativada</span>
       </div>
     </div>`;
   }).join('');
+
+  list.querySelectorAll('[data-probe]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.probe;
+      const box = list.querySelector(`[data-caps="${id}"]`);
+      btn.disabled = true;
+      if (box) box.textContent = 'Lendo --help…';
+      const res = await api('probe_agent_capabilities', id);
+      btn.disabled = false;
+      if (!box) return;
+      if (!res || res.ok !== true) {
+        box.textContent = (res && res.error) || 'Não foi possível verificar as capacidades.';
+        box.classList.add('ab-agent-note--warn');
+        return;
+      }
+      if (res.help && res.help.status !== 'ok') {
+        box.textContent = `help: ${res.help.status}`;
+        return;
+      }
+      const flags = Object.entries(res.flags || {})
+        .map(([flag, seen]) => `${escHtml(flag)} ${seen ? '✓' : '✗'}`)
+        .join(' · ');
+      const forbidden = (res.forbidden_present || []).length
+        ? ` · bypass ignorado: ${res.forbidden_present.map(escHtml).join(', ')}` : '';
+      box.textContent = `${flags}${forbidden}`;
+    });
+  });
 }
 
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.

@@ -34,8 +34,8 @@ Estado medido nesta máquina (Windows 11, Python 3.12.10) com
 
 | Agente | Descoberta | Versão | Autenticação | Execução | Evidência |
 |---|---|---|---|---|---|
-| Codex CLI | `discovered` via **node-shim** (`codex.CMD` → `codex.js`) | `codex-cli 0.171.0` | UNKNOWN | desligada | `discovery` real nesta máquina |
-| Claude Code | `discovered` via **nativo** (`claude.CMD` → `claude.exe`) | `2.1.332 (Claude Code)` | UNKNOWN | desligada | idem |
+| Codex CLI | `discovered` via **node-shim** (`codex.CMD` → `codex.js`) | `codex-cli 0.171.0` | UNKNOWN | desligada | `exec`, `review`, `doctor`, `mcp`, `--sandbox`, `--model`, `--cd` observados no `--help` real (digest `94e21bb1…`) |
+| Claude Code | `discovered` via **nativo** (`claude.CMD` → `claude.exe`) | `2.1.332 (Claude Code)` | UNKNOWN | desligada | `-p`, `--print`, `--output-format`, `--allowedTools`, `--add-dir` observados (digest `6fb1f883…`) |
 | Cursor CLI | `unavailable` (não está no PATH) | — | UNKNOWN | desligada | idem |
 | GitHub Copilot CLI | `discovered` (`copilot-shim\copilot.EXE`) | erro (`exit 127`) | UNKNOWN | desligada | idem |
 | Gemini CLI | `unavailable` | — | UNKNOWN | desligada | idem |
@@ -72,3 +72,29 @@ ambíguo (mais de um destino), `node` ausente, shim > 64 KB. Coberto por
 | Workflows / consenso | — | — | UNKNOWN (F5) |
 
 
+
+## Capacidades verificadas por versão (F2)
+
+`agent_registry.probe_capabilities(id)` lê o `--help` real da CLI instalada e
+devolve `True`/`False`/`None` por flag **declarada** — `None` quando não houve
+help. Nada é inferido de documentação ou de memória.
+
+Guard-rails testados:
+
+- flag não declarada nunca aparece no resultado (não inventamos superfície);
+- flags de bypass de permissão/sandbox (`--dangerously-skip-permissions`,
+  `--allow-dangerously-skip-permissions`, `--dangerously-bypass-approvals-and-sandbox`,
+  `--yolo`, `--full-auto`, `--no-sandbox`, `--bypass-approvals`) são **removidas**
+  das candidatas e, se a CLI as oferecer, entram apenas em `forbidden_present`;
+- `execution_enabled` é sempre `false` no payload.
+
+Medição real nesta máquina:
+
+```
+codex  help ok 6185 bytes  -> exec ✓ review ✓ doctor ✓ mcp ✓ --sandbox ✓ --model ✓ --cd ✓
+                              forbidden_present: --dangerously-bypass-approvals-and-sandbox
+claude help ok 22345 bytes -> -p ✓ --print ✓ --output-format ✓ --allowedTools ✓ --add-dir ✓
+                              forbidden_present: --allow-dangerously-skip-permissions,
+                                                  --dangerously-skip-permissions
+cursor não instalado       -> help: not_launchable, flags None
+```
