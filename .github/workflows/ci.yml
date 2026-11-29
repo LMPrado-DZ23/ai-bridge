@@ -31,6 +31,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest
           python -m pip install "tomli; python_version < '3.11'"
+      - name: Install MCP extra (interop test runs where the SDK exists)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: python -m pip install "mcp>=2,<3"
       - name: Run tests
         run: python -m pytest tests/ -q
 

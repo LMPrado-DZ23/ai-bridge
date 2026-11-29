@@ -110,6 +110,14 @@ def test_usage_error_exits_2(db):
     assert result.returncode == 2
 
 
+def test_cli_exposes_mcp_serve(db):
+    top = run_cli('--help', db=db)
+    assert 'mcp' in top.stdout
+    serve = run_cli('mcp', 'serve', '--help', db=db)
+    assert serve.returncode == 0
+    assert 'stdio' in serve.stdout.lower()
+
+
 def test_help_is_available(db):
     result = run_cli('--help', db=db)
     assert result.returncode == 0

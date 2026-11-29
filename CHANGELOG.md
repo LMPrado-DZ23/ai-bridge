@@ -7,6 +7,9 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Servidor MCP stdio** (`ai-bridge mcp serve`) com 8 ferramentas `bridge_*`,
+  somente leitura por padrão e submissão bloqueada enquanto a execução está
+  desligada. SDK oficial como extra opcional.
 - **CLI** `ai-bridge` com `doctor`, `agents list` e `jobs list/status/result/cancel`,
   saída JSON/legível, exit codes fixos e UTF-8 forçado.
 - Tela **Agentes** (descoberta somente leitura): encontra Codex, Claude Code,

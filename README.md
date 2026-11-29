@@ -100,6 +100,31 @@ ai-bridge jobs cancel <id>        # pede cancelamento
 Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado ·
 `4` bloqueado por política. A saída é sempre UTF-8 e nunca contém credenciais.
 
+## MCP (opcional)
+
+O AI Bridge pode ser consumido por qualquer cliente MCP via **stdio**:
+
+```powershell
+pip install "dz23aibridge[mcp]"
+ai-bridge mcp serve          # stdout é exclusivamente protocolo
+```
+
+Ferramentas (todas com prefixo `bridge_`):
+
+| Ferramenta | Tipo | O que faz |
+|---|---|---|
+| `bridge_health` | leitura | versão, plataforma, caminho do banco de jobs |
+| `bridge_list_agents` | leitura | agentes descobertos, com estado e versão |
+| `bridge_agent_capabilities` | leitura | flags realmente presentes no `--help` da CLI |
+| `bridge_jobs_list` | leitura | fila persistente |
+| `bridge_job_status` | leitura | estado de um job |
+| `bridge_job_result` | leitura | resultado (a saída não é persistida) |
+| `bridge_job_cancel` | mutação | pede cancelamento de um job existente |
+| `bridge_submit_job` | mutação | **bloqueado** enquanto a execução está desligada |
+
+Execução exige política local e confirmação humana — o modelo nunca autoriza a
+própria execução.
+
 ## Provedores suportados
 
 **API key / variável de ambiente**: DeepSeek, OpenAI, Anthropic, Google Gemini, Groq, Mistral,

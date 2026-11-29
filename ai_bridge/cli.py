@@ -210,6 +210,11 @@ def cmd_jobs_cancel(args) -> int:
     return EXIT_OK
 
 
+def cmd_mcp_serve(args) -> int:
+    from . import mcp_server
+    return mcp_server.main([])
+
+
 # ─── parser ────────────────────────────────────────────────────────────────
 
 def build_parser() -> argparse.ArgumentParser:
@@ -245,6 +250,13 @@ def build_parser() -> argparse.ArgumentParser:
         node.add_argument('id')
         node.add_argument('--json', action='store_true')
         node.set_defaults(func=func)
+
+    mcp = sub.add_parser('mcp', help='servidor MCP')
+    mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)
+    serve = mcp_sub.add_parser(
+        'serve', help='serve via stdio (protocolo MCP)',
+        description='Serve o AI Bridge via stdio no protocolo MCP (stdout é só protocolo).')
+    serve.set_defaults(func=cmd_mcp_serve)
 
     return parser
 

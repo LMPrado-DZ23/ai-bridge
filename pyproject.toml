@@ -35,6 +35,8 @@ dependencies = [
 [project.optional-dependencies]
 # PyInstaller é usado apenas para gerar o executável, nunca em runtime.
 build = ["pyinstaller>=6.0"]
+# Servidor MCP (opcional): quem só usa o desktop não precisa do SDK.
+mcp = ["mcp>=2,<3"]
 
 [project.scripts]
 # Sem subcomando abre o desktop; com subcomando roda a CLI (F4).

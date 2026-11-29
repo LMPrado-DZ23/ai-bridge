@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **452 passed** em ~21 s |
+| `python -m pytest tests -q` (final) | 0 | **455 passed** em ~48 s (inclui interop MCP) |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -189,6 +189,22 @@ Testes com processos Python curtos (nunca um agente de IA): sucesso, exit ≠ 0,
 saída truncada sem travar o filho, prompt por stdin ausente do `argv`, timeout
 com término confirmado e cancelamento confirmado pelo supervisor.
 
+
+
+## Ciclo B/F4 — MCP stdio (fatia 2)
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge/mcp_server.py` com SDK oficial **mcp 2.3.0** (`MCPServer`, stdio) | `tests/test_mcp_server.py` |
+| 8 ferramentas `bridge_*`: health, list_agents, agent_capabilities, jobs_list, job_status, job_result, job_cancel, submit_job | `list_tools` no cliente real |
+| **Interop com cliente do SDK** (`ClientSession` sobre `stdio_client`), não simulador | `test_mcp_stdio_interop` |
+| stdout é só protocolo; log vai para stderr | `test_server_speaks_only_protocol_on_stdout` |
+| `bridge_submit_job` **recusa** enquanto `EXECUTION_ENABLED=False`; autorização nunca vem do conteúdo do modelo | `submit_payload['blocked'] is True` |
+| `mcp` como **extra opcional** (`pip install "dz23aibridge[mcp]"`); CI instala em um job para rodar a interop | `.github/workflows/ci.yml` |
+
+Achados do caminho: o SDK 2.x renomeou `FastMCP` para `MCPServer` (a mensagem de
+erro do próprio SDK indicou a migração) e o `InitializeResult` usa `server_info`
+em snake_case — o teste passou a checar o nome do servidor, não o atributo.
 
 ## Ciclo B/F4 — CLI (fatia 1)
 
