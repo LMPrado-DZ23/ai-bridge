@@ -10,9 +10,9 @@
 | Branch | `feat/agent-orchestration` |
 | PR | [#2](https://github.com/LMPrado-DZ23/ai-bridge/pull/2) — draft, `MERGEABLE` |
 | HEAD publicado | último commit da branch: `git log -1 --oneline` (não fixar SHA aqui, para o checkpoint não ficar autorreferente) |
-| Commits desta sessão | `a1e1080` registry · `84ef0fe` hardening · `5477b09` UI+A1 · `ffef28b` docs · `89e8ec9` CI/lint · `13faf88` cleanup+injeção · `b6a698e` checkpoint |
+| Commits desta sessão | `git log --oneline d340341..HEAD` (registry, hardening, UI+A1, docs, CI/lint, cleanup+injeção, guarda de URL) |
 | Base | `d340341` |
-| CI | run [46317698335](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/46317698335) — **lint pass, test pass** (lint inclui `F`) |
+| CI | último run da branch — `gh pr checks 2` (lint com `F` + test) |
 
 ## Comandos e resultados
 
@@ -20,11 +20,13 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **315 passed** em 17,5 s |
+| `python -m pytest tests -q` (final) | 0 | **342 passed** em ~18 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/` | 0 | All checks passed |
-| `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); agora informativo no CI |
+| `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
 | `node --check ai_bridge/ui/app.js` | 0 | sintaxe válida |
+| `PyInstaller --clean build.spec` | 0 | `dist/AI-Bridge.exe` 24,3 MB · SHA-256 `3176186C…FD25A770` |
+| auditoria OSV (`querybatch`, 69 pacotes) | 0 | **0 vulnerabilidades** (após `pip 25.0.1 → 26.3`) |
 | `gh pr checks 2` | 0 | lint pass, test pass |
 | `scripts/agents_screen_e2e.py` (pywebview) | 1 | **BLOCKED_BY_EXTERNAL**: `pythonnet`/runtime .NET |
 
@@ -90,10 +92,10 @@ Modificados: `ai_bridge/{agents,agent_jobs,bridge,codex,oauth_login,proxy}.py`,
 | S11 | Wrappers `.cmd/.bat/.ps1` | **mitigado** (recusa explícita) |
 | XSS-1 | Saída de agente como markup | **mitigado** (teste em DOM real) |
 | CI-1 | CI mutava a árvore e não rodava pyflakes | **mitigado** |
+| A2 | `compat.py` declarava `responses` para Claude OAuth | **mitigado** + teste |
+| A3 | `open_url`/`open_external` com allowlist por prefixo | **mitigado** (esquema+host+path) + 23 casos |
 | S4 | Flags de CLI não validadas por versão | aberto — F2 (Adapter SDK) |
 | S5 | Prompt em `argv` | aberto — F2 (stdin/arquivo por adaptador) |
-| A2 | `compat.py` declara `responses` para Claude OAuth | aberto (doc) |
-| A3 | `open_url` aceita `http://localhost` arbitrário | aberto |
 
 ## Decisões autônomas
 

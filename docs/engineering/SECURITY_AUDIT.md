@@ -22,8 +22,8 @@ Classificação: **MITIGADO** · **ABERTO** · **BLOQUEADO** (depende de ambient
 | S10 | Baixo | SQLite sem WAL/migrações/índices | MITIGADO |
 | S11 | Médio | Wrappers `.cmd/.bat/.ps1` no Windows | MITIGADO (UX0 recusa) |
 | A1 | Alto (P0 funcional) | Preflight recusa provedor OAuth/`env_key` | MITIGADO |
-| A2 | Baixo | `compat.py` declara `responses` para Claude OAuth | ABERTO (doc) |
-| A3 | Baixo | `open_url` aceita `http://localhost` arbitrário | ABERTO |
+| A2 | Baixo | `compat.py` declara `responses` para Claude OAuth | MITIGADO |
+| A3 | Baixo | `open_url` aceitava qualquer URL iniciada pelo prefixo | MITIGADO (guarda única) |
 | CI-1 | Médio | CI rodava `ruff format` mutando a árvore e sem pyflakes | MITIGADO |
 | XSS-1 | Alto | Saída de agente poderia virar markup na tela | MITIGADO (teste em DOM real) |
 
@@ -121,15 +121,31 @@ Correção planejada (UX1, com teste de regressão): trocar o guard por
 "possui credencial utilizável" (`oauth.status()` → `has_key`/`connected`/`has_cookie`)
 e fazer `test_provider` ler `env_key` quando não houver chave no keyring.
 
-### A2 — matriz de compatibilidade incoerente
-`ai_bridge/compat.py:61-65` declara `'Claude (OAuth)': responses=True`, mas essa
-fonte usa protocolo `anthropic` (`oauth.py:288`) e é encaminhada para `/messages`
-(`proxy.py`, ramo de passthrough anthropic). A matriz promete um caminho que o
-código não exercita.
+### A2 — matriz de compatibilidade incoerente (MITIGADO)
+`compat.py` declarava `'Claude (OAuth)': responses=True`, mas essa fonte usa
+protocolo `anthropic` (`oauth.py`) e é encaminhada para `/messages`
+(`proxy.py`, ramo de passthrough). Corrigido para `responses=False`,
+`chat=False`, nota "Protocolo Anthropic Messages (/messages via passthrough),
+não Responses", com teste dedicado em `tests/test_compat.py`.
 
-### A3 — allowlist assimétrica de URLs
-`bridge.open_external` restringe a duas URLs; `bridge.open_url` aceita qualquer
-`http://localhost*`. Inconsistente, sem exploração conhecida (uso interno).
+### A3 — allowlist assimétrica de URLs (MITIGADO)
+`open_url` aceitava qualquer string iniciada por `http://localhost`, e
+`open_external` usava `startswith`, que aceita `https://github.com/org/repo-evil`.
+Agora existe uma guarda única (`_is_allowed_browser_url`) que compara **esquema,
+host e fronteira de path**, rejeita userinfo (`user:pass@`) e qualquer esquema
+que não seja `http(s)`. `open_url` também passou a devolver `{'ok': ...}` em vez
+de `None`. Coberto por `tests/test_url_guard.py` (23 casos parametrizados).
+
+### Dependência e artefato (F0)
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Auditoria de dependências | consulta em lote ao OSV (`querybatch`) sobre os 69 pacotes do venv | **0 vulnerabilidades** após atualizar `pip 25.0.1 → 26.3`; antes eram 12, todas no próprio `pip` (ferramenta de build, não empacotada) |
+| Build local (Windows x64) | `PyInstaller --clean build.spec` | **exit 0**, `dist/AI-Bridge.exe` 24,3 MB, SHA-256 `3176186C…FD25A770` |
+| Conteúdo do bundle | `PYZ-00.toc` | 18 módulos `ai_bridge.*` presentes, incluindo `ai_bridge.agent_registry`; **`agents`/`agent_jobs` ausentes** (nada os importa em runtime) |
+
+Consequência de segurança: o binário publicado **não contém** o runner de
+agentes, então não existe caminho de execução no artefato distribuído.
 
 ## Não verificado
 

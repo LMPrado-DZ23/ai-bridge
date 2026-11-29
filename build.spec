@@ -45,6 +45,16 @@ a = Analysis(
         'jaraco.classes',
         'jaraco.functools',
         'jaraco.context',
+        # Módulos importados sob demanda (dentro de funções): sem esta lista o
+        # PyInstaller pode omiti-los do bundle e a tela Agentes quebra no .exe.
+        'ai_bridge.agent_registry',
+        'ai_bridge.dsh_import',
+        'ai_bridge.discovery',
+        'ai_bridge.responses_api',
+        'ai_bridge.oauth_login',
+        'ai_bridge.eventlog',
+        'ai_bridge.routing',
+        'ai_bridge.compat',
     ],
     hookspath=[],
     hooksconfig={},

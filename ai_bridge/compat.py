@@ -59,9 +59,9 @@ MATRIX = {
         'notes': 'Backend ChatGPT: exige store=false, stream=true e input em lista.',
     },
     'Claude (OAuth)': {
-        'chat': False, 'responses': True, 'streaming': True, 'tools': True, 'images': True,
-        'verified': {'responses', 'streaming'},
-        'notes': 'Anthropic Messages via OAuth da CLI.',
+        'chat': False, 'responses': False, 'streaming': True, 'tools': True, 'images': True,
+        'verified': {'streaming', 'tools'},
+        'notes': 'Protocolo Anthropic Messages (/messages via passthrough), não Responses.',
     },
 }
 

@@ -8,3 +8,5 @@ dist/
 .coverage
 .tmpdir/
 pytest-of-*/
+pip-metadata-*/
+pip-unpack-*/

@@ -339,6 +339,55 @@ def _is_valid_url(url: str) -> bool:
         return False
 
 
+# ─── Guarda de URL para abertura no navegador ────────────────────────────────
+# `open_url`/`open_external` handed a string to the OS browser. A naive
+# ``startswith`` allowlist accepts ``https://github.com/org/repo-evil`` and
+# ``javascript:``, so the check compares scheme, host and path boundary.
+
+_EXTERNAL_ALLOWLIST = (
+    ('chromewebstore.google.com', '/'),
+    ('github.com', '/LMPrado-DZ23/ai-bridge'),
+)
+_LOCAL_HOSTS = ('127.0.0.1', 'localhost', '::1')
+
+
+def _host_and_path(url: str) -> tuple[str, str] | None:
+    """Return (host, path) for a URL that has no credentials, or None."""
+    try:
+        parsed = urlparse(str(url or '').strip())
+    except ValueError:
+        return None
+    if parsed.scheme not in ('http', 'https'):
+        return None
+    if parsed.username or parsed.password:
+        return None                      # never open a URL with userinfo
+    host = (parsed.hostname or '').lower()
+    if not host:
+        return None
+    return host, parsed.path or '/'
+
+
+def _path_within(path: str, prefix: str) -> bool:
+    """True when ``path`` is ``prefix`` or lives under it as a real segment."""
+    if prefix == '/':
+        return True
+    return path == prefix or path.startswith(prefix.rstrip('/') + '/')
+
+
+def _is_allowed_browser_url(url: str, *, allow_local: bool) -> bool:
+    parsed = _host_and_path(url)
+    if parsed is None:
+        return False
+    host, path = parsed
+    if allow_local and host in _LOCAL_HOSTS:
+        return True
+    scheme = urlparse(str(url).strip()).scheme
+    if scheme != 'https':
+        return False
+    return any(host == allowed_host and _path_within(path, allowed_path)
+               for allowed_host, allowed_path in _EXTERNAL_ALLOWLIST)
+
+
 class Bridge:
     def __init__(self):
         self._lock = threading.Lock()
@@ -481,8 +530,15 @@ class Bridge:
         return {"ok": True, "closing": True}
 
     def open_url(self, url: str):
-        if url and (url.startswith('https://') or url.startswith('http://localhost')):
-            webbrowser.open(url)
+        """Open a vetted URL in the system browser (loopback or approved https)."""
+        target = str(url or '').strip()
+        if not target or not _is_allowed_browser_url(target, allow_local=True):
+            return {'ok': False, 'error': 'URL não permitida'}
+        try:
+            webbrowser.open(target)
+            return {'ok': True}
+        except Exception as exc:
+            return {'ok': False, 'error': str(exc)}
 
     # ── State ────────────────────────────────────────────────────────────────
 
@@ -832,15 +888,10 @@ class Bridge:
 
     def open_external(self, url: str) -> dict:
         """Abre no navegador do sistema apenas URLs aprovadas (sem navegar no webview)."""
-        allowed = (
-            'https://chromewebstore.google.com/',
-            'https://github.com/LMPrado-DZ23/ai-bridge',
-        )
         target = str(url or '').strip()
-        if not target.startswith(allowed):
+        if not _is_allowed_browser_url(target, allow_local=False):
             return {'ok': False, 'error': 'URL não permitida'}
         try:
-            import webbrowser
             webbrowser.open(target)
             return {'ok': True}
         except Exception as exc:
