@@ -125,6 +125,21 @@ OIDC, **sem token no repositório**:
 (T3) e o V4 exige autorização específica de release. O gatilho fica com o
 operador: push de tag `v*` (publica) ou `workflow_dispatch` com `dry_run=false`.
 
+**Limite descoberto**: `workflow_dispatch` só é aceito se o workflow existir na
+**branch padrão**. Tentativa de dry-run nesta branch:
+
+```
+gh workflow run release-please.yml --ref feat/agent-orchestration -f dry_run=true
+-> HTTP 404: workflow release-please.yml not found on the default branch
+```
+
+Ou seja: para testar o pipeline sem publicar é preciso que o arquivo chegue à
+`main` (merge, que exige aprovação) ou disparar por **tag** apontando para um
+commit que contenha o workflow. Nenhum dos dois foi executado.
+
+**Erro corrigido nesta sessão**: `dz23aibridge.egg-info/` entrou no commit por
+`git add -A`; foi removido do índice e passou a ser ignorado (`*.egg-info/`).
+
 **Token**: o operador colou um token do PyPI no chat, duas vezes. Não foi usado,
 não foi gravado (`Select-String 'pypi-AgEI'` no repositório → 0 ocorrências) e
 deve ser revogado em `pypi.org/manage/account/token/`; Trusted Publishing dispensa
