@@ -14,24 +14,27 @@ Classificação: **MITIGADO** · **ABERTO** · **BLOQUEADO** (depende de ambient
 | S2 | Alto | Timeout não garante morte da árvore de processos | ABERTO (inalcançável pela UI) |
 | S3 | Alto | Sem allowlist de repositório; worktree ≠ sandbox | ABERTO (inalcançável pela UI) |
 | S4 | Médio | Flags de CLI não validadas por versão | ABERTO |
-| S5 | Médio | Prompt via argv (visível em lista de processos) | ABERTO |
-| S6 | Baixo | Worktree não é limpo após execução | ABERTO |
-| S7 | Alto | Máquina de estados sem cancelamento/interrupção | ABERTO |
-| S8 | Médio | Job preso em `running` após crash (sem recuperação) | ABERTO |
-| S9 | Médio | Sem API de listagem de jobs | ABERTO |
-| S10 | Baixo | SQLite sem WAL/migrações/índices | ABERTO |
+| S5 | Médio | Prompt via argv (visível em lista de processos) | ABERTO (F2) |
+| S6 | Baixo | Worktree não é limpo após execução | MITIGADO (`cleanup_worktree`) |
+| S7 | Alto | Máquina de estados sem cancelamento/interrupção | MITIGADO |
+| S8 | Médio | Job preso em `running` após crash (sem recuperação) | MITIGADO |
+| S9 | Médio | Sem API de listagem de jobs | MITIGADO |
+| S10 | Baixo | SQLite sem WAL/migrações/índices | MITIGADO |
 | S11 | Médio | Wrappers `.cmd/.bat/.ps1` no Windows | MITIGADO (UX0 recusa) |
-| A1 | Alto (P0 funcional) | Preflight recusa provedor OAuth/`env_key` | ABERTO (correção no próximo ciclo) |
+| A1 | Alto (P0 funcional) | Preflight recusa provedor OAuth/`env_key` | MITIGADO |
 | A2 | Baixo | `compat.py` declara `responses` para Claude OAuth | ABERTO (doc) |
 | A3 | Baixo | `open_url` aceita `http://localhost` arbitrário | ABERTO |
+| CI-1 | Médio | CI rodava `ruff format` mutando a árvore e sem pyflakes | MITIGADO |
+| XSS-1 | Alto | Saída de agente poderia virar markup na tela | MITIGADO (teste em DOM real) |
 
 ## Mitigação central do ciclo UX0
 
 A UI **não** expõe execução de agente: `agent_registry` não tem caminho que rode
 uma tarefa, `execution.enabled` é `False` em todo payload e `bridge.get_agents`
-é a única superfície. S1–S6 ficam portanto **sem alcance pela interface**; não
-foram corrigidos porque o runner não é chamado. Corrigi-los é pré-requisito do
-ciclo UX1, antes de habilitar qualquer execução mutável.
+é a única superfície. Mesmo assim, os achados altos do runner foram corrigidos
+(S1, S2, S3, S7) em vez de apenas escondidos: se a execução for habilitada em
+UX1, ela já parte de um runner com limite de saída, morte de árvore confirmada,
+allowlist de workspace e máquina de estados com cancelamento.
 
 ## Evidências por achado
 
@@ -50,9 +53,30 @@ diretório; o worktree isola *edições*, não leitura/`network`. Sem allowlist 
 workspace. `docs/AGENTS.md:12` declara a limitação.
 
 ### S4 / S5 / S6
-Flags fixas em `agents.py:7-14` (`--sandbox workspace-write`) sem validação por
-versão instalada; prompt posicionado em `argv` (`agents.py:43`); worktree em
-`tempfile.mkdtemp` permanece após sucesso (`agents.py:38-47`).
+Flags fixas em `agents.py` (`--sandbox workspace-write`) sem validação por
+versão instalada; prompt posicionado em `argv` (`delegate`). Ambos exigem
+validação de `--help` por versão, que pertence ao Adapter SDK (F2) — ficam
+explicitamente abertos com essa justificativa.
+
+S6 **mitigado**: `cleanup_worktree()` remove o worktree só quando não há
+mudanças pendentes; com alterações devolve `ok=False` + lista de mudanças e
+mantém o diretório (a menos de `force=True`). Recusa caminhos que não criou.
+
+### CI-1 — CI mutava a árvore
+`.github/workflows/ci.yml` rodava `ruff format ai_bridge/ tests/` (sem
+`--check`), reformatando 41+ arquivos em cada execução, e checava apenas
+`E4,E7,E9` — sem `F` (pyflakes). Corrigido: lint bloqueante
+`--select E4,E7,E9,F` sem mutação, `ruff format --check` informativo
+(`continue-on-error`), `permissions: contents: read` e actions fixadas por SHA.
+Três achados reais de pyflakes foram removidos: `codex.py` (import `os`),
+`oauth_login.py` (variável `provider`), `proxy.py` (variável `headers`).
+
+### XSS-1 — saída de agente como markup
+`renderAgents` interpola `path`, `version`, `reason` e `label`. Teste em DOM
+real com payload `<img onerror>`, `<script>` e `<svg onload>`: 0 `img`, 0
+`svg`, 0 `script` criados, `window.__xss` indefinido e nenhum diálogo. No
+backend, o texto hostil é preservado como dado e `execution.enabled` continua
+`False` (`test_hostile_version_text_is_kept_as_data_and_changes_nothing`).
 
 ### S7 — estados inalcançáveis
 `ai_bridge/agent_jobs.py:7-10`:

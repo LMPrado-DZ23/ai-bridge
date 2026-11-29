@@ -22,7 +22,7 @@ Não copiamos código nem alegamos afiliação; comparamos **capacidades**.
 | STATUS (jobs persistentes) | `agent_jobs.JobStore.list()` | — | — | `test_f1_hardening.py::test_list_*` | **UNSUPPORTED** na UI | Store pronto; falta tela e job runner |
 | RESULT | nenhum | — | — | — | **UNKNOWN** | Depende de F3 |
 | CANCEL (árvore de processos) | `agents._terminate_tree` + `JobStore.cancel/confirm_cancelled` | — | — | `test_terminate_tree_kills_a_real_process_and_confirms`, `test_posix_*`, `test_delegate_timeout_*` | **SUPPORTED** no núcleo (Windows: `taskkill /T`; POSIX: process group) | Sem botão/CLI ainda; Job Object nativo não implementado |
-| SETUP / DOCTOR | `agent_registry.discover` | **Tela Agentes** (descoberta, versão, caminho, motivo) | — | `tests/test_agent_registry.py` (13), `tests/test_ui_agents.py` (15) | **SUPPORTED** (descoberta) | Sem `doctor` de autenticação |
+| SETUP / DOCTOR | `agent_registry.discover` | **Tela Agentes** (descoberta, versão, caminho, motivo) | — | `tests/test_agent_registry.py` (21), `tests/test_ui_agents.py` (15) | **SUPPORTED** (descoberta) | Sem `doctor` de autenticação |
 | BACKGROUND (job sobrevive à janela) | nenhum supervisor | — | — | — | **UNKNOWN** | Depende de F3 |
 | REVIEW GATE opt-in | nenhum | — | — | — | **UNKNOWN** | Depende de F5 |
 | PLUGINS / SLASH COMMANDS | nenhum | — | — | — | **UNSUPPORTED** nesta versão | Sem plugin SDK instalado |
@@ -65,3 +65,5 @@ com testes próprios por versão.
 | Jobs / tarefas | `agent_jobs.py` (store pronto) | — | UNSUPPORTED na UI |
 | MCP server/client | — | — | UNKNOWN (F4) |
 | Workflows / consenso | — | — | UNKNOWN (F5) |
+
+
