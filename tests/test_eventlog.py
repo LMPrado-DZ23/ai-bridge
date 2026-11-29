@@ -1,6 +1,5 @@
 """Log de eventos: rotação, saneamento e integração com o proxy."""
 from pathlib import Path
-import json
 
 from ai_bridge import eventlog, proxy
 

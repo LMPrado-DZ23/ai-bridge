@@ -3,9 +3,9 @@ Unit tests for ai_bridge/translate.py — Anthropic ↔ OpenAI format translatio
 Run with: python -m pytest tests/test_translate.py -v
 """
 import json
-import pytest
 
-import sys, os
+import os
+import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from ai_bridge.translate import (

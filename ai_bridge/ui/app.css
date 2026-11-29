@@ -8,7 +8,7 @@
   --line-strong: rgba(255, 255, 255, 0.12);
   --text: #e8eaf2;
   --muted: #9aa0b4;
-  --faint: #6b7187;
+  --faint: #80869c;   /* AA: >=4.75:1 em --panel-3, >=5.18:1 em --panel */
   --accent: #7c8cff;
   --accent-2: #22d3ee;
   --ok: #34d399;

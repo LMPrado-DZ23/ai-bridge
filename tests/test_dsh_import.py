@@ -1,6 +1,4 @@
 """Importação de provedores do perfil do DeepSeek Harness (fixtures, sem rede)."""
-import json
-
 import pytest
 
 from ai_bridge import bridge as bridge_mod

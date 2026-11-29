@@ -35,9 +35,10 @@ jobs:
       - name: Install lint tools
         run: python -m pip install ruff
       # Blocking check; never rewrites files. F (pyflakes) catches dead code and
-      # undefined names that the previous E4/E7/E9-only run could not see.
-      - name: Lint source (no file mutation)
-        run: ruff check --select E4,E7,E9,F ai_bridge/
+      # undefined names; tests/ is included too (dead imports there have already
+      # hidden a broken assertion once).
+      - name: Lint source and tests (no file mutation)
+        run: ruff check --select E4,E7,E9,F ai_bridge/ tests/
       # Informational: the repository was never ruff-formatted (41 of 43 files on
       # main). Reported, not enforced, so the gate stays honest instead of
       # reformatting the tree on every run.

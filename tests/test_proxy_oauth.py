@@ -1,7 +1,4 @@
 """Proxy routing for OAuth providers: protocol selection and token refresh on 401."""
-import json
-from unittest.mock import MagicMock
-
 import httpx
 import pytest
 
