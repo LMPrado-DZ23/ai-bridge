@@ -1,0 +1,44 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
+versionamento [SemVer](https://semver.org/lang/pt-BR/).
+
+## [Unreleased]
+
+### Adicionado
+
+- Tela **Agentes** (descoberta somente leitura): encontra Codex, Claude Code,
+  Cursor, Copilot, Gemini e OpenCode, com caminho, versão e motivo quando o uso
+  não é possível. Execução permanece desativada.
+- `ai_bridge/agent_registry.py` — contrato versionado `ai_bridge.agents/v1`,
+  cache de 30 s, recusa de wrappers `.cmd/.bat/.ps1`.
+- Empacotamento para PyPI (`pyproject.toml`, console script `ai-bridge`) e
+  workflow de publicação por Trusted Publishing (OIDC, sem token).
+- `docs/engineering/` — baseline, arquitetura, auditoria, matriz de
+  compatibilidade, roadmap, checklist de progresso e troubleshooting.
+- `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` (MIT) e `README.en.md`.
+- Testes: contrato do registry, contrato de UI, hardening do runner, jobs,
+  guarda de URL, empacotamento e contraste dos tokens.
+
+### Corrigido
+
+- Preflight recusava provedor OAuth e provedor com chave só em variável de
+  ambiente, impedindo conectar um destino (achado A1).
+- `open_url`/`open_external` aceitavam URL por prefixo de texto
+  (`.../ai-bridge-evil`); agora comparam esquema, host e fronteira de path e
+  rejeitam `userinfo` (achado A3).
+- `compat.py` anunciava Responses para Claude OAuth, que fala `/messages` (A2).
+- Runner: saída sem limite, timeout que não matava a árvore de processos,
+  workspace sem allowlist, worktree nunca limpo (S1, S2, S3, S6).
+- Jobs: máquina de estados sem cancelamento/interrupção, jatos presos após
+  crash, ausência de listagem, SQLite sem WAL (S7–S10).
+- CI rodava `ruff format` mutando a árvore e não checava pyflakes; agora o lint
+  é bloqueante, sem mutação, cobre `tests/` e as actions estão fixadas por SHA.
+- Contraste: `--faint` estava em 3,76:1 e passou a ≥4,75:1 (WCAG AA).
+
+## [1.0.0] — base herdada
+
+Versão do aplicativo recebida no início desta evolução: proxy local para
+Anthropic Messages / OpenAI Chat / OpenAI Responses, OAuth reaproveitando a
+sessão de CLIs, descoberta de modelos, importação do DeepSeek Harness e
+integração com Claude Code, Claude Desktop e Codex Desktop.
