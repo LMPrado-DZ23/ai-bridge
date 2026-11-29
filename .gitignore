@@ -10,3 +10,5 @@ dist/
 pytest-of-*/
 pip-metadata-*/
 pip-unpack-*/
+*.egg-info/
+*.egg-info
