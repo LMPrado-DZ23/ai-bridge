@@ -37,15 +37,20 @@ def test_console_script_points_at_the_desktop_entrypoint():
     assert (ROOT / 'entry.py').is_file()
 
 
+def _dependency_name(spec: str) -> str:
+    """'tomli>=2.0; python_version < "3.11"' -> 'tomli'."""
+    return spec.split(';')[0].split('>')[0].split('=')[0].split('<')[0].strip().lower()
+
+
 def test_runtime_dependencies_match_requirements():
     """pyproject e requirements.txt não podem divergir (exceto build-only)."""
-    declared = {dep.split('>')[0].split('=')[0].strip().lower() for dep in _project()['dependencies']}
+    declared = {_dependency_name(dep) for dep in _project()['dependencies']}
     requirements = set()
     for line in (ROOT / 'requirements.txt').read_text(encoding='utf-8').splitlines():
         line = line.strip()
         if not line or line.startswith('#'):
             continue
-        requirements.add(line.split('>')[0].split('=')[0].strip().lower())
+        requirements.add(_dependency_name(line))
     build_only = {'pyinstaller'}
     assert requirements - build_only == declared
 

@@ -37,7 +37,12 @@ import httpx
 try:  # Python 3.11+; usado apenas pelo adaptador do Wrangler
     import tomllib
 except ImportError:  # pragma: no cover - Python 3.10
-    tomllib = None  # type: ignore[assignment]
+    try:
+        # `tomli` é a mesma biblioteca que virou `tomllib`; declarada em
+        # requirements/pyproject só para python_version < 3.11.
+        import tomli as tomllib  # type: ignore[no-redef]
+    except ImportError:
+        tomllib = None  # type: ignore[assignment]
 
 
 log = logging.getLogger(__name__)
