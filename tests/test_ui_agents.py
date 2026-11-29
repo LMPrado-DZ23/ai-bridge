@@ -134,3 +134,13 @@ def test_bridge_reports_discovery_failure_instead_of_raising(monkeypatch):
 def test_agents_ui_source_carries_no_secret_material(forbidden):
     body = _render_agents_body()
     assert forbidden.lower() not in body.lower()
+
+
+def test_every_agent_field_interpolation_is_escaped():
+    """Untrusted agent text (path, version, reason) must never reach innerHTML raw."""
+    body = _render_agents_body()
+    interpolations = re.findall(r'\$\{([^}]*)\}', body)
+    data_interpolations = [expr.strip() for expr in interpolations if 'agent.' in expr]
+    assert data_interpolations, 'expected the card to interpolate agent fields'
+    for expr in data_interpolations:
+        assert expr.startswith('escHtml('), f'unescaped interpolation: {expr}'

@@ -121,6 +121,68 @@ def _kill_windows_tree(process: subprocess.Popen) -> None:
         pass
 
 
+def _main_repo_of(worktree: Path) -> str:
+    """Return the main worktree path of the repository owning ``worktree``."""
+    git = shutil.which("git")
+    if not git:
+        return ""
+    try:
+        completed = subprocess.run([git, "-C", str(worktree), "worktree", "list", "--porcelain"],
+                                   stdin=subprocess.DEVNULL, capture_output=True,
+                                   text=True, timeout=30, shell=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    for line in (completed.stdout or "").splitlines():
+        if line.startswith("worktree "):
+            return line[len("worktree "):].strip()
+    return ""
+
+
+def _worktree_changes(worktree: Path) -> list[str]:
+    git = shutil.which("git")
+    if not git:
+        return []
+    try:
+        completed = subprocess.run([git, "-C", str(worktree), "status", "--porcelain"],
+                                   stdin=subprocess.DEVNULL, capture_output=True,
+                                   text=True, timeout=30, shell=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [line for line in (completed.stdout or "").splitlines() if line.strip()]
+
+
+def cleanup_worktree(worktree, *, force: bool = False) -> dict:
+    """Remove a worktree created by :func:`delegate`.
+
+    Refuses to destroy uncommitted work: with changes present it reports them
+    and keeps the directory, unless ``force=True``. Only paths created by this
+    module (``.../ai-bridge-*/workspace``) are accepted.
+    """
+    path = Path(worktree)
+    parent = path.parent
+    if not parent.name.startswith("ai-bridge-"):
+        raise ValueError("not a worktree created by delegate()")
+    if not path.is_dir():
+        return {"ok": True, "removed": False, "reason": "worktree ausente"}
+
+    changes = _worktree_changes(path)
+    if changes and not force:
+        return {"ok": False, "removed": False, "reason": "mudanças não commitadas",
+                "changes": changes[:20], "worktree": str(path)}
+
+    repo = _main_repo_of(path)
+    git = shutil.which("git")
+    if git and repo:
+        try:
+            subprocess.run([git, "-C", repo, "worktree", "remove", "--force", str(path)],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
+                           shell=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    shutil.rmtree(parent, ignore_errors=True)
+    return {"ok": True, "removed": True, "worktree": str(path)}
+
+
 def delegate(agent, prompt, repository, *, consent=False, timeout=300,
              max_output_bytes=DEFAULT_MAX_OUTPUT_BYTES, allowed_roots=None):
     if consent is not True:

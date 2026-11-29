@@ -550,3 +550,86 @@ def test_windows_kill_swallows_oserror(monkeypatch):
     monkeypatch.setattr(agents.shutil, 'which', lambda name: None)
     agents._kill_windows_tree(Stubborn())   # must not raise
 
+
+# ─── F1/S6 — worktree cleanup must never destroy uncommitted work ───────────
+
+@pytest.mark.skipif(shutil.which('git') is None, reason='git required')
+def test_cleanup_removes_a_clean_worktree(tmp_path, monkeypatch):
+    repo = _make_repo(tmp_path)
+    monkeypatch.setitem(agents.COMMANDS, 'codex', ('codex', '-c', 'print("done")'))
+    original_which = shutil.which
+    monkeypatch.setattr(agents.shutil, 'which',
+                        lambda name: sys.executable if name == 'codex' else original_which(name))
+    result = agents.delegate('codex', 'do work', str(repo), consent=True,
+                             allowed_roots=[str(tmp_path)])
+    worktree = Path(result['worktree'])
+    assert worktree.is_dir()
+
+    outcome = agents.cleanup_worktree(worktree)
+    assert outcome['ok'] is True and outcome['removed'] is True
+    assert not worktree.parent.exists()
+
+
+@pytest.mark.skipif(shutil.which('git') is None, reason='git required')
+def test_cleanup_refuses_to_destroy_uncommitted_changes(tmp_path, monkeypatch):
+    repo = _make_repo(tmp_path)
+    monkeypatch.setitem(agents.COMMANDS, 'codex', ('codex', '-c', 'print("done")'))
+    original_which = shutil.which
+    monkeypatch.setattr(agents.shutil, 'which',
+                        lambda name: sys.executable if name == 'codex' else original_which(name))
+    result = agents.delegate('codex', 'do work', str(repo), consent=True,
+                             allowed_roots=[str(tmp_path)])
+    worktree = Path(result['worktree'])
+    try:
+        (worktree / 'agent-output.txt').write_text('work in progress', encoding='utf-8')
+        outcome = agents.cleanup_worktree(worktree)
+        assert outcome['ok'] is False
+        assert outcome['removed'] is False
+        assert outcome['changes']
+        assert worktree.is_dir()          # nothing was destroyed
+
+        forced = agents.cleanup_worktree(worktree, force=True)
+        assert forced['removed'] is True
+    finally:
+        shutil.rmtree(worktree.parent, ignore_errors=True)
+
+
+def test_cleanup_rejects_paths_it_did_not_create(tmp_path):
+    with pytest.raises(ValueError):
+        agents.cleanup_worktree(tmp_path / 'workspace')
+
+
+def test_cleanup_reports_when_the_directory_is_already_gone(tmp_path):
+    parent = tmp_path / 'ai-bridge-gone'
+    parent.mkdir()
+    outcome = agents.cleanup_worktree(parent / 'workspace')
+    assert outcome == {'ok': True, 'removed': False, 'reason': 'worktree ausente'}
+
+
+def test_cleanup_works_without_git(tmp_path, monkeypatch):
+    parent = tmp_path / 'ai-bridge-nogit'
+    worktree = parent / 'workspace'
+    worktree.mkdir(parents=True)
+    monkeypatch.setattr(agents.shutil, 'which', lambda name: None)
+    outcome = agents.cleanup_worktree(worktree)
+    assert outcome['ok'] is True and outcome['removed'] is True
+    assert not parent.exists()
+
+
+def test_git_helpers_degrade_when_the_command_fails(tmp_path, monkeypatch):
+    plain = tmp_path / 'plain-dir'
+    plain.mkdir()
+
+    def boom(*args, **kwargs):
+        raise OSError('git exploded')
+
+    monkeypatch.setattr(agents.subprocess, 'run', boom)
+    assert agents._main_repo_of(plain) == ''
+    assert agents._worktree_changes(plain) == []
+
+
+def test_git_helpers_zero_out_when_git_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(agents.shutil, 'which', lambda name: None)
+    assert agents._main_repo_of(tmp_path) == ''
+    assert agents._worktree_changes(tmp_path) == []
+

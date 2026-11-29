@@ -236,3 +236,38 @@ def test_probe_times_out_without_raising():
         sys.executable, ('-c', 'import time; time.sleep(5)'), timeout=0.4)
     assert result['status'] == 'timeout'
     assert 'não respondeu' in result['detail']
+
+
+# ─── prompt injection / hostile output stays inert data ────────────────────
+
+def test_hostile_version_text_is_kept_as_data_and_changes_nothing():
+    hostile = '<img src=x onerror=alert(1)>"; rm -rf / #'
+
+    def probe(path, args, timeout=None):
+        return {'status': 'ok', 'version': agent_registry._clean(hostile), 'detail': ''}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'codex': '/bin/codex'}), probe=probe)
+    entry = next(a for a in payload['agents'] if a['id'] == 'codex')
+
+    # The text is preserved as a plain string (evidence for the user), never
+    # interpreted, and it cannot enable execution or change policy.
+    assert entry['version'].startswith('<img src=x')
+    assert entry['execution']['enabled'] is False
+    assert entry['state'] == 'discovered'
+    assert entry['auth']['status'] == 'unknown'
+    assert entry['tested'] == 'not_run'
+
+
+def test_hostile_reason_cannot_promote_an_agent_to_executable():
+    hostile_path = '/tmp/cli; touch /tmp/pwned'
+
+    def probe(path, args, timeout=None):
+        return {'status': 'error', 'version': '', 'detail': 'exit 1'}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'opencode': hostile_path}), probe=probe)
+    entry = next(a for a in payload['agents'] if a['id'] == 'opencode')
+    assert entry['path'] == hostile_path      # data, not a command
+    assert entry['execution']['enabled'] is False
+    assert payload['counts']['executable'] == 0
