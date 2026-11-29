@@ -16,6 +16,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Implementação compartilhada com o runner de produção (F3).
+from .adapters.procs import kill_windows_tree as _kill_windows_tree  # noqa: F401  (reexportado para testes)
+from .adapters.procs import terminate_tree as _terminate_tree
+
 COMMANDS = {
     "codex": ("codex", "exec", "--sandbox", "workspace-write", "--"),
     "claude": ("claude", "-p", "--"),
@@ -62,63 +66,6 @@ def _within_allowlist(root: Path, allowed_roots) -> bool:
         except ValueError:      # different drives on Windows
             continue
     return False
-
-
-def _terminate_tree(process: subprocess.Popen, *, platform: str | None = None) -> str:
-    """Kill the child and its descendants. Returns 'confirmed' or 'unknown'.
-
-    POSIX: the child is started in its own session, so the process group is
-    signalled. Windows: a Job Object is attempted first (ctypes); if that is
-    unavailable, ``taskkill /T`` is used. Either way the exit is awaited before
-    claiming success. ``platform`` exists so both branches stay testable.
-    """
-    platform = platform or sys.platform
-    if process.poll() is not None:
-        return "confirmed"
-
-    if platform == "win32":
-        _kill_windows_tree(process)
-    else:
-        try:
-            os.killpg(os.getpgid(process.pid), 15)
-        except (ProcessLookupError, PermissionError, OSError):
-            try:
-                process.terminate()
-            except OSError:
-                pass
-        try:
-            process.wait(timeout=TERMINATION_GRACE_SECONDS)
-            return "confirmed"
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(os.getpgid(process.pid), 9)
-            except (ProcessLookupError, PermissionError, OSError):
-                try:
-                    process.kill()
-                except OSError:
-                    pass
-
-    try:
-        process.wait(timeout=TERMINATION_GRACE_SECONDS)
-        return "confirmed"
-    except subprocess.TimeoutExpired:
-        return "unknown"
-
-
-def _kill_windows_tree(process: subprocess.Popen) -> None:
-    taskkill = shutil.which("taskkill")
-    if taskkill:
-        try:
-            subprocess.run([taskkill, "/PID", str(process.pid), "/T", "/F"],
-                           stdin=subprocess.DEVNULL, capture_output=True,
-                           timeout=TERMINATION_GRACE_SECONDS, shell=False)
-            return
-        except (OSError, subprocess.SubprocessError):
-            pass
-    try:
-        process.kill()
-    except OSError:
-        pass
 
 
 def _main_repo_of(worktree: Path) -> str:

@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **431 passed** em ~19 s |
+| `python -m pytest tests -q` (final) | 0 | **440 passed** em ~20 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -175,6 +175,19 @@ não conta mais como versão.
 
 
 
+
+
+### F3 — fatia 2: runner real de processo
+
+| Entrega | Evidência |
+|---|---|
+| `adapters/procs.py` — morte de árvore compartilhada (POSIX process group / Windows `taskkill /T`), agora usada também por `agents.py` | `tests/test_f1_hardening.py` continua verde |
+| `adapters/process_runner.py` — `Popen` sem shell, prompt por stdin, leitura incremental com limite, timeout e cancelamento que encerram a árvore | `tests/test_process_runner.py` (9) |
+| `make_runner` liga supervisor ↔ runner real | `test_supervisor_runs_a_real_process_end_to_end`, `test_supervisor_cancels_a_real_process_and_confirms` |
+
+Testes com processos Python curtos (nunca um agente de IA): sucesso, exit ≠ 0,
+saída truncada sem travar o filho, prompt por stdin ausente do `argv`, timeout
+com término confirmado e cancelamento confirmado pelo supervisor.
 
 ## Ciclo B/F3 — supervisor durável (fatia 1)
 
