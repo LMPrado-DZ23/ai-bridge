@@ -174,12 +174,10 @@ def complete(state: str, code: str) -> oauth.Token:
         raise ValueError('Login expirado ou desconhecido. Comece o login novamente.')
     source = oauth.get_source(pending.source)
     auth = {}
-    provider = None
     from . import config as cfg  # local import to avoid cycles
 
     for candidate in cfg.get_providers():
         if candidate['name'] == pending.provider_name:
-            provider = candidate
             auth = candidate.get('auth') or {}
             break
     token = oauth.exchange_code(

@@ -490,7 +490,6 @@ def responses():
     except ValueError as exc:
         return jsonify({'error': {'message': str(exc), 'type': 'invalid_request_error'}}), 400
 
-    headers = auth.headers
     url = auth.base_url.rstrip('/') + '/chat/completions'
     try:
         # The adapter returns a valid Responses event sequence for streaming clients.
