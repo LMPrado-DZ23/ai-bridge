@@ -1,13 +1,30 @@
-"""Local job metadata. Never persist prompts, credentials or agent output."""
+"""Local job metadata. Never persist prompts, credentials or agent output.
+
+Hardened in F1 (see docs/engineering/SECURITY_AUDIT.md):
+
+* the state machine can express cancellation and crash recovery
+  (``cancel_requested``, ``cancelled``, ``interrupted``);
+* ``interrupt_stale`` recovers rows stranded in ``running`` by a crash;
+* ``list`` lets the desktop/CLI enumerate jobs;
+* SQLite runs with WAL, a busy timeout and a versioned schema.
+"""
 import sqlite3
+import time
 import uuid
 from contextlib import closing
 from pathlib import Path
 
+SCHEMA_VERSION = 1
+
 TRANSITIONS = {
     "queued": {"running", "cancelled"},
-    "running": {"succeeded", "failed", "timed_out"},
+    "running": {"succeeded", "failed", "timed_out", "cancel_requested"},
+    "cancel_requested": {"cancelled", "failed"},
 }
+
+# States that can never come back: a restart must not resurrect them.
+TERMINAL_STATES = frozenset({"succeeded", "failed", "timed_out", "cancelled", "interrupted"})
+
 
 class JobStore:
     def __init__(self, path):
@@ -17,11 +34,30 @@ class JobStore:
             db.execute("""CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY, agent TEXT NOT NULL,
                 state TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated TEXT DEFAULT CURRENT_TIMESTAMP)""")
+                updated TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_epoch REAL NOT NULL DEFAULT 0)""")
+            db.execute("CREATE INDEX IF NOT EXISTS jobs_state_idx ON jobs(state)")
+            db.execute("CREATE INDEX IF NOT EXISTS jobs_updated_idx ON jobs(updated_epoch)")
+            self._migrate(db)
+
+    def _migrate(self, db):
+        db.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")
+        row = db.execute("SELECT version FROM schema_version").fetchone()
+        if row is None:
+            db.execute("INSERT INTO schema_version(version) VALUES (?)", (SCHEMA_VERSION,))
+            return
+        # Forward-only migrations; each step must be idempotent.
+        columns = {r[1] for r in db.execute("PRAGMA table_info(jobs)").fetchall()}
+        if "updated_epoch" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN updated_epoch REAL NOT NULL DEFAULT 0")
+        db.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA busy_timeout=10000")
+        db.execute("PRAGMA foreign_keys=ON")
         return db
 
     def create(self, agent):
@@ -30,7 +66,8 @@ class JobStore:
             raise ValueError("Unknown agent")
         job = uuid.uuid4().hex
         with closing(self.connect()) as db, db:
-            db.execute("INSERT INTO jobs(id,agent,state) VALUES(?,?,'queued')", (job, agent))
+            db.execute("INSERT INTO jobs(id,agent,state,updated_epoch) VALUES(?,?,'queued',?)",
+                       (job, agent, time.time()))
         return job
 
     def get(self, job):
@@ -40,28 +77,73 @@ class JobStore:
                 raise KeyError(job)
             return dict(row)
 
+    def list(self, state=None, limit=50):
+        limit = max(1, min(int(limit), 500))
+        query = "SELECT * FROM jobs"
+        params = []
+        if state:
+            query += " WHERE state=?"
+            params.append(str(state))
+        query += " ORDER BY updated_epoch DESC, created DESC LIMIT ?"
+        params.append(limit)
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(query, params).fetchall()]
+
     def transition(self, job, expected, target):
         if target not in TRANSITIONS.get(expected, set()):
             raise ValueError("Invalid transition")
         with closing(self.connect()) as db, db:
             cursor = db.execute(
-                "UPDATE jobs SET state=?,updated=CURRENT_TIMESTAMP WHERE id=? AND state=?",
-                (target, job, expected))
+                "UPDATE jobs SET state=?,updated=CURRENT_TIMESTAMP,updated_epoch=? "
+                "WHERE id=? AND state=?",
+                (target, time.time(), job, expected))
             return cursor.rowcount == 1
 
-    def run(self, agent, prompt, repository, *, consent=False, timeout=300):
+    def cancel(self, job):
+        """Request cancellation. Confirmation is a separate, later transition."""
+        if self.transition(job, "queued", "cancelled"):
+            return "cancelled"
+        if self.transition(job, "running", "cancel_requested"):
+            return "cancel_requested"
+        raise ValueError("Job cannot be cancelled in its current state")
+
+    def confirm_cancelled(self, job):
+        """Called only after the process tree is confirmed dead."""
+        if not self.transition(job, "cancel_requested", "cancelled"):
+            raise ValueError("Job is not awaiting cancellation confirmation")
+        return True
+
+    def interrupt_stale(self, max_age_seconds=900):
+        """Mark jobs stranded by a crash as interrupted. Returns how many."""
+        cutoff = time.time() - max(1, float(max_age_seconds))
+        with closing(self.connect()) as db, db:
+            cursor = db.execute(
+                "UPDATE jobs SET state='interrupted',updated=CURRENT_TIMESTAMP,updated_epoch=? "
+                "WHERE state IN ('running','cancel_requested') AND updated_epoch < ?",
+                (time.time(), cutoff))
+            return cursor.rowcount
+
+    def run(self, agent, prompt, repository, *, consent=False, timeout=300,
+            max_output_bytes=None, allowed_roots=None):
         from ai_bridge.agents import delegate
         if consent is not True:
             raise PermissionError("Explicit consent required")
         job = self.create(agent)
         if not self.transition(job, "queued", "running"):
             raise RuntimeError("Job not claimed")
+        kwargs = {'consent': True, 'timeout': timeout, 'allowed_roots': allowed_roots}
+        if max_output_bytes is not None:
+            kwargs['max_output_bytes'] = max_output_bytes
         try:
-            result = delegate(agent, prompt, repository, consent=True, timeout=timeout)
+            result = delegate(agent, prompt, repository, **kwargs)
         except BaseException:
             self.transition(job, "running", "failed")
             raise
-        state = ("timed_out" if result.get("status") == "timeout"
-                 else "succeeded" if result["returncode"] == 0 else "failed")
+        if result.get("status") == "timeout":
+            state = "timed_out"
+        elif result.get("returncode") == 0:
+            state = "succeeded"
+        else:
+            state = "failed"
         self.transition(job, "running", state)
         return {"job_id": job, **result}
