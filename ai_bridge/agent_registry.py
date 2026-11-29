@@ -28,6 +28,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from .adapters import execution
 from .adapters.capabilities import probe as _probe_help
 from .adapters.contract import LaunchPlan
 from .adapters.wrappers import is_shim, resolve_launch
@@ -325,6 +326,11 @@ def probe_capabilities(agent_id: str, *, force: bool = True,
         )
 
     payload = _probe_help(plan, spec.capability_flags, run=run)
+    # Modos só aparecem como disponíveis se as flags exigidas foram observadas.
+    modes = {}
+    for mode, rules in execution.ADAPTERS.get(agent_id, {}).items():
+        modes[mode] = all(payload['flags'].get(flag) is True for flag in rules['required'])
+    payload['modes'] = modes
     payload['agent'] = agent_id
     payload['state'] = entry['state']
     payload['via'] = launch.get('via')

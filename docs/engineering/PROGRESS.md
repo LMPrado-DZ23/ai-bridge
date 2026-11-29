@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **394 passed** em ~17 s |
+| `python -m pytest tests -q` (final) | 0 | **411 passed** em ~18 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -174,6 +174,18 @@ versão — a heurística passou a exigir padrão `x.y`, e um dígito solto ("ar
 não conta mais como versão.
 
 
+
+### F2 — fatia 3: contrato de execução
+
+| Entrega | Evidência |
+|---|---|
+| `adapters/execution.py` — `RunRequest`/`Limits`/`RunPlan`, `ai_bridge.run/v1` | `tests/test_adapter_execution.py` (17) |
+| argv derivado de flags observadas; `codex exec -` e `codex review -` (prompt por stdin) | `--help` real dos subcomandos |
+| modos reportados no probe, derivados das flags | codex `{review: True, delegate: True}`, claude `{delegate: True}` |
+| `EXECUTION_ENABLED = False`; todo payload com `executed: false` | teste dedicado |
+
+Efeito de segurança: no Codex o prompt deixa de ir em `argv` (achado S5), porque
+o `--help` oficial declara leitura por stdin com `-`.
 ### F2 — fatia 2: capacidades verificadas
 
 | Entrega | Evidência |

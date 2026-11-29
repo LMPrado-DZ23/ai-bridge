@@ -140,3 +140,26 @@ def test_no_spec_declares_a_bypass_flag():
     for spec in agent_registry.SPECS:
         for flag in spec.capability_flags:
             assert flag.lower() not in capabilities.FORBIDDEN_FLAGS, (spec.id, flag)
+
+
+def test_registry_probe_reports_modes_derived_from_observed_flags(fake_discovery):
+    result = agent_registry.probe_capabilities('codex', run=_run(CODEX_HELP))
+    assert result['modes'] == {'review': True, 'delegate': True}
+
+
+def test_mode_is_unavailable_when_its_flag_was_not_observed(fake_discovery):
+    help_without_exec = 'Codex CLI\n  review   Run a code review\n'
+    result = agent_registry.probe_capabilities('codex', run=_run(help_without_exec))
+    assert result['modes'] == {'review': True, 'delegate': False}
+
+
+def test_claude_reports_only_delegate(fake_discovery):
+    import pytest as _pytest
+    from ai_bridge import agent_registry as reg
+    payload = {'ok': True, 'agents': [{
+        'id': 'claude', 'state': 'discovered', 'version': '2.1.332',
+        'launch': {'executable': 'claude.exe', 'via': 'native', 'script': ''}}]}
+    with _pytest.MonkeyPatch.context() as mp:
+        mp.setattr(reg, 'discover', lambda **kwargs: payload)
+        result = reg.probe_capabilities('claude', run=_run(CLAUDE_HELP))
+    assert result['modes'] == {'delegate': True}

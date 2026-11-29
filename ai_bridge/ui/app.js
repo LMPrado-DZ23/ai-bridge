@@ -486,7 +486,10 @@ async function renderAgents(force = false) {
         .join(' · ');
       const forbidden = (res.forbidden_present || []).length
         ? ` · bypass ignorado: ${res.forbidden_present.map(escHtml).join(', ')}` : '';
-      box.textContent = `${flags}${forbidden}`;
+      const modes = Object.entries(res.modes || {})
+        .map(([mode, ok]) => `${escHtml(mode)} ${ok ? '✓' : '✗'}`).join(' · ');
+      box.textContent = [flags, modes ? `modos: ${modes}` : '', forbidden]
+        .filter(Boolean).join(' · ');
     });
   });
 }

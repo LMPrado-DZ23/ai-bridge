@@ -98,3 +98,25 @@ claude help ok 22345 bytes -> -p ✓ --print ✓ --output-format ✓ --allowedTo
                                                   --dangerously-skip-permissions
 cursor não instalado       -> help: not_launchable, flags None
 ```
+
+## Contrato de execução (F2) — descrito, não executado
+
+`ai_bridge/adapters/execution.py` (`ai_bridge.run/v1`) monta o argv final a
+partir do `LaunchPlan` + flags **observadas**, e para aí: `EXECUTION_ENABLED`
+é `False` e todo payload sai com `executed: false`.
+
+| Regra | Efeito |
+|---|---|
+| modo `review` só existe onde há subcomando de revisão verificado | Codex: `codex review -` (confirmado no `--help`); Claude: `Unsupported` |
+| modo `delegate` | Codex: `codex exec -`; Claude: `-p <prompt>` |
+| prompt por stdin quando a CLI documenta `-` | mitiga S5: prompt deixa de aparecer em `argv` no Codex |
+| flag exigida não observada | `Unsupported` com a lista de flags faltantes |
+| consentimento, workspace existente, allowlist, limites | validados antes de qualquer plano |
+| UNC, workspace inexistente, timeout/limite fora da faixa | recusados |
+
+Modos reportados pelo probe (derivados das flags observadas, nesta máquina):
+
+```
+codex  -> {'review': True, 'delegate': True}
+claude -> {'delegate': True}          (sem modo review: não simulamos)
+```
