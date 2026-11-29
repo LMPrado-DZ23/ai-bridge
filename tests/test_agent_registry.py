@@ -1,6 +1,7 @@
 """Contract tests for the read-only agent registry (no real CLI is executed)."""
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -9,7 +10,7 @@ from ai_bridge import agent_registry, agents
 
 AGENT_KEYS = {
     'id', 'label', 'description', 'docs', 'platforms', 'platform_supported',
-    'installed', 'path', 'version', 'version_status', 'version_detail',
+    'installed', 'path', 'launch', 'version', 'version_status', 'version_detail',
     'auth', 'connected', 'tested', 'execution', 'capabilities', 'state', 'reason',
 }
 
@@ -86,16 +87,16 @@ def test_installed_reports_real_version_and_stays_unverified():
     assert codex['execution']['enabled'] is False
 
 
-def test_windows_wrapper_is_rejected_instead_of_executed():
-    payload = agent_registry.discover(
-        which=_fake_which({'claude': r'C:\Users\u\AppData\Roaming\npm\claude.cmd'}),
-        probe=_no_probe,
-    )
+def test_windows_wrapper_is_rejected_instead_of_executed(tmp_path):
+    shim = tmp_path / 'claude.cmd'
+    shim.write_text('@ECHO off\r\necho no javascript here\r\n', encoding='utf-8')
+    payload = agent_registry.discover(which=_fake_which({'claude': str(shim)}),
+                                     probe=_no_probe)
     claude = next(a for a in payload['agents'] if a['id'] == 'claude')
     assert claude['state'] == 'wrapper_rejected'
-    assert claude['installed'] is True          # the file exists...
-    assert claude['version_status'] == 'not_run'  # ...but we refuse to run it
-    assert 'shell' in claude['reason']
+    assert claude['installed'] is True            # the file exists...
+    assert claude['version_status'] == 'not_run'    # ...but we refuse to run it
+    assert 'shim' in claude['reason']
 
 
 def test_probe_timeout_keeps_agent_discovered_with_unknown_version():
@@ -199,7 +200,7 @@ def test_version_text_is_truncated_and_control_chars_removed():
 
 
 def test_registry_never_uses_a_shell():
-    source = (agent_registry.Path(agent_registry.__file__)).read_text(encoding='utf-8')
+    source = Path(agent_registry.__file__).read_text(encoding='utf-8')
     assert 'shell=True' not in source
     assert 'shell=False' in source
 

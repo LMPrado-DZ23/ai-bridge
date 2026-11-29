@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **359 passed** em ~17 s |
+| `python -m pytest tests -q` (final) | 0 | **381 passed** em ~17 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -145,6 +145,33 @@ não foi gravado (`Select-String 'pypi-AgEI'` no repositório → 0 ocorrências
 deve ser revogado em `pypi.org/manage/account/token/`; Trusted Publishing dispensa
 token por completo.
 
+
+
+## Ciclo B/F2 — Adapter SDK (fatia 1: lançador seguro)
+
+Operador delegou a escolha ("você decide"); escolhido **B/F2** porque F3, UX1,
+MCP e a paridade dependem de saber lançar um agente com segurança.
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge/adapters/contract.py` — contrato `ai_bridge.adapter/v1`, `LaunchPlan`/`Resolution`, capacidades começam em `unverified` | `tests/test_adapter_wrappers.py` |
+| `ai_bridge/adapters/wrappers.py` — resolve shim sem shell: `.js` via `node`, `.exe` nativo, recusa ambiguidade/escape/`node` ausente/shim >64 KB | 19 testes de contrato |
+| `agent_registry` integra o plano; cada agente expõe `launch{executable,via,script}` | `tests/test_agent_registry.py` (21) |
+| UI mostra `via node` / `nativo` no cartão | `tests/test_ui_agents.py` (16) |
+
+Descoberta real nesta máquina depois do F2:
+
+```
+codex    discovered  via=node-shim  codex-cli 0.171.0
+claude   discovered  via=native     2.1.332 (Claude Code)
+copilot  discovered  via=native     exit 127 (o shim diz "not found")
+cursor   unavailable | gemini unavailable | opencode unavailable
+```
+
+Dois achados reais corrigidos no caminho: (a) `claude.cmd` aponta para um
+`.exe` nativo, não para JS; (b) `codex --version` imprime um WARNING antes da
+versão — a heurística passou a exigir padrão `x.y`, e um dígito solto ("arg0")
+não conta mais como versão.
 
 ## Acessibilidade e documentação (rodada 5)
 

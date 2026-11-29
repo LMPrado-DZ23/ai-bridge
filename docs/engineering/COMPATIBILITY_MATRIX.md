@@ -34,25 +34,30 @@ Estado medido nesta máquina (Windows 11, Python 3.12.10) com
 
 | Agente | Descoberta | Versão | Autenticação | Execução | Evidência |
 |---|---|---|---|---|---|
-| Codex CLI | `wrapper_rejected` (`codex.CMD`, shim npm) | não lida | UNKNOWN | desligada | `docs/engineering/PROGRESS.md` |
-| Claude Code | `wrapper_rejected` (`claude.CMD`, shim npm) | não lida | UNKNOWN | desligada | idem |
+| Codex CLI | `discovered` via **node-shim** (`codex.CMD` → `codex.js`) | `codex-cli 0.171.0` | UNKNOWN | desligada | `discovery` real nesta máquina |
+| Claude Code | `discovered` via **nativo** (`claude.CMD` → `claude.exe`) | `2.1.332 (Claude Code)` | UNKNOWN | desligada | idem |
 | Cursor CLI | `unavailable` (não está no PATH) | — | UNKNOWN | desligada | idem |
 | GitHub Copilot CLI | `discovered` (`copilot-shim\copilot.EXE`) | erro (`exit 127`) | UNKNOWN | desligada | idem |
 | Gemini CLI | `unavailable` | — | UNKNOWN | desligada | idem |
 | OpenCode | `unavailable` | — | UNKNOWN | desligada | idem |
 
-Consequência honesta: **nenhum agente P0 é executável hoje**, e dois dos mais
-importantes aparecem apenas como wrapper de shell. Instalar a CLI nativa (`.exe`)
-é o requisito para que a descoberta os trate como `discovered`.
+Consequência honesta: **nenhum agente P0 é executável hoje** (execução
+desligada por política), mas os dois mais importantes passaram de
+`wrapper_rejected` a `discovered` com versão real, depois de o Adapter SDK (F2)
+resolver shims do npm **sem executar shell**: `codex.cmd` → `node codex.js`,
+`claude.cmd` → `claude.exe` nativo.
 
-### Por que wrapper é recusado
+### Como o wrapper é tratado (F2)
 
 No Windows, `npm` instala `codex.cmd`/`claude.cmd`. Executá-los exigiria
-`cmd.exe`, reabrindo superfície de injeção de comando. A estratégia segura
-(exigir binário nativo) está implementada e testada
-(`test_windows_wrapper_is_rejected_instead_of_executed`). Estratégia
-alternativa — resolver o `.cmd` até o `.js` e chamar `node` — fica para F2,
-com testes próprios por versão.
+`cmd.exe`, reabrindo superfície de injeção. O Adapter SDK **lê o shim como
+texto** e extrai o destino real: script `.js/.mjs/.cjs` (lança `node <script>`,
+preferido) ou `.exe/.com` embutido no pacote (lança direto). O shim em si nunca
+é executado.
+
+Recusas explícitas: destino inexistente, fora do diretório do shim (`..`),
+ambíguo (mais de um destino), `node` ausente, shim > 64 KB. Coberto por
+`tests/test_adapter_wrappers.py` e comprovado na descoberta real acima.
 
 ## 3. Matriz de recursos do desktop (estado real)
 

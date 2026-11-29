@@ -19,6 +19,7 @@ Design rules that keep the UI honest (see docs/engineering/COMPATIBILITY_MATRIX.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -26,9 +27,13 @@ import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+
+from .adapters.wrappers import is_shim, resolve_launch
 
 SCHEMA = 'ai_bridge.agents/v1'
+
+# Versão de verdade tem x.y; um dígito solto (arg0) não conta.
+_VERSION_RE = re.compile(r'\d+\.\d+')
 
 PROBE_TIMEOUT_SECONDS = 6.0
 VERSION_OUTPUT_LIMIT = 160
@@ -36,8 +41,6 @@ CACHE_TTL_SECONDS = 30.0
 
 # Reason shown in the UI for every agent while the runner is not homologated.
 EXECUTION_DISABLED_REASON = 'execução desativada nesta versão (descoberta somente)'
-
-WRAPPER_SUFFIXES = ('.cmd', '.bat', '.ps1')
 
 
 @dataclass(frozen=True)
@@ -115,10 +118,6 @@ def _clean(text: str, limit: int = VERSION_OUTPUT_LIMIT) -> str:
     return cleaned[:limit]
 
 
-def _is_wrapper(path: str) -> bool:
-    return Path(path).suffix.lower() in WRAPPER_SUFFIXES
-
-
 def _probe_version(executable: str, args: tuple[str, ...],
                    timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
     """Run ``<cli> --version`` once. Never raises; reports a typed status."""
@@ -151,9 +150,14 @@ def _probe_version(executable: str, args: tuple[str, ...],
     if completed.returncode != 0:
         return {'status': 'error', 'version': version,
                 'detail': f'exit {completed.returncode}'}
-    if not any(ch.isdigit() for ch in version):
-        # Some shims answer exit 0 with a human message ("CLI was not found").
-        # A message without a version number is not proof of a working CLI.
+    if not _VERSION_RE.search(version):
+        # Muitas CLIs imprimem avisos antes da versão; procura x.y nas demais
+        # linhas. Um dígito solto ("arg0") não é versão.
+        for line in (completed.stdout or '').splitlines():
+            candidate = _clean(line)
+            if _VERSION_RE.search(candidate):
+                return {'status': 'ok', 'version': candidate, 'detail': ''}
+        # Exit 0 sem número de versão é mensagem ("CLI was not found").
         return {'status': 'unexpected', 'version': '',
                 'detail': version or 'sem saída'}
     return {'status': 'ok', 'version': version, 'detail': ''}
@@ -169,6 +173,7 @@ def _blank_entry(spec: AgentSpec) -> dict:
         'platform_supported': spec.supports_current_platform(),
         'installed': False,
         'path': None,
+        'launch': None,
         'version': None,
         'version_status': 'not_run',
         'version_detail': '',
@@ -208,16 +213,28 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version) -> d
 
     entry['path'] = path
     entry['installed'] = True
-    if _is_wrapper(path):
-        # Running a .cmd/.bat would require cmd.exe and re-introduce a shell.
-        entry['state'] = 'wrapper_rejected'
-        entry['reason'] = ('wrapper de shell (.cmd/.bat/.ps1) não é executado; '
-                          'forneça um .exe nativo')
-        entry['version_status'] = 'not_run'
-        return entry
+
+    executable = path
+    launch_args: tuple[str, ...] = ()
+    if is_shim(path):
+        # A shim is parsed, never executed: launch `<node> <script>` directly.
+        resolution = resolve_launch(path, which=which)
+        if not resolution.launchable:
+            entry['state'] = 'wrapper_rejected'
+            entry['reason'] = resolution.reason
+            entry['version_status'] = 'not_run'
+            return entry
+        plan = resolution.plan
+        executable = plan.executable
+        launch_args = plan.extra_args
+        entry['launch'] = {'executable': plan.executable, 'via': plan.via,
+                           'script': plan.script, 'warnings': list(plan.warnings)}
+    else:
+        entry['launch'] = {'executable': path, 'via': 'native',
+                           'script': '', 'warnings': []}
 
     entry['state'] = 'discovered'
-    result = probe(path, spec.version_args)
+    result = probe(executable, (*launch_args, *spec.version_args))
     entry['version_status'] = result['status']
     entry['version'] = result['version'] or None
     entry['version_detail'] = result['detail']

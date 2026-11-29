@@ -444,10 +444,12 @@ async function renderAgents(force = false) {
     const detail = (agent.version_detail && agent.version_status !== 'ok') ? agent.version_detail : '';
     const note = escHtml(detail ? `${versionText} — ${detail}` : versionText);
     const noteClass = agent.version_status === 'ok' ? 'ab-agent-note' : 'ab-agent-note ab-agent-note--warn';
+    const launch = agent.launch || {};
+    const via = launch.via === 'node-shim' ? 'via node' : (launch.via === 'native' ? 'nativo' : '');
     return `<div class="ab-provider-item">
       <div class="ab-provider-item__icon">${initial}</div>
       <div class="ab-provider-item__info">
-        <div class="ab-provider-item__name">${escHtml(agent.label || agent.id)} ${badge}</div>
+        <div class="ab-provider-item__name">${escHtml(agent.label || agent.id)} ${badge} ${via ? `<span class="ab-badge ab-badge--api">${escHtml(via)}</span>` : ''}</div>
         <div class="ab-provider-item__sub" title="${escHtml(agent.path || '')}">${escHtml(agent.path || agent.reason || '')}</div>
         <div class="${noteClass}">${note}</div>
         <div class="ab-agent-claims">${escHtml(agentClaims(agent))}</div>

@@ -144,3 +144,11 @@ def test_every_agent_field_interpolation_is_escaped():
     assert data_interpolations, 'expected the card to interpolate agent fields'
     for expr in data_interpolations:
         assert expr.startswith('escHtml('), f'unescaped interpolation: {expr}'
+
+
+def test_card_shows_how_the_agent_would_be_launched():
+    """`via node` (shim resolvido) e `nativo` são visíveis, não inferidos."""
+    body = _render_agents_body()
+    assert "agent.launch" in body
+    assert "via node" in body
+    assert 'nativo' in body
