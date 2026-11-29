@@ -63,6 +63,7 @@ function go(screen, extra) {
   else if (screen === 'settings') renderSettings();
   else if (screen === 'monitor') renderMonitor();
   else if (screen === 'logs') renderLogs();
+  else if (screen === 'agents') renderAgents();
   renderSidebar();
 }
 
@@ -112,6 +113,12 @@ function renderSidebar() {
   if (monitorBtn) monitorBtn.classList.toggle('is-active', _currentScreen === 'monitor');
   const logsBtn = document.getElementById('btn-logs');
   if (logsBtn) logsBtn.classList.toggle('is-active', _currentScreen === 'logs');
+  const agentsBtn = document.getElementById('btn-agents');
+  if (agentsBtn) {
+    agentsBtn.classList.toggle('is-active', _currentScreen === 'agents');
+    if (_currentScreen === 'agents') agentsBtn.setAttribute('aria-current', 'page');
+    else agentsBtn.removeAttribute('aria-current');
+  }
 
   const countEl = document.getElementById('home-provider-count');
   if (countEl) countEl.textContent = providers.length;
@@ -352,6 +359,104 @@ function renderProviders() {
       });
     });
   });
+}
+
+// ── Render: Agentes (descoberta read-only) ───────────────────────────────────
+
+const AGENT_STATE_BADGE = {
+  discovered: '<span class="ab-badge ab-badge--ok">instalado</span>',
+  wrapper_rejected: '<span class="ab-badge ab-badge--off">wrapper bloqueado</span>',
+  unsupported_platform: '<span class="ab-badge ab-badge--off">plataforma não suportada</span>',
+  unavailable: '<span class="ab-badge ab-badge--off">não encontrado</span>',
+};
+
+function agentVersionLabel(agent) {
+  if (agent.version_status === 'ok') return escHtml(agent.version || 'versão não informada');
+  if (agent.version_status === 'timeout') return 'versão: sem resposta';
+  if (agent.version_status === 'error') return 'versão: erro ao executar';
+  if (agent.version_status === 'unexpected') return 'versão: resposta não reconhecida';
+  return 'versão não lida';
+}
+
+function agentClaims(agent) {
+  // As quatro dimensões nunca são colapsadas num único rótulo.
+  const auth = (agent.auth && agent.auth.status) || 'unknown';
+  const connected = agent.connected || 'not_applicable';
+  const tested = agent.tested || 'not_run';
+  const testedLabel = tested === 'not_run' ? 'não testado' : tested;
+  return `autenticação: ${auth === 'unknown' ? 'desconhecida' : auth} · conectado: ${connected === 'not_applicable' ? 'n/a' : connected} · ${testedLabel}`;
+}
+
+async function renderAgents(force = false) {
+  const list = document.getElementById('agents-list');
+  const summary = document.getElementById('agents-summary');
+  const errorBox = document.getElementById('agents-error');
+  const errorMsg = document.getElementById('agents-error-msg');
+  if (!list) return;
+
+  // Carregamento explícito e finito; a falha sempre troca este texto por um erro.
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = '<div class="ab-empty">Lendo agentes instalados…</div>';
+  if (errorBox) errorBox.hidden = true;
+
+  const res = await api('get_agents', !!force);
+  list.setAttribute('aria-busy', 'false');
+
+  if (!res || res.ok !== true) {
+    list.innerHTML = '<div class="ab-empty">Sem dados de agentes.</div>';
+    if (summary) summary.innerHTML = '';
+    if (errorBox) {
+      errorBox.hidden = false;
+      if (errorMsg) {
+        errorMsg.textContent = (res && res.error)
+          || 'A descoberta não retornou dados. Verifique o log do aplicativo.';
+      }
+    }
+    return;
+  }
+
+  const agents = res.agents || [];
+  const counts = res.counts || {};
+  if (summary) {
+    summary.innerHTML = [
+      ['Encontrados', counts.discovered || 0],
+      ['Indisponíveis', counts.unavailable || 0],
+      ['Executáveis', counts.executable || 0],
+    ].map(([label, value]) => `<div class="ab-stat"><span>${escHtml(String(value))}</span> <small>${escHtml(label)}</small></div>`).join('');
+  }
+
+  const navCount = document.getElementById('agents-navcount');
+  if (navCount) navCount.textContent = String(counts.discovered || 0);
+  const navDot = document.getElementById('agents-navdot');
+  if (navDot) {
+    navDot.className = `ab-navdot ab-navdot--${(counts.discovered || 0) > 0 ? 'on' : 'idle'}`;
+  }
+
+  if (agents.length === 0) {
+    list.innerHTML = '<div class="ab-empty">Nenhum agente conhecido nesta versão.</div>';
+    return;
+  }
+
+  list.innerHTML = agents.map(agent => {
+    const badge = AGENT_STATE_BADGE[agent.state] || '<span class="ab-badge ab-badge--off">estado desconhecido</span>';
+    const initial = escHtml((agent.label || '?').trim().charAt(0).toUpperCase());
+    const versionText = agentVersionLabel(agent);
+    const detail = (agent.version_detail && agent.version_status !== 'ok') ? agent.version_detail : '';
+    const note = escHtml(detail ? `${versionText} — ${detail}` : versionText);
+    const noteClass = agent.version_status === 'ok' ? 'ab-agent-note' : 'ab-agent-note ab-agent-note--warn';
+    return `<div class="ab-provider-item">
+      <div class="ab-provider-item__icon">${initial}</div>
+      <div class="ab-provider-item__info">
+        <div class="ab-provider-item__name">${escHtml(agent.label || agent.id)} ${badge}</div>
+        <div class="ab-provider-item__sub" title="${escHtml(agent.path || '')}">${escHtml(agent.path || agent.reason || '')}</div>
+        <div class="${noteClass}">${note}</div>
+        <div class="ab-agent-claims">${escHtml(agentClaims(agent))}</div>
+      </div>
+      <div class="ab-provider-item__actions">
+        <span class="ab-hint">execução desativada</span>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
@@ -855,6 +960,9 @@ function wireControls() {
   document.getElementById('btn-settings')?.addEventListener('click', () => go('settings'));
   document.getElementById('btn-monitor')?.addEventListener('click', () => go('monitor'));
   document.getElementById('btn-logs')?.addEventListener('click', () => go('logs'));
+  document.getElementById('btn-agents')?.addEventListener('click', () => go('agents'));
+  document.getElementById('btn-refresh-agents')?.addEventListener('click', () => renderAgents(true));
+  document.getElementById('btn-retry-agents')?.addEventListener('click', () => renderAgents(true));
   document.getElementById('btn-refresh-logs')?.addEventListener('click', () => renderLogs());
   document.getElementById('btn-refresh-monitor')?.addEventListener('click', () => renderMonitor());
   document.getElementById('btn-add-from-providers')?.addEventListener('click', () => go('add'));

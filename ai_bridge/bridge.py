@@ -1,6 +1,7 @@
 """
 pywebview JS bridge — all public methods are callable from the frontend.
 """
+import os
 import threading
 from pathlib import Path
 import webbrowser
@@ -744,6 +745,11 @@ class Bridge:
 
         if not api_key and provider_name:
             api_key = cfg.get_api_key(provider_name) or ''
+            if not api_key:
+                provider_row = cfg.get_provider(provider_name) or {}
+                env_name = str(provider_row.get('env_key') or '').strip()
+                if env_name:
+                    api_key = os.environ.get(env_name, '') or ''
         if not api_key:
             return {'ok': False, 'error': 'Chave API não informada.'}
         try:
@@ -898,15 +904,35 @@ class Bridge:
                 return {'ok': False, 'error': str(e)}
 
     def _preflight_active_provider(self) -> dict:
+        """Check the active provider has a usable credential before switching.
+
+        OAuth providers carry no API key by design (the CLI session is the
+        credential) and ``env_key`` providers keep the key in the environment,
+        so the guard must ask "is there a credential?" instead of "is there a
+        stored api_key?".
+        """
         model = cfg.get_active_model()
         provider = cfg.get_provider_for_model(model) if model else None
         if not provider:
             return {'ok': False, 'error': 'Selecione um modelo de um provedor salvo antes de ativar o AI Bridge.'}
-        if not provider.get('api_key'):
-            return {'ok': False, 'error': f'O provedor {provider.get("name", "selecionado")} não tem uma chave API salva.'}
-        result = self.test_provider(provider['base_url'], provider['api_key'], provider.get('name'))
+
+        name = provider.get('name', 'selecionado')
+        status = oauth.status(provider) or {}
+        kind = str(status.get('kind') or '')
+        has_credential = bool(
+            status.get('has_key')
+            or status.get('has_cookie')
+            or (kind == 'oauth' and status.get('connected') is True)
+        )
+        if not has_credential:
+            hint = status.get('hint') or 'informe uma chave, uma variável de ambiente ou faça login'
+            return {'ok': False,
+                    'error': f'O provedor {name} não tem credencial utilizável. {hint}'}
+
+        result = self.test_provider(provider.get('base_url', ''),
+                                    provider.get('api_key') or '', name)
         if not result.get('ok'):
-            return {'ok': False, 'error': f"O provedor {provider.get('name', 'selecionado')} não passou no teste: {result.get('error', 'falha de conexão')}"}
+            return {'ok': False, 'error': f"O provedor {name} não passou no teste: {result.get('error', 'falha de conexão')}"}
         return {'ok': True}
 
     def activate_target(self, target_id: str, mode: str) -> dict:
@@ -988,6 +1014,22 @@ class Bridge:
     def get_catalog(self) -> dict:
         """Menu de provedores para a UI: assinaturas OAuth, API keys e custom."""
         return {'ok': True, 'catalog': CATALOG}
+
+    # ── Agentes (descoberta read-only) ───────────────────────────────────────
+
+    def get_agents(self, force: bool = False) -> dict:
+        """Descobre CLIs de agentes instaladas. Nunca executa uma tarefa.
+
+        Retorna estados separados (instalado / autenticado / conectado /
+        testado) para que a UI não confunda presença com funcionamento.
+        """
+        from . import agent_registry
+
+        try:
+            return agent_registry.discover(force=bool(force))
+        except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
+            return {'ok': False, 'schema': agent_registry.SCHEMA,
+                    'error': f'falha na descoberta de agentes: {exc}'}
 
     # ── Descoberta automática de modelos ─────────────────────────────────────
 
