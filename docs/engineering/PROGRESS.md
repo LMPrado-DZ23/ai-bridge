@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **440 passed** em ~20 s |
+| `python -m pytest tests -q` (final) | 0 | **452 passed** em ~21 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -188,6 +188,22 @@ não conta mais como versão.
 Testes com processos Python curtos (nunca um agente de IA): sucesso, exit ≠ 0,
 saída truncada sem travar o filho, prompt por stdin ausente do `argv`, timeout
 com término confirmado e cancelamento confirmado pelo supervisor.
+
+
+## Ciclo B/F4 — CLI (fatia 1)
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge/cli.py` com `doctor`, `agents list`, `jobs list/status/result/cancel` | `tests/test_cli.py` (12) |
+| Exit codes fixos: 0 ok · 1 erro · 2 uso · 3 não encontrado · 4 bloqueado | testados por subprocesso |
+| Saída JSON estável (`ai_bridge.doctor/v1`, `ai_bridge.jobs/v1`) e texto legível | idem |
+| UTF-8 forçado na saída (console Windows é cp1252 e corrompia o JSON) | `_force_utf8()` |
+| Sem segredo na saída, mesmo com chaves no ambiente | `test_cli_output_carries_no_secret_material` |
+| Sem subcomando continua abrindo o desktop | `ai-bridge = ai_bridge.cli:main` |
+
+Descobertas corrigidas no caminho: mensagem de erro em inglês vazando do store
+para a CLI, e a versão de uma CLI que só imprime mensagem ("was not found")
+aparecia como se fosse versão na saída de texto.
 
 ## Ciclo B/F3 — supervisor durável (fatia 1)
 

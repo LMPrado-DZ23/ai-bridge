@@ -1,0 +1,129 @@
+"""CLI (F4): JSON, exit codes estáveis e nenhum segredo na saída.
+
+Cada caso sobe um processo real (`python -m ai_bridge.cli`) com um banco de
+jobs temporário — a CLI nunca toca o diretório do usuário nos testes.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_cli(*args, db=None):
+    env = dict(os.environ)
+    env['PYTHONPATH'] = str(ROOT)
+    env['AI_BRIDGE_JOBS_DB'] = str(db or (ROOT / '.tmpdir' / 'cli-test.db'))
+    completed = subprocess.run([sys.executable, '-m', 'ai_bridge.cli', *args],
+                               cwd=str(ROOT), env=env, capture_output=True,
+                               encoding='utf-8', errors='replace', timeout=180)
+    return completed
+
+
+@pytest.fixture
+def db(tmp_path):
+    return tmp_path / 'jobs.db'
+
+
+def test_doctor_reports_environment_as_json(db):
+    result = run_cli('doctor', '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload['schema'] == 'ai_bridge.doctor/v1'
+    assert payload['execution_enabled'] is False
+    assert payload['ok'] is True
+    assert isinstance(payload['agents'], list)
+    assert payload['python']
+
+
+def test_agents_list_json_contract(db):
+    result = run_cli('agents', 'list', '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload['schema'] == 'ai_bridge.agents/v1'
+    assert payload['counts']['total'] == len(payload['agents'])
+    for agent in payload['agents']:
+        assert set(agent) == {'id', 'label', 'state', 'installed', 'version',
+                              'version_status', 'via', 'reason'}
+        assert 'launch' not in agent            # argv/script não vaza para a CLI
+
+
+def test_agents_text_does_not_print_messages_as_versions(db):
+    result = run_cli('agents', 'list', db=db)
+    assert result.returncode == 0
+    for line in result.stdout.splitlines():
+        if 'copilot' in line:
+            assert 'was not found' not in line
+
+
+def test_jobs_list_on_empty_database(db):
+    result = run_cli('jobs', 'list', '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload['count'] == 0
+    assert payload['jobs'] == []
+    assert payload['execution_enabled'] is False
+
+
+def test_jobs_status_unknown_id_exits_3(db):
+    result = run_cli('jobs', 'status', 'nao-existe', '--json', db=db)
+    assert result.returncode == 3
+    payload = json.loads(result.stdout)
+    assert payload['ok'] is False
+
+
+def test_jobs_cancel_queued_job(db):
+    from ai_bridge.agent_jobs import JobStore
+    job = JobStore(db).create('codex')
+
+    result = run_cli('jobs', 'cancel', job, '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['state'] == 'cancelled'
+    assert JobStore(db).get(job)['state'] == 'cancelled'
+
+
+def test_jobs_cancel_is_idempotent_in_the_sense_of_reporting_state(db):
+    from ai_bridge.agent_jobs import JobStore
+    job = JobStore(db).create('codex')
+    JobStore(db).cancel(job)
+    result = run_cli('jobs', 'cancel', job, '--json', db=db)
+    assert result.returncode == 1                       # não é cancelável de novo
+    assert 'não é possível' in json.loads(result.stdout)['error']
+
+
+def test_jobs_result_states_output_is_not_retained(db):
+    from ai_bridge.agent_jobs import JobStore
+    job = JobStore(db).create('codex')
+    result = run_cli('jobs', 'result', job, '--json', db=db)
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    assert payload['output_retained'] is False
+    assert 'não é persistida' in payload['note']
+
+
+def test_usage_error_exits_2(db):
+    result = run_cli('jobs', 'inexistente', db=db)
+    assert result.returncode == 2
+
+
+def test_help_is_available(db):
+    result = run_cli('--help', db=db)
+    assert result.returncode == 0
+    assert 'doctor' in result.stdout and 'agents' in result.stdout and 'jobs' in result.stdout
+
+
+@pytest.mark.parametrize('command', [('doctor', '--json'), ('agents', 'list', '--json')])
+def test_cli_output_carries_no_secret_material(command, db):
+    env = dict(os.environ, OPENAI_API_KEY='sk-nao-deve-aparecer-123',
+               ANTHROPIC_API_KEY='sk-ant-nao-deve-aparecer-456')
+    env['PYTHONPATH'] = str(ROOT)
+    env['AI_BRIDGE_JOBS_DB'] = str(db)
+    result = subprocess.run([sys.executable, '-m', 'ai_bridge.cli', *command],
+                            cwd=str(ROOT), env=env, capture_output=True,
+                            encoding='utf-8', errors='replace', timeout=180)
+    assert 'sk-nao-deve-aparecer' not in result.stdout + result.stderr
+    assert 'sk-ant-nao-deve-aparecer' not in result.stdout + result.stderr

@@ -7,6 +7,8 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **CLI** `ai-bridge` com `doctor`, `agents list` e `jobs list/status/result/cancel`,
+  saída JSON/legível, exit codes fixos e UTF-8 forçado.
 - Tela **Agentes** (descoberta somente leitura): encontra Codex, Claude Code,
   Cursor, Copilot, Gemini e OpenCode, com caminho, versão e motivo quando o uso
   não é possível. Execução permanece desativada.

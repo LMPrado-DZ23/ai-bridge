@@ -32,9 +32,13 @@ def test_version_is_sourced_from_the_app_version():
     assert APP_VERSION.count('.') >= 1
 
 
-def test_console_script_points_at_the_desktop_entrypoint():
-    assert _project()['scripts']['ai-bridge'] == 'entry:main'
+def test_console_script_dispatches_cli_and_desktop():
+    """O mesmo binário abre o desktop sem argumentos e roda a CLI com subcomando."""
+    assert _project()['scripts']['ai-bridge'] == 'ai_bridge.cli:main'
     assert (ROOT / 'entry.py').is_file()
+    assert (ROOT / 'ai_bridge' / 'cli.py').is_file()
+    cli = (ROOT / 'ai_bridge' / 'cli.py').read_text(encoding='utf-8')
+    assert 'from entry import main as desktop_main' in cli
 
 
 def _dependency_name(spec: str) -> str:

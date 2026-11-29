@@ -1,0 +1,264 @@
+"""CLI do AI Bridge (F4).
+
+Comandos estáveis, saída JSON opcional e exit codes fixos:
+
+| código | significado |
+|---|---|
+| 0 | sucesso |
+| 1 | erro de execução |
+| 2 | uso inválido |
+| 3 | recurso não encontrado |
+| 4 | bloqueado por política (ex.: execução desligada) |
+
+Sem subcomando, abre o aplicativo desktop (comportamento anterior preservado).
+Nenhum comando imprime segredo: só contagens, caminhos e booleanos de estado.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import sys
+from pathlib import Path
+
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_USAGE = 2
+EXIT_NOT_FOUND = 3
+EXIT_BLOCKED = 4
+
+DB_ENV = 'AI_BRIDGE_JOBS_DB'
+
+
+def _force_utf8() -> None:
+    """Console do Windows é cp1252 por padrão; a saída é UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, 'reconfigure', None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding='utf-8', errors='replace')
+            except (ValueError, OSError):
+                pass
+
+
+def jobs_db_path() -> Path:
+    override = os.environ.get(DB_ENV)
+    if override:
+        return Path(override)
+    return Path.home() / '.ai-bridge' / 'jobs.db'
+
+
+def _emit(payload: dict, as_json: bool, lines: list[str]) -> None:
+    if as_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        for line in lines:
+            print(line)
+
+
+def _store():
+    from .agent_jobs import JobStore
+    return JobStore(jobs_db_path())
+
+
+# ─── doctor ────────────────────────────────────────────────────────────────
+
+def cmd_doctor(args) -> int:
+    from . import agent_registry, version
+
+    try:
+        discovery = agent_registry.discover()
+        agents = [
+            {'id': a['id'], 'state': a['state'], 'via': (a.get('launch') or {}).get('via'),
+             'version': a.get('version')}
+            for a in discovery['agents']
+        ]
+        error = ''
+    except Exception as exc:            # noqa: BLE001 - doctor precisa reportar
+        agents, error = [], f'{type(exc).__name__}: {exc}'
+
+    try:
+        jobs = len(_store().list(limit=1)) if jobs_db_path().exists() else 0
+    except Exception:                   # noqa: BLE001
+        jobs = 0
+
+    payload = {
+        'ok': True,
+        'schema': 'ai_bridge.doctor/v1',
+        'app': version.APP_NAME,
+        'version': version.APP_VERSION,
+        'python': platform.python_version(),
+        'platform': sys.platform,
+        'execution_enabled': False,
+        'agents': agents,
+        'agents_discovered': sum(1 for a in agents if a['state'] == 'discovered'),
+        'jobs_db': str(jobs_db_path()),
+        'jobs_db_exists': jobs_db_path().exists(),
+        'jobs_sample': jobs,
+    }
+    if error:
+        payload['ok'] = False
+        payload['error'] = error
+
+    lines = [
+        f"{payload['app']} {payload['version']} · Python {payload['python']} · {payload['platform']}",
+        f"execução de agentes: {'ligada' if payload['execution_enabled'] else 'desligada'}",
+        f"agentes descobertos: {payload['agents_discovered']}/{len(agents)}",
+    ] + [f"  {a['id']}: {a['state']}" + (f" ({a['version']})" if a['version'] else '')
+         for a in agents] + [
+        f"jobs db: {payload['jobs_db']} ({'existe' if payload['jobs_db_exists'] else 'ausente'})",
+    ]
+    _emit(payload, args.json, lines)
+    return EXIT_OK if payload['ok'] else EXIT_ERROR
+
+
+# ─── agents ────────────────────────────────────────────────────────────────
+
+def cmd_agents_list(args) -> int:
+    from . import agent_registry
+
+    try:
+        discovery = agent_registry.discover(force=bool(args.refresh))
+    except Exception as exc:            # noqa: BLE001
+        _emit({'ok': False, 'error': f'{type(exc).__name__}: {exc}'}, args.json, [])
+        return EXIT_ERROR
+
+    payload = {
+        'ok': True,
+        'schema': discovery['schema'],
+        'counts': discovery['counts'],
+        'execution_enabled': discovery['execution_enabled'],
+        'agents': [
+            {'id': a['id'], 'label': a['label'], 'state': a['state'],
+             'installed': a['installed'], 'version': a['version'],
+             'version_status': a['version_status'],
+             'via': (a.get('launch') or {}).get('via'),
+             'reason': a['reason']}
+            for a in discovery['agents']
+        ],
+    }
+    lines = [f"{a['id']:<10} {a['state']:<20} "
+             f"{(a['version'] if a['version_status'] == 'ok' else '-') or '-'}"
+             for a in payload['agents']]
+    _emit(payload, args.json, lines)
+    return EXIT_OK
+
+
+# ─── jobs ──────────────────────────────────────────────────────────────────
+
+def cmd_jobs_list(args) -> int:
+    store = _store()
+    jobs = store.list(state=args.state, limit=args.limit)
+    payload = {'ok': True, 'schema': 'ai_bridge.jobs/v1', 'count': len(jobs),
+               'execution_enabled': False, 'jobs': jobs}
+    lines = [f"{j['id']}  {j['state']:<18} {j['agent']:<10} {j['updated']}" for j in jobs] \
+        or ['nenhum job']
+    _emit(payload, args.json, lines)
+    return EXIT_OK
+
+
+def _get_job(job_id: str):
+    store = _store()
+    try:
+        return store.get(job_id)
+    except KeyError:
+        return None
+
+
+def cmd_jobs_status(args) -> int:
+    job = _get_job(args.id)
+    if job is None:
+        _emit({'ok': False, 'error': 'job não encontrado', 'id': args.id},
+              args.json, [f"job não encontrado: {args.id}"])
+        return EXIT_NOT_FOUND
+    _emit({'ok': True, 'job': job}, args.json,
+          [f"{job['id']}: {job['state']} ({job['agent']})"])
+    return EXIT_OK
+
+
+def cmd_jobs_result(args) -> int:
+    job = _get_job(args.id)
+    if job is None:
+        _emit({'ok': False, 'error': 'job não encontrado', 'id': args.id},
+              args.json, [f"job não encontrado: {args.id}"])
+        return EXIT_NOT_FOUND
+    # Saída e prompt não são persistidos por política.
+    payload = {'ok': True, 'id': job['id'], 'state': job['state'],
+               'output_retained': False,
+               'note': 'saída não é persistida por padrão; reenvie o job para obter resultado'}
+    _emit(payload, args.json, [f"{job['id']}: {job['state']} — saída não persistida"])
+    return EXIT_OK
+
+
+def cmd_jobs_cancel(args) -> int:
+    job = _get_job(args.id)
+    if job is None:
+        _emit({'ok': False, 'error': 'job não encontrado', 'id': args.id},
+              args.json, [f"job não encontrado: {args.id}"])
+        return EXIT_NOT_FOUND
+    store = _store()
+    try:
+        state = store.cancel(args.id)
+    except ValueError as exc:
+        message = f"não é possível cancelar job em '{job['state']}': {exc}"
+        _emit({'ok': False, 'error': message, 'id': args.id, 'state': job['state']},
+              args.json, [message])
+        return EXIT_ERROR
+    _emit({'ok': True, 'id': args.id, 'state': state}, args.json,
+          [f"{args.id}: {state}"])
+    return EXIT_OK
+
+
+# ─── parser ────────────────────────────────────────────────────────────────
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog='ai-bridge',
+        description='AI Bridge — gateway local de IAs e descoberta de agentes.',
+        epilog='Sem subcomando, abre o aplicativo desktop.')
+    sub = parser.add_subparsers(dest='command')
+
+    doctor = sub.add_parser('doctor', help='diagnóstico do ambiente e dos agentes')
+    doctor.add_argument('--json', action='store_true')
+    doctor.set_defaults(func=cmd_doctor)
+
+    agents = sub.add_parser('agents', help='agentes de código')
+    agents_sub = agents.add_subparsers(dest='agents_command', required=True)
+    agents_list = agents_sub.add_parser('list', help='lista agentes descobertos')
+    agents_list.add_argument('--json', action='store_true')
+    agents_list.add_argument('--refresh', action='store_true', help='ignora o cache de 30s')
+    agents_list.set_defaults(func=cmd_agents_list)
+
+    jobs = sub.add_parser('jobs', help='fila de tarefas')
+    jobs_sub = jobs.add_subparsers(dest='jobs_command', required=True)
+    jobs_list = jobs_sub.add_parser('list', help='lista jobs')
+    jobs_list.add_argument('--json', action='store_true')
+    jobs_list.add_argument('--state', default=None)
+    jobs_list.add_argument('--limit', type=int, default=50)
+    jobs_list.set_defaults(func=cmd_jobs_list)
+    for name, func, help_text in (
+            ('status', cmd_jobs_status, 'estado de um job'),
+            ('result', cmd_jobs_result, 'resultado de um job'),
+            ('cancel', cmd_jobs_cancel, 'pede cancelamento de um job')):
+        node = jobs_sub.add_parser(name, help=help_text)
+        node.add_argument('id')
+        node.add_argument('--json', action='store_true')
+        node.set_defaults(func=func)
+
+    return parser
+
+
+def main(argv=None) -> int:
+    _force_utf8()
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, 'command', None):
+        from entry import main as desktop_main
+        desktop_main()
+        return EXIT_OK
+    return args.func(args)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

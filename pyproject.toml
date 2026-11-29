@@ -37,7 +37,8 @@ dependencies = [
 build = ["pyinstaller>=6.0"]
 
 [project.scripts]
-ai-bridge = "entry:main"
+# Sem subcomando abre o desktop; com subcomando roda a CLI (F4).
+ai-bridge = "ai_bridge.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/LMPrado-DZ23/ai-bridge"

@@ -84,6 +84,22 @@ Testes:
 python -m pytest tests -q     # 305 passed
 ```
 
+## Linha de comando
+
+O mesmo binário abre o desktop sem argumentos e roda a CLI com subcomando:
+
+```powershell
+ai-bridge doctor                  # ambiente, versões e agentes descobertos
+ai-bridge agents list --json      # descoberta (sem executar nada)
+ai-bridge jobs list --json        # fila persistente de tarefas
+ai-bridge jobs status <id>        # estado de um job
+ai-bridge jobs result <id>        # resultado (a saída não é persistida por padrão)
+ai-bridge jobs cancel <id>        # pede cancelamento
+```
+
+Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado ·
+`4` bloqueado por política. A saída é sempre UTF-8 e nunca contém credenciais.
+
 ## Provedores suportados
 
 **API key / variável de ambiente**: DeepSeek, OpenAI, Anthropic, Google Gemini, Groq, Mistral,
