@@ -20,9 +20,9 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **348 passed** em ~17 s |
+| `python -m pytest tests -q` (final) | 0 | **359 passed** em ~17 s |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
-| `ruff check --select E4,E7,E9,F ai_bridge/` | 0 | All checks passed |
+| `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
 | `node --check ai_bridge/ui/app.js` | 0 | sintaxe válida |
 | `PyInstaller --clean build.spec` | 0 | `dist/AI-Bridge.exe` 24,3 MB · SHA-256 `3176186C…FD25A770` |
@@ -145,13 +145,25 @@ não foi gravado (`Select-String 'pypi-AgEI'` no repositório → 0 ocorrências
 deve ser revogado em `pypi.org/manage/account/token/`; Trusted Publishing dispensa
 token por completo.
 
+
+## Acessibilidade e documentação (rodada 5)
+
+| Verificação | Resultado |
+|---|---|
+| Contraste em DOM real (13 elementos da tela Agentes) | **AA** — mínimo 5,02:1 (antes: `--faint` em 3,76:1) |
+| Token `--faint` | `#6b7187` → `#80869c` (≥4,75 no pior fundo, ≥5,18 no painel), mesma matiz |
+| Guarda de regressão | `tests/test_ui_tokens.py` (5 testes, sem navegador) |
+| Lint | `ai_bridge/` + `tests/` com `E4,E7,E9,F`, sem mutação |
+| Documentos | `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `README.en.md`, `LICENSE` + contrato em `tests/test_docs_contract.py` |
+
 ## Riscos e bloqueios
 
 - **BLOCKED_BY_EXTERNAL**: E2E desktop real (`pywebview`/`pythonnet`).
 - **BLOCKED_BY_EXTERNAL**: execução real de agente — nenhum CLI P0 nativo nesta máquina.
 - **Ambiente**: escritas em `%TEMP%` travam este Python; testes usam
   `TEMP=.tmpdir/` (ignorado no git).
-- Dívida de lint em `tests/` (16 avisos, nenhum em `ai_bridge/`).
+- Contraste medido em DOM real: 13 elementos da tela Agentes em WCAG AA (mínimo 5,02:1).
+- Dívida de lint em `tests/`: **zerada**; CI agora lint a `ai_bridge/` e `tests/`.
 
 ## Próximo comando reproduzível
 
