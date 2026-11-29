@@ -9,10 +9,10 @@
 | Ciclo / fase | **A/UX0** (F0 + F1 + descoberta desktop read-only) |
 | Branch | `feat/agent-orchestration` |
 | PR | [#2](https://github.com/LMPrado-DZ23/ai-bridge/pull/2) — draft, `MERGEABLE` |
-| HEAD publicado | `13faf88` (código) — este documento entra no commit seguinte |
-| Commits desta sessão | `a1e1080` registry · `84ef0fe` hardening · `5477b09` UI+A1 · `ffef28b` docs · `89e8ec9` CI/lint · `13faf88` cleanup+injeção |
+| HEAD publicado | último commit da branch: `git log -1 --oneline` (não fixar SHA aqui, para o checkpoint não ficar autorreferente) |
+| Commits desta sessão | `a1e1080` registry · `84ef0fe` hardening · `5477b09` UI+A1 · `ffef28b` docs · `89e8ec9` CI/lint · `13faf88` cleanup+injeção · `b6a698e` checkpoint |
 | Base | `d340341` |
-| CI | run [46317562887](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/46317562887) — **lint pass, test pass** (lint agora inclui `F`) |
+| CI | run [46317698335](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/46317698335) — **lint pass, test pass** (lint inclui `F`) |
 
 ## Comandos e resultados
 
