@@ -1,0 +1,238 @@
+"""Contract tests for the read-only agent registry (no real CLI is executed)."""
+import json
+import sys
+
+import pytest
+
+from ai_bridge import agent_registry, agents
+
+
+AGENT_KEYS = {
+    'id', 'label', 'description', 'docs', 'platforms', 'platform_supported',
+    'installed', 'path', 'version', 'version_status', 'version_detail',
+    'auth', 'connected', 'tested', 'execution', 'capabilities', 'state', 'reason',
+}
+
+PAYLOAD_KEYS = {
+    'ok', 'schema', 'generated_at', 'platform', 'execution_enabled',
+    'counts', 'agents', 'cached',
+}
+
+
+def _fake_which(mapping):
+    """which() that only knows the binaries in mapping."""
+    return lambda name: mapping.get(name)
+
+
+def _no_probe(path, args, timeout=None):
+    raise AssertionError('probe must not run for this case')
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    agent_registry.reset_cache()
+    yield
+    agent_registry.reset_cache()
+
+
+def test_spec_ids_match_runner_commands():
+    """Discovery and the experimental runner must not drift apart."""
+    assert [spec.id for spec in agent_registry.SPECS] == list(agents.COMMANDS)
+    assert set(agents.COMMANDS) == {spec.id for spec in agent_registry.SPECS}
+
+
+def test_payload_contract():
+    payload = agent_registry.discover(which=_fake_which({}), probe=_no_probe)
+    assert set(payload) == PAYLOAD_KEYS
+    assert payload['schema'] == 'ai_bridge.agents/v1'
+    assert payload['ok'] is True
+    assert payload['platform'] == sys.platform
+    assert payload['execution_enabled'] is False
+    assert len(payload['agents']) == len(agent_registry.SPECS)
+    for entry in payload['agents']:
+        assert set(entry) == AGENT_KEYS
+
+
+def test_missing_binary_is_unavailable_and_explains_where_it_looked():
+    payload = agent_registry.discover(which=_fake_which({}), probe=_no_probe)
+    codex = next(a for a in payload['agents'] if a['id'] == 'codex')
+    assert codex['state'] == 'unavailable'
+    assert codex['installed'] is False
+    assert codex['path'] is None
+    assert 'PATH' in codex['reason']
+    assert codex['version_status'] == 'not_run'
+
+
+def test_installed_reports_real_version_and_stays_unverified():
+    calls = []
+
+    def probe(path, args, timeout=None):
+        calls.append((path, args))
+        return {'status': 'ok', 'version': 'codex-cli 9.9.9', 'detail': ''}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'codex': r'C:\bin\codex.exe'}), probe=probe)
+    codex = next(a for a in payload['agents'] if a['id'] == 'codex')
+
+    assert calls == [(r'C:\bin\codex.exe', ('--version',))]
+    assert codex['state'] == 'discovered'
+    assert codex['installed'] is True
+    assert codex['version'] == 'codex-cli 9.9.9'
+    assert codex['version_status'] == 'ok'
+    # Discovered is not authenticated / connected / tested.
+    assert codex['auth']['status'] == 'unknown'
+    assert codex['connected'] == 'not_applicable'
+    assert codex['tested'] == 'not_run'
+    assert codex['execution']['enabled'] is False
+
+
+def test_windows_wrapper_is_rejected_instead_of_executed():
+    payload = agent_registry.discover(
+        which=_fake_which({'claude': r'C:\Users\u\AppData\Roaming\npm\claude.cmd'}),
+        probe=_no_probe,
+    )
+    claude = next(a for a in payload['agents'] if a['id'] == 'claude')
+    assert claude['state'] == 'wrapper_rejected'
+    assert claude['installed'] is True          # the file exists...
+    assert claude['version_status'] == 'not_run'  # ...but we refuse to run it
+    assert 'shell' in claude['reason']
+
+
+def test_probe_timeout_keeps_agent_discovered_with_unknown_version():
+    def probe(path, args, timeout=None):
+        return {'status': 'timeout', 'version': '', 'detail': 'não respondeu a --version em 6s'}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'gemini': '/usr/local/bin/gemini'}), probe=probe)
+    gemini = next(a for a in payload['agents'] if a['id'] == 'gemini')
+    assert gemini['state'] == 'discovered'
+    assert gemini['version_status'] == 'timeout'
+    assert gemini['version'] is None
+    assert 'não respondeu' in gemini['version_detail']
+
+
+def test_probe_failure_is_reported_not_hidden():
+    def probe(path, args, timeout=None):
+        return {'status': 'error', 'version': '', 'detail': 'exit 1'}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'opencode': '/opt/opencode'}), probe=probe)
+    entry = next(a for a in payload['agents'] if a['id'] == 'opencode')
+    assert entry['state'] == 'discovered'
+    assert entry['version_status'] == 'error'
+    assert entry['version_detail'] == 'exit 1'
+
+
+def test_exit_zero_without_a_version_is_not_treated_as_success():
+    """A Windows shim can answer exit 0 with 'CLI was not found'."""
+    def probe(path, args, timeout=None):
+        return {'status': 'unexpected', 'version': '',
+                'detail': 'GitHub Copilot CLI was not found. Run copilot --help.'}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'copilot': r'C:\bin\copilot.exe'}), probe=probe)
+    entry = next(a for a in payload['agents'] if a['id'] == 'copilot')
+    assert entry['version_status'] == 'unexpected'
+    assert entry['version'] is None
+    assert 'was not found' in entry['version_detail']
+
+
+def test_copilot_without_wrapper_still_probes():
+    def probe(path, args, timeout=None):
+        return {'status': 'ok', 'version': 'copilot 1.0', 'detail': ''}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'copilot': '/usr/bin/copilot'}), probe=probe)
+    entry = next(a for a in payload['agents'] if a['id'] == 'copilot')
+    assert entry['version_status'] == 'ok'
+    assert entry['version'] == 'copilot 1.0'
+
+
+def test_discovery_results_are_cached_until_forced():
+    probes = []
+
+    def probe(path, args, timeout=None):
+        probes.append(path)
+        return {'status': 'ok', 'version': 'v1', 'detail': ''}
+
+    which = _fake_which({'codex': '/bin/codex'})
+    first = agent_registry.discover(which=which, probe=probe)
+    second = agent_registry.discover(which=which, probe=probe)
+    forced = agent_registry.discover(which=which, probe=probe, force=True)
+
+    assert len(probes) == 2          # one probe per uncached pass
+    assert first['cached'] is False
+    assert second['cached'] is True
+    assert forced['cached'] is False
+
+
+def test_unsupported_platform_is_reported_without_probing(tmp_path):
+    spec = agent_registry.AgentSpec(
+        id='future', label='Future', description='', binaries=('future',),
+        platforms=('plan9',),
+    )
+    entry = agent_registry._describe(spec, which=_fake_which({'future': '/bin/future'}),
+                                     probe=_no_probe)
+    assert entry['state'] == 'unsupported_platform'
+    assert entry['platform_supported'] is False
+    assert entry['version_status'] == 'not_run'
+
+
+def test_payload_never_carries_env_credentials_or_output():
+    payload = agent_registry.discover(which=_fake_which({}), probe=_no_probe)
+    encoded = json.dumps(payload).lower()
+    for forbidden in ('token', 'secret', 'password', 'api_key', 'authorization'):
+        assert forbidden not in encoded
+
+
+def test_version_text_is_truncated_and_control_chars_removed():
+    noisy = 'broken\x00\x07 cli ' + 'x' * 500
+
+    def probe(path, args, timeout=None):
+        return {'status': 'ok', 'version': agent_registry._clean(noisy), 'detail': ''}
+
+    payload = agent_registry.discover(
+        which=_fake_which({'codex': '/bin/codex'}), probe=probe)
+    entry = next(a for a in payload['agents'] if a['id'] == 'codex')
+    assert '\x00' not in entry['version']
+    assert len(entry['version']) <= agent_registry.VERSION_OUTPUT_LIMIT
+
+
+def test_registry_never_uses_a_shell():
+    source = (agent_registry.Path(agent_registry.__file__)).read_text(encoding='utf-8')
+    assert 'shell=True' not in source
+    assert 'shell=False' in source
+
+
+# ─── The real probe (no injection) ──────────────────────────────────────────
+
+def test_probe_reads_a_real_version_string():
+    result = agent_registry._probe_version(
+        sys.executable, ('-c', 'print("tool 1.2.3")'))
+    assert result == {'status': 'ok', 'version': 'tool 1.2.3', 'detail': ''}
+
+
+def test_probe_flags_output_without_a_version_number():
+    result = agent_registry._probe_version(
+        sys.executable, ('-c', 'print("CLI was not found")'))
+    assert result['status'] == 'unexpected'
+    assert result['version'] == ''
+    assert 'not found' in result['detail']
+
+
+def test_probe_reports_a_non_zero_exit():
+    result = agent_registry._probe_version(sys.executable, ('-c', 'raise SystemExit(3)'))
+    assert result['status'] == 'error'
+    assert 'exit 3' in result['detail']
+
+
+def test_probe_reports_a_missing_executable():
+    result = agent_registry._probe_version('definitely-not-a-real-cli-xyz', ('--version',))
+    assert result['status'] == 'not_found'
+
+
+def test_probe_times_out_without_raising():
+    result = agent_registry._probe_version(
+        sys.executable, ('-c', 'import time; time.sleep(5)'), timeout=0.4)
+    assert result['status'] == 'timeout'
+    assert 'não respondeu' in result['detail']
