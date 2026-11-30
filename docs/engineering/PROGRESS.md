@@ -215,6 +215,16 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Revisão adversarial — terceira passada: credenciais e PKCE (2026-11-29)
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 9 | `_atomic_write` criava o arquivo de token com o umask (0644): legível por outros usuários locais na primeira gravação | **alto em POSIX multiusuário** | `os.open(0o600)` + `chmod`; aperta arquivo antigo |
+| 10 | callback de OAuth bindava o host do `redirect_uri` sem checar | médio | só loopback, senão `ValueError` |
+
+PKCE (S256, verifier 64 bytes), single-use do `state`, ausência de token em log e
+atomicidade da escrita foram verificados e estão corretos.
+
 ## Revisão adversarial — segunda passada: proxy (2026-11-29)
 
 Três defeitos no `proxy.py` (intocado desde o ciclo A), todos corrigidos:

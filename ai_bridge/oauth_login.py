@@ -102,9 +102,16 @@ def _make_handler(callback_path: str):
     return Handler
 
 
+LOOPBACK_HOSTS = ('127.0.0.1', '::1', 'localhost')
+
+
 def _start_callback_server(redirect_uri: str, state: str) -> Optional[http.server.HTTPServer]:
     parsed = urllib.parse.urlsplit(redirect_uri)
     host = parsed.hostname or '127.0.0.1'
+    if host not in LOOPBACK_HOSTS:
+        # Receber código de autorização escutando fora de loopback exporia o
+        # login à rede local; a URL de retorno tem de ser local.
+        raise ValueError(f'redirect_uri precisa ser loopback, recebi {host!r}')
     port = parsed.port or (443 if parsed.scheme == 'https' else 80)
     path = parsed.path or '/'
     handler = _make_handler(path)

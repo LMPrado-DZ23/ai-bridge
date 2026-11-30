@@ -114,15 +114,26 @@ def _jwt_exp(token: str) -> float:
         return 0.0
 
 
+CREDENTIAL_MODE = 0o600
+
+
 def _atomic_write(path: Path, data: dict):
+    """Grava credenciais com escrita atômica e permissão restrita.
+
+    O arquivo carrega access/refresh token: nascer com o umask do processo
+    (0644 em sistemas POSIX comuns) o deixaria legível por outros usuários.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.ai-bridge.tmp')
-    tmp.write_text(json.dumps(data, indent=2), 'utf-8')
-    if path.exists():
-        try:
-            os.chmod(tmp, path.stat().st_mode)
-        except OSError:
-            pass
+    payload = json.dumps(data, indent=2)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0)
+    descriptor = os.open(tmp, flags, CREDENTIAL_MODE)
+    with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+        handle.write(payload)
+    try:
+        os.chmod(tmp, CREDENTIAL_MODE)   # POSIX: umask não pode ampliar
+    except OSError:
+        pass
     tmp.replace(path)
 
 

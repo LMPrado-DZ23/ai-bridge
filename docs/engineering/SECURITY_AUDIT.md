@@ -162,3 +162,13 @@ agentes, então não existe caminho de execução no artefato distribuído.
 | corpo limitado a 32 MiB | `MAX_CONTENT_LENGTH` + handler 413 | evita consumo de memória |
 | upstream 200 sem JSON → 502 | `_passthrough` | erro explícito, sem stack trace |
 | escuta só em 127.0.0.1 | `app.run(host='127.0.0.1')` | sem exposição de rede |
+
+## Credenciais (revisão de 2026-11-29)
+
+| Controle | Onde | Efeito |
+|---|---|---|
+| arquivo de token com modo 0600 | `oauth._atomic_write` | ilegível por outros usuários locais (POSIX) |
+| escrita atômica via temporário + `replace` | idem | sem arquivo truncado em queda |
+| arquivo permissivo de versão anterior é apertado | idem | corrige instalações já existentes |
+| callback de OAuth só em loopback | `oauth_login.LOOPBACK_HOSTS` | não expõe o receptor de código na rede |
+| `state` single-use e com TTL | `complete()` / `_prune()` | sem replay de código |
