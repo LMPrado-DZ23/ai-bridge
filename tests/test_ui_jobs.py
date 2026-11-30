@@ -383,3 +383,9 @@ def test_execution_text_follows_the_policy_not_a_constant():
     assert 'id="agents-exec-note"' not in JS      # o id vive no HTML
     assert 'policy-title' in JS
     assert 'Política ativa' in JS
+
+
+def test_monitor_does_not_fake_a_zero_latency():
+    """Sem requisição não existe '0 ms': zero sugere medição que não houve."""
+    assert 'Nenhuma requisição medida ainda' in JS
+    assert "houve ? `${res.avg_ms ?? 0} ms` : '—'" in JS

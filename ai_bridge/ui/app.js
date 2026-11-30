@@ -1220,14 +1220,23 @@ async function renderMonitor() {
     if (events) events.innerHTML = '<div class="ab-hint">Não foi possível ler as métricas.</div>';
     return;
   }
+  // Sem requisição não existe "0 ms": zero sugere medição, e não há o que medir.
+  const houve = (res.requests || 0) > 0;
   if (stats) {
+    const topo = (Object.entries(res.by_provider || {}).sort((a, b) => b[1] - a[1])[0] || ['—'])[0];
     stats.innerHTML =
       `<div class="ab-stat"><span>${res.requests ?? 0}</span><small>requisições</small></div>` +
       `<div class="ab-stat"><span>${res.errors ?? 0}</span><small>erros</small></div>` +
-      `<div class="ab-stat"><span>${(Object.entries(res.by_provider || {}).sort((a, b) => b[1] - a[1])[0] || ['—'])[0]}</span><small>top provedor</small></div>` +
-      `<div class="ab-stat"><span>${res.avg_ms ?? 0} ms</span><small>latência média</small></div>` +
+      `<div class="ab-stat"><span>${houve ? escHtml(String(topo)) : '—'}</span><small>top provedor</small></div>` +
+      `<div class="ab-stat"><span>${houve ? `${res.avg_ms ?? 0} ms` : '—'}</span><small>latência média</small></div>` +
       `<div class="ab-stat"><span>${formatUptime(res.uptime_s)}</span><small>ativo</small></div>` +
       `<div class="ab-stat"><span>${res.running ? 'on' : 'off'}</span><small>proxy${res.port ? ' · ' + res.port : ''}</small></div>`;
+  }
+  const nota = document.getElementById('monitor-note');
+  if (nota) {
+    nota.textContent = houve
+      ? ''
+      : 'Nenhuma requisição medida ainda: os números aparecem quando o proxy atender.';
   }
   if (events) {
     const rows = (res.events || []).slice(0, 20);
