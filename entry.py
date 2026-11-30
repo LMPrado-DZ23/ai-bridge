@@ -96,11 +96,15 @@ def _say(message: str) -> None:
         pass
 
 
-def _announce(url: str) -> None:
-    """Mostra a URL sem console: diálogo do Windows como último recurso."""
+def _announce(url: str, *, dialog: bool = True) -> None:
+    """Mostra a URL. Diálogo só quando não há console **e** é a instância primária.
+
+    Numa segunda execução o app já está na tela: abrir um modal ali só atrapalha
+    (e `webbrowser.open` devolve False com frequência mesmo tendo aberto).
+    """
     _say(f'AI Bridge rodando em {url}')
     _say('Feche esta janela (Ctrl+C) para encerrar.')
-    if sys.stdout is not None:
+    if sys.stdout is not None or not dialog:
         return
     try:
         import ctypes
@@ -135,9 +139,8 @@ def _run_browser_fallback(bridge, reason: str) -> int:
     if adopted:
         _say(f'AI Bridge já está rodando em {adopted}')
         try:
-            if not webbrowser.open(adopted) and sys.stdout is None:
-                _announce(adopted)
-        except Exception:  # noqa: BLE001 - a URL já foi mostrada
+            webbrowser.open(adopted)
+        except Exception:  # noqa: BLE001 - a instância já está aberta
             pass
         return 0
 

@@ -15,20 +15,27 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 984 KB | `45f3b8f1…7c6a` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 048 KB | `82a619df…0ab6` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `72031f8e…534a` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 984 KB | `b5354cd6…5b1d` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 048 KB | `06c542bf…7fd7` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `fcd46706…2100` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-11-30 10:00 com o modo navegador, a instância única e o fix de
-`print` em build de janela. Exercitado de verdade:
+Rebuild de 2026-11-30 10:16 com o modo navegador, a instância única, o fix de
+`print` em build de janela e o diálogo só na instância primária.
+
+Exercitado no **binário**, não no código:
 
 ```text
-dist\AI-Bridge.exe (janela)      -> sem caixa de erro; runtime.json gravado;
-                                    /healthz -> {"mode":"browser","ok":true,"pid":44084}
-portátil extraído do zip         -> /healthz -> {"ok":true,"pid":26140} e UI renderizando
-ai-bridge-cli.exe doctor --json  -> exit 0
+dist\AI-Bridge.exe (janela)      -> sem caixa de erro; /healthz {"ok":true,"pid":31364}
+duas execuções do exe            -> mesma porta 50931, mesmo pid, 2 processos (nenhum órfão)
+portátil extraído do zip         -> /healthz {"ok":true,"pid":26140} e UI renderizando
+ai-bridge-cli.exe doctor         -> exit 0
+ai-bridge-cli.exe agents list    -> exit 0
+ai-bridge-cli.exe jobs list      -> exit 0
+ai-bridge-cli.exe workspaces list-> exit 0
+ai-bridge-cli.exe handoff export -> exit 0 (1 355 bytes de diff, sha256 976478b8)
+ai-bridge-cli.exe mcp serve      -> responde initialize (JSON-RPC) e tools/list com 8 ferramentas
 ```
 
 Antes desse rebuild o executável de janela **abria uma caixa "Error"** e morria:
