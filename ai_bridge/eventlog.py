@@ -36,6 +36,21 @@ def _rotate():
         _path(0).replace(_path(1))
 
 
+# Última falha de escrita: a requisição não pode quebrar, mas a tela precisa saber.
+_LAST_ERROR: dict = {}
+
+
+def last_error() -> dict:
+    """Falha de gravação mais recente (vazio quando o log está gravando)."""
+    return dict(_LAST_ERROR)
+
+
+def status() -> dict:
+    """Se o log é gravável agora — para a tela não ficar vazia sem explicação."""
+    return {'dir': str(LOG_DIR), 'writable': not _LAST_ERROR,
+            'error': _LAST_ERROR.get('error', '')}
+
+
 def append(record: dict) -> None:
     """Acrescenta um evento saneado; falhas de I/O nunca derrubam a requisição."""
     clean = {key: record.get(key) for key in FIELDS}
@@ -49,8 +64,12 @@ def append(record: dict) -> None:
                 _rotate()
             with target.open('a', encoding='utf-8') as fh:
                 fh.write(line + '\n')
-        except OSError:
+        except OSError as exc:
+            _LAST_ERROR.update({'error': f'{type(exc).__name__}: {exc}',
+                                'path': str(_path(0)), 'ts': time.time()})
             return
+        else:
+            _LAST_ERROR.clear()
 
 
 def read_recent(limit: int = 200) -> list[dict]:

@@ -423,7 +423,10 @@ class Bridge:
     def get_logs(self, limit=200):
         """Eventos persistidos (sem prompts/credenciais)."""
         events = eventlog.read_recent(int(limit or 200))
-        return {'ok': True, 'events': events, 'dir': str(eventlog.LOG_DIR), 'count': len(events)}
+        state = eventlog.status()
+        return {'ok': True, 'events': events, 'dir': str(eventlog.LOG_DIR),
+                'count': len(events), 'writable': state.get('writable', True),
+                'write_error': state.get('error', '')}
 
     def get_metrics(self):
         """Contadores do proxy e eventos recentes para a tela de monitoramento."""

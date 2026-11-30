@@ -1188,6 +1188,14 @@ async function renderLogs() {
   const pathEl = document.getElementById('logs-path');
   if (pathEl) pathEl.textContent = res && res.dir ? `Arquivo: ${res.dir}\\events.jsonl` : '';
   if (!list) return;
+  const aviso = document.getElementById('logs-warning');
+  if (aviso) {
+    // Sem isto a tela fica vazia para sempre quando o log não pode ser gravado.
+    aviso.hidden = !!(res && res.ok && res.writable);
+    aviso.textContent = (res && res.write_error)
+      ? `Não foi possível gravar os eventos: ${res.write_error}`
+      : '';
+  }
   if (!res || !res.ok) { list.innerHTML = '<div class="ab-hint">Não foi possível ler os logs.</div>'; return; }
   const rows = res.events || [];
   list.innerHTML = rows.length

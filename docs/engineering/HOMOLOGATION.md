@@ -505,3 +505,26 @@ opencode, qwen, kimi, mistral e rea-agents não têm adaptador).
 Dois testes com contrato antigo precisaram acompanhar: `get_agents` agora devolve o
 payload da descoberta **mais** as anotações de política, então a comparação de igualdade
 exata virou comparação de núcleo (`ok`, `schema`, `counts`, `agents`).
+
+## Log de eventos: falha de escrita deixa de ser silenciosa (2026-11-30)
+
+Exercitando Workflows e Revisões pela UI (ambos funcionam com os exemplos que a própria
+tela mostra: `objective` no workflow, `severity/file/line/evidence` na revisão), gerei
+tráfego real no proxy com `POST /v1/messages` sem provedor — 404 esperado, e o Monitor
+passou a mostrar **6 requisições, 6 erros, top provedor, 3.4 ms, eventos com horário**.
+
+A tela de Logs, porém, continuava vazia. Causa: `eventlog.append` engole `OSError` de
+propósito (log nunca pode derrubar uma requisição), então quando o diretório não é
+gravável o usuário via "Nenhum evento persistido ainda" para sempre, sem pista.
+
+Correção: `eventlog.last_error()/status()` guardam e expõem a falha; `get_logs` devolve
+`writable` e `write_error`; a tela mostra um alerta com o motivo real. Verificado ao vivo
+neste ambiente (que não pode gravar em `~/.ai-bridge`):
+
+```
+Não foi possível gravar os eventos: PermissionError: [WinError 5] Acesso negado:
+'C:\Users\lmpra\.ai-bridge\logs'
+```
+
+Limite: no app do usuário o diretório é gravável, então o alerta não aparece — o valor
+está no caso de disco cheio, antivírus ou permissão alterada.

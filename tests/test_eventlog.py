@@ -63,3 +63,31 @@ def test_logs_screen_is_wired():
     assert 'id="btn-logs"' in html
     assert 'id="logs-list"' in html
     assert 'renderLogs' in js and "api('get_logs'" in js
+
+
+def test_write_failure_is_reported_not_silent(tmp_path, monkeypatch):
+    """Log não gravável não pode deixar a tela vazia sem explicação."""
+    from ai_bridge import eventlog
+
+    monkeypatch.setattr(eventlog, '_LAST_ERROR', {})
+
+    def explode(*a, **k):
+        raise PermissionError('acesso negado')
+
+    monkeypatch.setattr(eventlog.Path, 'mkdir', explode)
+    eventlog.append({'method': 'GET', 'path': '/x', 'status': 200, 'ms': 1})
+
+    state = eventlog.status()
+    assert state['writable'] is False
+    assert 'PermissionError' in state['error']
+
+
+def test_bridge_exposes_the_write_error(tmp_path, monkeypatch):
+    from ai_bridge import bridge, eventlog
+
+    monkeypatch.setattr(eventlog, 'read_recent', lambda limit=200: [])
+    monkeypatch.setattr(eventlog, 'status',
+                        lambda: {'dir': 'D', 'writable': False, 'error': 'PermissionError: x'})
+    res = bridge.Bridge().get_logs(10)
+    assert res['writable'] is False
+    assert 'PermissionError' in res['write_error']
