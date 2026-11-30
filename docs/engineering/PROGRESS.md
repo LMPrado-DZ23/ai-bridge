@@ -217,6 +217,27 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F5 — fatia 1: context exchange portátil (2026-11-30)
+
+Primeira fatia do ciclo C, iniciada após autorização genérica do operador.
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge.handoff/v1`: objetivo, decisões, base SHA, arquivos autorizados, diff, testes, pendências, referências | `tests/test_context_exchange.py` (30) |
+| Redaction de credenciais antes de serializar (chaves, Bearer, chave privada, `token=`, URL com credencial) + home → `~` | testes parametrizados por formato |
+| Limite de tamanho com truncamento **explícito** do diff | `test_diff_is_truncated_with_an_explicit_flag` |
+| Hash sha256 do JSON canônico; `validate` recusa conteúdo alterado ou com credencial | `test_tampering_is_detected`, `test_handoff_with_credential_is_refused_on_validate` |
+| Consentimento de destino com allowlist; destino novo re-assina o hash | `test_destination_requires_consent`, `test_destination_must_be_in_the_allowlist` |
+| CLI `handoff export` / `handoff validate` (exit 0/1/3) | `tests/test_cli.py` (+4) |
+
+### Bug real pego pelo próprio teste
+
+O padrão de redaction de URL com credencial usava quantificadores ilimitados
+(`[a-z0-9+.\-]*`) sobre o texto inteiro: num blob de 256 KB o motor entrava em
+**backtracking quadrático** e o teste travou (>4 min). Medido e corrigido com
+quantificadores limitados (`{0,31}`, `{1,128}`): 262 KB passam em 0,36 s.
+
 ## Coerência documental (2026-11-29)
 
 Três documentos descreviam um produto que não existe mais:

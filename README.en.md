@@ -66,6 +66,8 @@ ai-bridge jobs list --json        # persistent task queue
 ai-bridge jobs cancel <id>        # request cancellation
 ai-bridge jobs prune --older-than 30 --dry-run
 ai-bridge mcp serve               # stdio MCP server (stdout is protocol only)
+ai-bridge handoff export --objective "review X" --out h.json   # redacted handoff
+ai-bridge handoff validate h.json
 ```
 
 ## Execution is opt-in

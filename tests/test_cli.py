@@ -169,3 +169,46 @@ def test_jobs_prune_reports_the_real_remaining_count(db):
         store.create('codex')
     out = run_cli('jobs', 'prune', '--dry-run', '--json', db=db)
     assert json.loads(out.stdout)['remaining'] == 3
+
+
+# ─── handoff portátil (F5) ────────────────────────────────────────────────
+
+def test_handoff_export_and_validate_roundtrip(db, tmp_path):
+    target = tmp_path / 'handoff.json'
+    exported = run_cli('handoff', 'export', '--objective', 'revisar soma',
+                       '--decision', 'usar +', '--pending', 'rodar testes',
+                       '--no-diff', '--out', str(target), '--json', db=db)
+    assert exported.returncode == 0, exported.stderr
+    payload = json.loads(target.read_text(encoding='utf-8'))
+    assert payload['schema'] == 'ai_bridge.handoff/v1'
+    assert payload['decisions'] == ['usar +']
+    assert json.loads(exported.stdout)['summary']['sha256'] == payload['sha256']
+
+    validated = run_cli('handoff', 'validate', str(target), '--json', db=db)
+    assert validated.returncode == 0, validated.stderr
+    assert json.loads(validated.stdout)['ok'] is True
+
+
+def test_handoff_validate_detects_tampering(db, tmp_path):
+    target = tmp_path / 'handoff.json'
+    run_cli('handoff', 'export', '--objective', 'x', '--no-diff',
+            '--out', str(target), db=db)
+    payload = json.loads(target.read_text(encoding='utf-8'))
+    payload['objective'] = 'outro objetivo'
+    target.write_text(json.dumps(payload), encoding='utf-8')
+
+    result = run_cli('handoff', 'validate', str(target), '--json', db=db)
+    assert result.returncode == 1
+    assert 'hash' in json.loads(result.stdout)['error']
+
+
+def test_handoff_validate_missing_file_exits_3(db, tmp_path):
+    result = run_cli('handoff', 'validate', str(tmp_path / 'nao-existe.json'), db=db)
+    assert result.returncode == 3
+
+
+def test_handoff_export_rejects_empty_objective(db, tmp_path):
+    result = run_cli('handoff', 'export', '--objective', '  ',
+                     '--out', str(tmp_path / 'x.json'), '--json', db=db)
+    assert result.returncode == 1
+    assert 'objetivo' in json.loads(result.stdout)['error']

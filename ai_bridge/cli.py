@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import sys
 from pathlib import Path
@@ -209,6 +210,65 @@ def cmd_jobs_cancel(args) -> int:
     return EXIT_OK
 
 
+def cmd_handoff_export(args) -> int:
+    """Monta um handoff portátil (redigido) para outro agente."""
+    from . import context_exchange as cx
+
+    try:
+        payload = cx.build(
+            args.objective, args.workspace,
+            decisions=list(args.decision or []),
+            pending=list(args.pending or []),
+            references=list(args.reference or []),
+            tests=list(args.test or []),
+            allowed_files=list(args.file or []),
+            include_diff=not args.no_diff)
+    except ValueError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [f'handoff inválido: {exc}'])
+        return EXIT_ERROR
+
+    text = cx.to_json(payload)
+    if args.out:
+        target = Path(args.out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8')
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
+
+    summary = cx.summary(payload)
+    lines = [f"handoff: {summary['base_sha'][:8]} · {summary['diff_bytes']} bytes de diff"
+             + (' (truncado)' if summary['diff_truncated'] else '')
+             + f" · sha256 {summary['sha256'][:12]}"]
+    if args.out:
+        lines.append(f"gravado em {args.out}")
+    _emit({'ok': True, 'summary': summary, **({} if args.out else {'handoff': payload})},
+          args.json, lines)
+    return EXIT_OK
+
+
+def cmd_handoff_validate(args) -> int:
+    """Valida schema e hash de um handoff recebido."""
+    from . import context_exchange as cx
+
+    path = Path(args.file)
+    if not path.is_file():
+        _emit({'ok': False, 'error': 'arquivo não encontrado', 'file': str(path)},
+              args.json, [f'arquivo não encontrado: {path}'])
+        return EXIT_NOT_FOUND
+    try:
+        payload = cx.from_json(path.read_text(encoding='utf-8'))
+    except ValueError as exc:
+        _emit({'ok': False, 'error': str(exc), 'file': str(path)},
+              args.json, [f'handoff inválido: {exc}'])
+        return EXIT_ERROR
+    summary = cx.summary(payload)
+    _emit({'ok': True, 'summary': summary}, args.json,
+          [f"válido: {summary['objective']} · sha256 {summary['sha256'][:12]}"])
+    return EXIT_OK
+
+
 def cmd_mcp_serve(args) -> int:
     from . import mcp_server
     return mcp_server.main([])
@@ -268,6 +328,25 @@ def build_parser() -> argparse.ArgumentParser:
         node.add_argument('id')
         node.add_argument('--json', action='store_true')
         node.set_defaults(func=func)
+
+    handoff = sub.add_parser('handoff', help='contexto portátil entre agentes')
+    handoff_sub = handoff.add_subparsers(dest='handoff_command', required=True)
+    export = handoff_sub.add_parser('export', help='monta um handoff redigido')
+    export.add_argument('--objective', required=True)
+    export.add_argument('--workspace', default='.')
+    export.add_argument('--out', default=None, help='arquivo de saída (padrão: stdout)')
+    export.add_argument('--decision', action='append')
+    export.add_argument('--pending', action='append')
+    export.add_argument('--reference', action='append')
+    export.add_argument('--test', action='append')
+    export.add_argument('--file', action='append', help='restringe o diff a estes arquivos')
+    export.add_argument('--no-diff', action='store_true')
+    export.add_argument('--json', action='store_true')
+    export.set_defaults(func=cmd_handoff_export)
+    validate = handoff_sub.add_parser('validate', help='valida schema e hash')
+    validate.add_argument('file')
+    validate.add_argument('--json', action='store_true')
+    validate.set_defaults(func=cmd_handoff_validate)
 
     mcp = sub.add_parser('mcp', help='servidor MCP')
     mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)

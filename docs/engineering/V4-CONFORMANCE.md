@@ -79,15 +79,28 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 4 | Agentes | **PASS** (ciclo A) |
 | 5 | Tarefas | **PASS** (UX1): fila, estados, cancelamento, auto-refresh |
 | 6 | Delegar/orquestrar | **PASS** parcial: prévia + aprovação; execução depende de política/host |
-| 7 | Revisões | **NOT_IN_SCOPE** (F5, ciclo C) |
-| 8 | Sessões e contexto | **NOT_IN_SCOPE** (F5) |
-| 9 | Workflows/consenso | **NOT_IN_SCOPE** (F5) |
+| 7 | Revisões | **NOT_IN_SCOPE** (F5, ainda sem UI): findings estruturados já existem no módulo de contexto |
+| 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
+| 9 | Workflows/consenso | **NOT_IN_SCOPE** (F5, próxima fatia) |
 | 10 | MCP (painel) | **NOT_IN_SCOPE**: servidor existe; painel de servidores é F6 |
 | 11 | Workspaces | **NOT_IN_SCOPE** (F5/F7) |
 | 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |
 | 13 | Monitoramento/Logs/Configurações | **PASS** (pré-existentes, preservadas) |
 
 ---
+
+## Ciclo C — F5 (fatia 1: context exchange)
+
+| Requisito do V4 | Estado | Evidência |
+|---|---|---|
+| Formato portátil versionado (objetivo, decisões, base SHA, arquivos, diff, testes, pendências, referências) | **PASS** | `ai_bridge.handoff/v1` em `context_exchange.py` |
+| Limite de tamanho | **PASS** | 256 KB de payload, 128 KB de diff com `diff_truncated` explícito |
+| Hash e validação | **PASS** | sha256 do JSON canônico; `validate` recusa conteúdo alterado |
+| Redaction | **PASS** | chaves `sk-`/`sk-ant-`/`ghp_`/AWS, Bearer, chave privada, `token=…`, URL com credencial; home vira `~` |
+| Consentimento de destino | **PASS** | `for_destination(..., consent=True)` + allowlist; destino novo re-assina o hash |
+| Não copiar histórico/sessão | **PASS** | só os campos declarados; nenhuma leitura de sessão de CLI |
+| Review com findings estruturados, dedup, verificação de linha | **NOT_RUN** | próxima fatia |
+| Consenso e workflows (DAG) | **NOT_IN_SCOPE** | fatias seguintes |
 
 ## Requisitos de entrega
 

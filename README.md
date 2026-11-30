@@ -139,6 +139,8 @@ O AI Bridge pode ser consumido por qualquer cliente MCP via **stdio**:
 ```powershell
 pip install "dz23aibridge[mcp]"
 ai-bridge mcp serve          # stdout é exclusivamente protocolo
+ai-bridge handoff export --objective "revisar X" --out h.json   # contexto redigido
+ai-bridge handoff validate h.json
 ```
 
 Ferramentas (todas com prefixo `bridge_`):
