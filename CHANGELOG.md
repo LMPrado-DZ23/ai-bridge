@@ -32,6 +32,10 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- Falhas de agente agora são classificadas (`permission`, `unauthorized`, `tls`,
+  `network`, `usage`, `cancel_unconfirmed`) e exibidas na tela Tarefas — só o
+  rótulo é persistido, nunca a saída.
+
 - Preflight recusava provedor OAuth e provedor com chave só em variável de
   ambiente, impedindo conectar um destino (achado A1).
 - `open_url`/`open_external` aceitavam URL por prefixo de texto

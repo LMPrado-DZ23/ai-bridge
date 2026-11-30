@@ -17,11 +17,39 @@ import sys
 import threading
 import time
 
-from ..supervisor import RunnerResult
+from ..supervisor import RunnerResult, replace_result
 from .execution import RunRequest, RunPlan
 from .procs import terminate_tree
 
 CHUNK_BYTES = 8192
+
+# Classificação de falha: só um rótulo curto é persistido, nunca a saída.
+_FAILURE_PATTERNS = (
+    ('permission', ('access is denied', 'acesso negado', 'os error 5', 'permission denied')),
+    ('unauthorized', ('401 unauthorized', 'missing bearer', 'not logged in',
+                      'unauthorized', 'invalid api key', 'authentication')),
+    ('tls', ('unknownissuer', 'certificate verify failed', 'invalid peer certificate')),
+    ('network', ('failed to connect', 'connection refused', 'timed out', 'dns')),
+    ('usage', ('unexpected argument', 'unrecognized subcommand', 'usage:')),
+)
+
+
+def classify_failure(output: str | None) -> tuple[str, str]:
+    """Devolve (failure_kind, hint curto). Nunca inclui o texto bruto."""
+    text = (output or '').lower()
+    for kind, needles in _FAILURE_PATTERNS:
+        if any(needle in text for needle in needles):
+            return kind, _HINTS[kind]
+    return '', ''
+
+
+_HINTS = {
+    'permission': 'sem permissão de escrita no diretório do agente (ex.: ~/.codex)',
+    'unauthorized': 'sessão do agente ausente ou expirada; faça login na CLI',
+    'tls': 'falha de certificado TLS ao alcançar a API',
+    'network': 'falha de rede ao alcançar a API',
+    'usage': 'argumentos rejeitados pela CLI instalada',
+}
 POLL_SECONDS = 0.05
 
 
@@ -110,7 +138,7 @@ def run_plan(request: RunRequest, plan: RunPlan, *, cancel_event=None,
         pass
 
     output = collected.decode('utf-8', 'replace')
-    return RunnerResult(
+    result = RunnerResult(
         returncode=None if (timed_out or cancelled) else returncode,
         timed_out=timed_out,
         terminated=termination if (timed_out or cancelled) else 'n/a',
@@ -118,6 +146,11 @@ def run_plan(request: RunRequest, plan: RunPlan, *, cancel_event=None,
         truncated=state['truncated'],
         output=output,
     )
+    if not timed_out and returncode not in (0, None):
+        kind, hint = classify_failure(output)
+        if kind:
+            result = replace_result(result, failure_kind=kind, failure_hint=hint)
+    return result
 
 
 def make_runner(resolve):

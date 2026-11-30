@@ -567,6 +567,7 @@ async function renderJobs() {
       <div class="ab-provider-item__info">
         <div class="ab-provider-item__name">${escHtml(String(job.id).slice(0, 12))} ${jobBadge(job.state)}</div>
         <div class="ab-provider-item__sub">${escHtml(job.agent || '')} · ${escHtml(job.updated || '')}</div>
+        ${job.failure_kind ? `<div class="ab-agent-note ab-agent-note--warn">falha: ${escHtml(job.failure_kind)}${job.failure_hint ? ' — ' + escHtml(job.failure_hint) : ''}</div>` : ''}
       </div>
       <div class="ab-provider-item__actions">
         ${cancellable ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-cancel="${escHtml(job.id)}">Cancelar</button>` : ''}

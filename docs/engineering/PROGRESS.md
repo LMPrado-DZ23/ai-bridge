@@ -209,6 +209,26 @@ Comprovação em DOM real, três estados: sem política (aprov. e executar
 desabilitados, motivo visível) · com política (aprov. habilita, executar ainda
 não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
+
+## Homologação ao vivo (autorizada pelo operador, 2026-11-29)
+
+Primeira execução real de agente, em repo descartável, sob política (120 s /
+20 kB / codex / expira no dia). Detalhe completo em `HOMOLOGATION.md`.
+
+| Cenário | Resultado |
+|---|---|
+| pelo processo do app (CODEX_HOME padrão) | `failed` em 2,2 s — **Access denied** ao criar `~/.codex/tmp` |
+| pelo app com CODEX_HOME no workspace | inicia, mas **401** (sessão OAuth vive em `~/.codex/auth.json`) |
+| fora do confinamento (shell do host) | **PASSOU** — revisão real com P1 (SQL injection, calc.py:9) e P2 (conexão não fechada) |
+
+Conclusão: mecanismo aprovado; execução **pelo app neste host** é
+`BLOCKED_BY_EXTERNAL` por confinamento de escrita, não por defeito do produto.
+
+Produto evoluiu com isso: falhas agora são classificadas
+(`permission`/`unauthorized`/`tls`/`network`/`usage`/`cancel_unconfirmed`) e
+persistidas como rótulo curto, nunca como saída do agente; a UI mostra
+`falha: <kind> — <hint>`.
+
 ## Ciclo B/UX1 — tela Tarefas com prévia e gate (fatia 1)
 
 | Entrega | Evidência |

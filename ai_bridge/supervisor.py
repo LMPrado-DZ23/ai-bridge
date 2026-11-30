@@ -37,11 +37,20 @@ class RunnerResult:
     output_bytes: int = 0
     truncated: bool = False
     output: str = ''
+    failure_kind: str = ''
+    failure_hint: str = ''
 
     def state(self) -> str:
         if self.timed_out:
             return 'timed_out'
         return 'succeeded' if self.returncode == 0 else 'failed'
+
+
+def replace_result(result: RunnerResult, **changes) -> RunnerResult:
+    """Cópia com campos trocados (RunnerResult é dataclass mutável simples)."""
+    data = dict(result.__dict__)
+    data.update(changes)
+    return RunnerResult(**data)
 
 
 class Supervisor:
@@ -143,12 +152,16 @@ class Supervisor:
             # Só confirma o cancelamento quando o runner diz que terminou.
             if result.terminated == 'unknown':
                 self.store.transition(job, 'cancel_requested', 'failed')
+                self.store.set_failure(job, 'cancel_unconfirmed',
+                                       'cancelamento pedido, término não confirmado')
             else:
                 self.store.confirm_cancelled(job)
             return
         target = result.state()
         if state == 'running':
             self.store.transition(job, 'running', target)
+            if target == 'failed' and result.failure_kind:
+                self.store.set_failure(job, result.failure_kind, result.failure_hint)
 
     def drain(self, limit: int = 10) -> list[str]:
         """Processa até ``limit`` jobs enfileirados (usado em teste e no CLI)."""

@@ -1,0 +1,90 @@
+# HOMOLOGATION — primeira execução real de agente (2026-11-29)
+
+Objetivo: provar o caminho completo `política → plano → processo → job` com um
+agente de verdade, em um repositório **descartável**, sob limites apertados.
+
+## Parâmetros usados (conservadores)
+
+| Item | Valor |
+|---|---|
+| agente | `codex` (único com versão, `review` e flags verificados) |
+| workspace | `.tmpdir/sandbox/repo` — repo git descartável com bug plantado |
+| timeout | 120 s |
+| saída máx | 20 000 bytes |
+| concorrência | 1 |
+| política | `.tmpdir/sandbox/policy.json`, expirando no mesmo dia |
+| repositório do projeto | intocado (nenhuma política em `~/.ai-bridge`) |
+
+## Resultado 1 — pelo app (processo do AI Bridge): BLOQUEADO pelo ambiente
+
+```
+job 444adfa3… state=failed em 2,2 s
+returncode=1  bytes=331  terminated=n/a
+WARNING: failed to clean up stale arg0 temp dirs: Acesso negado. (os error 5)
+WARNING: proceeding, even though we could not create PATH aliases: Acesso negado. (os error 5)
+         at path "C:\Users\lmpra\.codex\tmp\arg0-windows\codex-…"
+Error: failed to initialize in-process app-server client: Acesso negado. (os error 5)
+```
+
+Causa: o processo filho não pode criar `~/.codex/tmp` **neste ambiente** (a
+mesma restrição de escrita que atinge `%TEMP%`/`%LOCALAPPDATA%` para este Python).
+
+Teste com `CODEX_HOME` dentro do workspace (alternativa gravável):
+
+```
+provider: openai · sandbox: read-only · approval: never
+ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication
+```
+
+Ou seja: deslocar o home resolve a permissão e **perde a sessão OAuth**, que vive
+em `~/.codex/auth.json`. Copiar credencial não é opção.
+
+## Resultado 2 — fora do confinamento: FUNCIONOU
+
+O mesmo comando, lançado pelo shell do host, produziu revisão real em 8,7 s:
+
+```
+OpenAI Codex v0.171.0 · workdir: …\.tmpdir\sandbox\repo · model: gpt-5.6-luna
+[P1] Parameterize the user name in the SQL query — calc.py:9-9
+     string concatenation lets the caller alter the WHERE clause ("' OR 1=1 --")
+[P2] Close the SQLite connection after fetching results — calc.py:7-10
+     each call opens a connection and never closes it
+```
+
+Os dois defeitos plantados foram encontrados com arquivo e linha. O mecanismo do
+AI Bridge (política → plano → spawn sem shell → captura limitada → estado do
+job) é o mesmo nos dois casos; o que muda é o confinamento do processo.
+
+## O que o produto aprendeu com isso
+
+Falhas agora são **classificadas** e persistidas como rótulo curto — nunca a
+saída do agente:
+
+| `failure_kind` | Quando |
+|---|---|
+| `permission` | "acesso negado", "os error 5", "permission denied" |
+| `unauthorized` | 401, "missing bearer", "not logged in" |
+| `tls` | certificado inválido / `UnknownIssuer` |
+| `network` | conexão recusada, timeout, DNS |
+| `usage` | argumento não reconhecido pela CLI instalada |
+| `cancel_unconfirmed` | cancelamento pedido, término não confirmado |
+
+A UI mostra `falha: <kind> — <hint>`, então o usuário sabe se precisa logar,
+corrigir permissão ou se é rede.
+
+## Conclusão honesta
+
+- **Integração real: PASSOU** (execução, captura, estado, revisão útil).
+- **Pelo app neste host: BLOCKED_BY_EXTERNAL** — confinamento de escrita em
+  `~/.codex` do processo do harness, não do AI Bridge.
+- **Em um host normal** (usuário com `~/.codex` gravável), o mesmo caminho deve
+  concluir: é o cenário que falta validar fora desta máquina.
+
+## Reproduzir
+
+```powershell
+$env:AI_BRIDGE_POLICY_FILE = (Resolve-Path .tmpdir\sandbox\policy.json).Path
+.\.venv\Scripts\python.exe -c "from ai_bridge import runtime; print(runtime.execution_enabled())"
+```
+
+Depois, na tela **Tarefas**: prévia → marcar "Autorizo esta execução" → Executar.

@@ -47,7 +47,9 @@ class JobStore:
                 updated TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_epoch REAL NOT NULL DEFAULT 0,
                 idempotency_key TEXT,
-                lease_until REAL NOT NULL DEFAULT 0)""")
+                lease_until REAL NOT NULL DEFAULT 0,
+                failure_kind TEXT DEFAULT '',
+                failure_hint TEXT DEFAULT '')""")
             db.execute("CREATE INDEX IF NOT EXISTS jobs_state_idx ON jobs(state)")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS jobs_idem_idx "
                        "ON jobs(idempotency_key) WHERE idempotency_key IS NOT NULL")
@@ -68,6 +70,10 @@ class JobStore:
             db.execute("ALTER TABLE jobs ADD COLUMN idempotency_key TEXT")
         if "lease_until" not in columns:
             db.execute("ALTER TABLE jobs ADD COLUMN lease_until REAL NOT NULL DEFAULT 0")
+        if "failure_kind" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN failure_kind TEXT DEFAULT ''")
+        if "failure_hint" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN failure_hint TEXT DEFAULT ''")
         db.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
 
     def connect(self):
@@ -166,6 +172,14 @@ class JobStore:
             except Exception:
                 db.rollback()
                 raise
+
+    def set_failure(self, job, kind: str, hint: str = '') -> bool:
+        """Registra só o rótulo da falha — nunca a saída do agente."""
+        with closing(self.connect()) as db, db:
+            cursor = db.execute(
+                "UPDATE jobs SET failure_kind=?, failure_hint=?, updated_epoch=? WHERE id=?",
+                (str(kind)[:40], str(hint)[:200], time.time(), job))
+            return cursor.rowcount == 1
 
     def heartbeat(self, job, lease_seconds=60.0):
         """Renova o lease enquanto o worker está vivo."""

@@ -133,3 +133,69 @@ def test_runner_never_uses_a_shell():
     source = Path(process_runner.__file__).read_text(encoding='utf-8')
     assert 'shell=True' not in source
     assert 'shell=False' in source
+
+
+# ─── classificação de falha (F3/UX1) ───────────────────────────────────────
+
+def test_classify_failure_labels_permission_and_unauthorized():
+    kind, hint = process_runner.classify_failure('WARNING: Acesso negado. (os error 5)')
+    assert kind == 'permission'
+    assert 'permissão' in hint
+    kind, _ = process_runner.classify_failure('ERROR: 401 Unauthorized: Missing bearer')
+    assert kind == 'unauthorized'
+    kind, _ = process_runner.classify_failure('invalid peer certificate: UnknownIssuer')
+    assert kind == 'tls'
+    assert process_runner.classify_failure('tudo certo') == ('', '')
+
+
+def test_failed_run_records_only_the_label_never_the_output(tmp_path):
+    plan = execution.RunPlan(agent='codex', mode='delegate',
+                             argv=(sys.executable, '-c',
+                                   'import sys; print("Acesso negado. (os error 5)"); raise SystemExit(1)'),
+                             stdin_prompt=False, cwd=str(tmp_path),
+                             limits=execution.Limits())
+    result = process_runner.run_plan(_request(tmp_path), plan)
+    assert result.state() == 'failed'
+    assert result.failure_kind == 'permission'
+    assert 'Acesso negado' not in result.failure_hint      # hint é rótulo, não saída
+
+
+def test_supervisor_persists_the_failure_label(tmp_path):
+    from ai_bridge.agent_jobs import JobStore
+    from ai_bridge.supervisor import RunnerResult, Supervisor
+
+    store = JobStore(tmp_path / 'jobs.db')
+    sup = Supervisor(store, lambda payload, event: RunnerResult(
+        returncode=1, failure_kind='unauthorized', failure_hint='faça login na CLI'))
+    job = sup.submit('codex', {})
+    sup.run_once()
+    row = store.get(job)
+    assert row['state'] == 'failed'
+    assert row['failure_kind'] == 'unauthorized'
+    assert row['failure_hint'] == 'faça login na CLI'
+
+
+def test_supervisor_labels_unconfirmed_cancel(tmp_path):
+    import threading
+    from ai_bridge.agent_jobs import JobStore
+    from ai_bridge.supervisor import RunnerResult, Supervisor
+
+    started, release = threading.Event(), threading.Event()
+
+    def runner(payload, event):
+        started.set()
+        release.wait(timeout=5)
+        return RunnerResult(returncode=None, terminated='unknown')
+
+    store = JobStore(tmp_path / 'jobs.db')
+    sup = Supervisor(store, runner)
+    job = sup.submit('codex', {})
+    worker = threading.Thread(target=sup.run_once)
+    worker.start()
+    assert started.wait(timeout=5)
+    sup.cancel(job)
+    release.set()
+    worker.join(timeout=5)
+    row = store.get(job)
+    assert row['state'] == 'failed'
+    assert row['failure_kind'] == 'cancel_unconfirmed'

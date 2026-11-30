@@ -100,3 +100,10 @@ def test_job_badge_escapes_its_input():
     match = re.search(r'function jobBadge\(.*?\n\}', JS, re.S)
     assert match
     assert 'escHtml(state)' in match.group(0)
+
+
+def test_job_failure_is_shown_with_its_label():
+    body = _body('renderJobs')
+    assert 'job.failure_kind' in body
+    assert 'job.failure_hint' in body
+    assert 'falha:' in body
