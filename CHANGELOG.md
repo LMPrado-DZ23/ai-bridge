@@ -5,6 +5,11 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+> **Nada foi publicado no PyPI ainda.** Verificado em 2026-11-30:
+> `https://pypi.org/pypi/dz23aibridge/json` responde **404**. O nome está livre e a
+> primeira publicação será esta — o número da versão é definido pelo
+> release-please a partir dos commits convencionais.
+
 ### Adicionado
 
 - **Política de execução** (`ai_bridge.policy/v1`) com agentes, raízes, tetos e
@@ -95,6 +100,9 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - Contraste: `--faint` estava em 3,76:1 e passou a ≥4,75:1 (WCAG AA).
 
 ## [1.0.0] — base herdada
+
+> Rótulo histórico do aplicativo recebido (proxy, provedores, OAuth, descoberta).
+> Não é uma versão publicada: a primeira publicação no PyPI sai deste `Unreleased`.
 
 Versão do aplicativo recebida no início desta evolução: proxy local para
 Anthropic Messages / OpenAI Chat / OpenAI Responses, OAuth reaproveitando a

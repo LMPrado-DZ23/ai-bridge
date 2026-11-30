@@ -90,6 +90,12 @@ Equivalente pelo pacote: `pip install dz23aibridge` → `ai-bridge doctor --json
 o `%TEMP%` do usuário não é gravável, rode com `TEMP`/`TMP` apontando para um
 diretório gravável (foi o caso desta máquina: `.tmpdir\exe-tmp`).
 
+## O nome no PyPI está livre (verificado)
+
+`https://pypi.org/pypi/dz23aibridge/json` → **404** em 2026-11-30: o projeto nunca
+foi publicado. A primeira subida cria a versão; não existe release anterior para
+"consertar" nem número já consumido.
+
 ## Instalador (separado do PyPI)
 
 Requer NSIS 3 (`winget install NSIS.NSIS`):

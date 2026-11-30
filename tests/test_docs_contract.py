@@ -110,3 +110,11 @@ def test_troubleshooting_covers_measured_environment_failures():
     assert 'Could not create temporary directory' in text      # binário one-file
     assert 'icacls' in text                                     # ACL de ~/.codex
     assert 'ai-bridge-cli.exe' in text                          # CLI via instalador
+
+
+def test_changelog_states_that_nothing_was_published_yet():
+    """O rótulo [1.0.0] é histórico; a primeira publicação sai do Unreleased."""
+    text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+    assert 'Nada foi publicado no PyPI ainda' in text
+    assert '404' in text
+    assert 'base herdada' in text
