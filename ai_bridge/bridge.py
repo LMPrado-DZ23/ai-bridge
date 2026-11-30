@@ -1556,10 +1556,37 @@ class Bridge:
         from . import agent_registry
 
         try:
-            return agent_registry.discover(force=bool(force))
+            payload = agent_registry.discover(force=bool(force))
         except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
             return {'ok': False, 'schema': agent_registry.SCHEMA,
                     'error': f'falha na descoberta de agentes: {exc}'}
+        return self._annotate_executable(payload)
+
+
+    def _annotate_executable(self, payload: dict) -> dict:
+        """Quantos agentes a política atual realmente autoriza a executar.
+
+        `counts.executable` era constante 0 ("execução desligada nesta versão").
+        Com a política podendo existir, o número tem que sair dela — senão o KPI
+        repete a mentira que a rodada 33 corrigiu nos textos.
+        """
+        try:
+            from . import agents as agents_mod
+
+            policy = self.execution_policy_status()
+            allowed = set(policy.get('agents') or []) if policy.get('enabled') else set()
+            runnable = {agent['id'] for agent in payload.get('agents') or []
+                        if agent.get('installed')}
+            executaveis = sorted(runnable & allowed & set(agents_mod.COMMANDS))
+            for agent in payload.get('agents') or []:
+                agent['executable_now'] = agent.get('id') in executaveis
+            counts = dict(payload.get('counts') or {})
+            counts['executable'] = len(executaveis)
+            payload = {**payload, 'counts': counts,
+                       'executable_agents': executaveis}
+            return payload
+        except Exception:      # noqa: BLE001 - anotação é conveniência
+            return payload
 
     def probe_agent_capabilities(self, agent_id: str) -> dict:
         """Lê o `--help` da CLI instalada e reporta o que ela realmente oferece.

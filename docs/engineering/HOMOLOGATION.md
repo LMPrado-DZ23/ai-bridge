@@ -482,3 +482,26 @@ O texto sai de `describePolicy(execution_policy_status())`, com cache de 15 s.
 Efeito colateral pego pelo próprio teste: a interpolação por agente não estava escapada
 (`test_every_agent_field_interpolation_is_escaped`). Passou a calcular `policyHint` antes
 do template e renderizar com `escHtml`.
+
+### KPI "Executáveis" deixou de ser constante (2026-11-30)
+
+`counts.executable` era literalmente `0` no código, com o comentário "execution is gated
+off in this version". Com a política podendo estar ativa, o KPI repetia a mentira já
+corrigida nos textos.
+
+Agora `Bridge._annotate_executable()` cruza três conjuntos: instalados × autorizados
+pela política × com adaptador de execução. Resultado nesta máquina (política válida até
+2026-12-07 com `codex` e `claude`):
+
+```
+encontrados 10 · executáveis 2 · executable_agents ['claude', 'codex']
+por agente: codex True, claude True, copilot False, … kimi False
+```
+
+O cartão de cada agente passa a distinguir três motivos em vez de um: "execução
+liberada", "fora da política" e "sem adaptador de execução" (aider, copilot, gemini,
+opencode, qwen, kimi, mistral e rea-agents não têm adaptador).
+
+Dois testes com contrato antigo precisaram acompanhar: `get_agents` agora devolve o
+payload da descoberta **mais** as anotações de política, então a comparação de igualdade
+exata virou comparação de núcleo (`ok`, `schema`, `counts`, `agents`).

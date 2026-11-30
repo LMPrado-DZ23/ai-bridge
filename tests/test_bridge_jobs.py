@@ -489,3 +489,37 @@ def test_codex_catalog_comes_from_the_cli_cache(tmp_path, monkeypatch):
     catalog = cli_models.codex_catalog()
     assert [item['id'] for item in catalog] == ['gpt-x']
     assert catalog[0]['label'] == 'GPT-X'
+
+
+def test_executable_count_comes_from_the_policy(monkeypatch):
+    """counts.executable era constante 0; agora sai da política real."""
+    from ai_bridge import bridge
+
+    api = bridge.Bridge()
+    payload = {
+        'ok': True,
+        'agents': [
+            {'id': 'codex', 'installed': True},
+            {'id': 'claude', 'installed': True},
+            {'id': 'aider', 'installed': True},
+            {'id': 'qoder', 'installed': False},
+        ],
+        'counts': {'total': 4, 'discovered': 3, 'unavailable': 1, 'executable': 0},
+    }
+    monkeypatch.setattr(api, 'execution_policy_status',
+                        lambda: {'ok': True, 'enabled': True, 'agents': ['codex', 'claude', 'aider']})
+    annotated = api._annotate_executable(payload)
+    assert annotated['counts']['executable'] == 2      # aider não tem adaptador
+    assert annotated['executable_agents'] == ['claude', 'codex']
+    assert {a['id']: a['executable_now'] for a in annotated['agents']}['codex'] is True
+    assert {a['id']: a['executable_now'] for a in annotated['agents']}['aider'] is False
+
+
+def test_executable_count_is_zero_without_policy(monkeypatch):
+    from ai_bridge import bridge
+
+    api = bridge.Bridge()
+    monkeypatch.setattr(api, 'execution_policy_status', lambda: {'ok': True, 'enabled': False})
+    payload = {'ok': True, 'agents': [{'id': 'codex', 'installed': True}],
+               'counts': {'total': 1, 'discovered': 1, 'unavailable': 0, 'executable': 0}}
+    assert api._annotate_executable(payload)['counts']['executable'] == 0

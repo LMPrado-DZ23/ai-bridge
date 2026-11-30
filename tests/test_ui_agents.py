@@ -119,9 +119,16 @@ def test_bridge_exposes_get_agents_contract(monkeypatch):
         return payload
 
     monkeypatch.setattr(agent_registry, 'discover', fake_discover)
-    assert Bridge().get_agents() == payload
+    # O bridge anota a política (executable_now / executable_agents) por cima do
+    # payload da descoberta: comparar o núcleo, não a igualdade exata.
+    result = Bridge().get_agents()
+    for key in ('ok', 'schema', 'counts', 'agents'):
+        assert result[key] == payload[key], key
+    assert result['counts']['executable'] == 0
     assert seen['force'] is False
-    assert Bridge().get_agents(force=True) == payload
+    forced = Bridge().get_agents(force=True)
+    for key in ('ok', 'schema', 'counts', 'agents'):
+        assert forced[key] == payload[key], key
     assert seen['force'] is True
 
 

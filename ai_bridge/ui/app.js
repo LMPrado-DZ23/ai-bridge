@@ -689,9 +689,13 @@ async function renderAgents(force = false) {
     const detail = (agent.version_detail && agent.version_status !== 'ok') ? agent.version_detail : '';
     const note = escHtml(detail ? `${versionText} — ${detail}` : versionText);
     const noteClass = agent.version_status === 'ok' ? 'ab-agent-note' : 'ab-agent-note ab-agent-note--warn';
-    const policyHint = policy && policy.enabled
-      ? ((policy.agents || []).includes(agent.id) ? 'execução liberada' : 'fora da política')
-      : 'execução desligada';
+    // Distingue por que o agente não roda: política, adaptador ou nada ligado.
+    let policyHint = 'execução desligada';
+    if (policy && policy.enabled) {
+      if (agent.executable_now) policyHint = 'execução liberada';
+      else if (!(policy.agents || []).includes(agent.id)) policyHint = 'fora da política';
+      else policyHint = 'sem adaptador de execução';
+    }
     const launch = agent.launch || {};
     const via = launch.via === 'node-shim' ? 'via node' : (launch.via === 'native' ? 'nativo' : '');
     return `<div class="ab-provider-item">
