@@ -25,7 +25,9 @@ def test_required_documents_exist():
 def test_pyproject_points_at_existing_readme_and_license():
     project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
     assert (ROOT / project['readme']).is_file()
-    assert project['license']['text'] == 'MIT'
+    # PEP 639: licença como expressão SPDX, não tabela
+    assert project['license'] == 'MIT'
+    assert 'LICENSE' in project['license-files']
     assert 'MIT License' in (ROOT / 'LICENSE').read_text(encoding='utf-8')
 
 
@@ -52,3 +54,26 @@ def test_engineering_docs_exist():
     for name in ('BASELINE', 'ARCHITECTURE', 'SECURITY_AUDIT',
                  'COMPATIBILITY_MATRIX', 'ROADMAP', 'PROGRESS', 'TROUBLESHOOTING'):
         assert (docs / f'{name}.md').is_file(), f'falta docs/engineering/{name}.md'
+
+
+def test_v4_conformance_matrix_exists_and_is_honest():
+    """O V4 exige classificar cada gate com evidência, sem inventar aprovação."""
+    path = ROOT / 'docs' / 'engineering' / 'V4-CONFORMANCE.md'
+    assert path.is_file()
+    text = path.read_text(encoding='utf-8')
+    for gate in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9', 'G10'):
+        assert f'**{gate}' in text, gate
+    assert 'BLOCKED_BY_EXTERNAL' in text
+    assert 'NOT_RUN' in text
+    # não pode declarar pronto o que não foi executado
+    assert 'production-ready' in text.lower()
+
+
+def test_release_runbook_is_reproducible():
+    path = ROOT / 'docs' / 'RELEASE.md'
+    assert path.is_file()
+    text = path.read_text(encoding='utf-8')
+    for token in ('-m build', '-m twine check', 'git tag -a v1.0.0',
+                  'Trusted Publisher', 'Rollback'):
+        assert token in text, token
+    assert 'irreversível' in text

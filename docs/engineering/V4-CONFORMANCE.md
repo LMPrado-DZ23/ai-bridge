@@ -1,0 +1,110 @@
+# Conformidade com o GOAL MASTER V4
+
+Estado real do projeto contra os requisitos do V4, item por item, com evidência.
+Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTED** ·
+**NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
+aprovação. Sem evidência de execução, é NOT_RUN.
+
+Atualizado em 2026-11-29, HEAD `1794a7a` (branch `feat/agent-orchestration`, PR #2).
+
+---
+
+## Gates globais (G1–G10)
+
+| Gate | Estado | Evidência |
+|---|---|---|
+| **G1 regressão** | **PASS** | `pytest tests -q` → **608 passed, 1 skipped**; CI run do HEAD com 8/8 jobs `success` (ubuntu/windows/macos × py3.10/3.12, lint, package) |
+| **G2 segurança** | **PASS** | 18 defeitos corrigidos em 8 revisões (`REVIEW-2026-11-29.md`); gate de execução fail-closed (`execution_policy` 100% coberto); credenciais 0600; CSRF fechado no proxy; sem `shell=True` (teste de contrato) |
+| **G3 execução** | **PASS** mecânica · **BLOCKED_BY_EXTERNAL** homologação | fila/lease/heartbeat/recovery/cancelamento confirmado/backpressure testados (`test_supervisor.py`, `test_process_runner.py`); execução ao vivo pelo app bloqueada por ACL do host (`HOMOLOGATION.md`) |
+| **G4 MCP** | **PASS** | interop com `ClientSession` do SDK oficial por stdio; 8 ferramentas `bridge_*`; stdout só protocolo |
+| **G5 adaptadores** | **PASS parcial** | Codex e Claude Code com versão, `--help` e flags observados; Cursor/Gemini/OpenCode `unavailable`; Copilot descoberto mas offline. Demais P0 sem CLI instalada → **BLOCKED_BY_EXTERNAL** |
+| **G6 UX** | **PASS** DOM / **BLOCKED_BY_EXTERNAL** janela nativa | telas Agentes e Tarefas verificadas em DOM real (incluindo auto-refresh com relógio); pywebview não inicia neste host (`TROUBLESHOOTING.md`) |
+| **G7 distribuição** | **PASS** pacote · **NOT_RUN** instalador | wheel instalado em venv limpo e **usado**; CI instala e roda a CLI; `AI-Bridge.exe` 29,7 MB com módulos novos; NSIS ausente (`build_installer.py` exit 4) |
+| **G8 documentação** | **PASS** | README (PT + EN), CONTRIBUTING, SECURITY, CHANGELOG, `docs/engineering/*` (baseline, arquitetura, roadmap, auditoria, matriz, progresso, política, homologação, revisão), limites honestos |
+| **G9 GitHub** | **PASS** | 42 commits publicados, PR #2 draft atualizado, CI verificado a cada push (runs consultados, não presumidos) |
+| **G10 manutenção** | **PASS** | contratos versionados (`adapter/v1`, `capabilities/v1`, `run/v1`, `policy/v1`, `agents/v1`, `jobs/v1`, `mcp/v1`), migração de schema do store, rollback documentado (revogar política, desinstalar gateway) |
+
+**Nenhum gate crítico está FAIL.** O que impede “production-ready” hoje é
+homologação ao vivo (G3/G5) e instalador (G7) — ambos por pré-requisito externo.
+
+---
+
+## Ciclo A/UX0 — F0, F1 e descoberta
+
+| Requisito | Estado | Evidência |
+|---|---|---|
+| Baseline, threat model, comparação main/branch | **PASS** | `BASELINE.md`, `SECURITY_AUDIT.md` |
+| Riscos críticos/altos do gateway, credenciais, runner e persistência | **PASS** | F1 + achados 1–18 em `REVIEW-2026-11-29.md` |
+| Tela Agentes somente leitura, acessível por teclado, sem spinner infinito | **PASS** | `tests/test_agent_registry.py` (21), `test_ui_agents.py` (16), DOM real |
+| Estados instalado/autenticado/conectado/testado nunca confundidos | **PASS** | vocabulário separado em `agent_registry`; teste de contrato do payload |
+| Execução mutável bloqueada até existir gate | **PASS** | `EXECUTION_POLICY.md`; fail-closed testado |
+| Cobertura ≥90% nos módulos críticos | **PASS** | `execution_policy` 100%, `supervisor` 94%, `runtime` 93%, `agent_jobs` 93%, `process_runner` 90%, `agent_registry` 98% |
+
+---
+
+## Ciclo B — F2 (adapters), F3 (supervisor), F4 (CLI + MCP)
+
+| Requisito | Estado | Evidência |
+|---|---|---|
+| Adaptadores P0 com descoberta segura, versão, capabilities reais | **PASS** parcial | `adapters/*`; shim Windows resolvido sem executar `.cmd/.bat/.ps1`; flags só do `--help` real |
+| Prompt fora do `argv` quando suportado | **PASS** | modo `review`/`delegate` usam stdin (`-`); teste `test_prompt_is_delivered_on_stdin_and_not_on_argv` |
+| Sem `shell=True`, sem flags de bypass | **PASS** | `FORBIDDEN_FLAGS` + testes; varredura textual em vários módulos |
+| SQLite com migrações, WAL, concorrência, backpressure, idempotência, retenção | **PASS** | `agent_jobs` + `test_supervisor.py`, `test_f1_hardening.py`, `prune` |
+| Lease/heartbeat, worker morto, recovery, cancelamento confirmado | **PASS** | batimento por job; `reclaim_expired`; `cancel_requested → cancelled` só após confirmação |
+| Não fingir recuperação de prompt não persistido | **PASS** | job órfão vira `failed`/`interrupted`, nunca reexecutado |
+| MCP stdio com SDK oficial, read-only por padrão | **PASS** | `tests/test_mcp_server.py` (2, com interop real) |
+| Ferramentas mínimas `bridge_*` (health, list_agents, submit_job, job_status, job_result, cancel_job) | **PASS** | 8 ferramentas, incl. `agent_capabilities` e `jobs_list` |
+| Execução exige política + autorização fora do conteúdo do modelo | **PASS** | `runtime.submit` exige `approved=True` e política habilitada |
+| CLI com help, JSON, exit codes | **PASS** parcial | `doctor`, `agents list`, `jobs …`, `mcp serve`; faltam `providers list`, `delegate`, `review`, `consensus`, `workflows`, `workspace`, `setup`, `uninstall` (ciclo C) |
+| Testes de concorrência, crash, timeout, cancelamento, limites | **PASS** | 25 testes de supervisor + 13 de runner |
+
+### Aceite de B conforme o V4
+
+O V4 (§DoD B) permite: *“Se todos P0 sem credenciais, aceite apenas núcleo
+offline verificado e marque homologação bloqueada; não declare produto pronto.”*
+
+É exatamente o estado: **núcleo offline verificado; homologação ao vivo
+BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
+
+---
+
+## Requisitos de interface (13 telas do V4 §“Requisitos da nova interface”)
+
+| # | Tela | Estado |
+|---|---|---|
+| 1 | Visão geral (status real) | **PASS** (pré-existente, preservada) |
+| 2 | Destinos | **PASS** (pré-existente) |
+| 3 | Provedores | **PASS** (pré-existente) |
+| 4 | Agentes | **PASS** (ciclo A) |
+| 5 | Tarefas | **PASS** (UX1): fila, estados, cancelamento, auto-refresh |
+| 6 | Delegar/orquestrar | **PASS** parcial: prévia + aprovação; execução depende de política/host |
+| 7 | Revisões | **NOT_IN_SCOPE** (F5, ciclo C) |
+| 8 | Sessões e contexto | **NOT_IN_SCOPE** (F5) |
+| 9 | Workflows/consenso | **NOT_IN_SCOPE** (F5) |
+| 10 | MCP (painel) | **NOT_IN_SCOPE**: servidor existe; painel de servidores é F6 |
+| 11 | Workspaces | **NOT_IN_SCOPE** (F5/F7) |
+| 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |
+| 13 | Monitoramento/Logs/Configurações | **PASS** (pré-existentes, preservadas) |
+
+---
+
+## Requisitos de entrega
+
+| Item | Estado |
+|---|---|
+| RC e instruções de publicação | **PASS**: `docs/RELEASE.md`; wheel validado com `twine check` |
+| Merge/release estável | **NOT_RUN** — depende de autorização explícita |
+| Instalador NSIS | **BLOCKED_BY_EXTERNAL**: `makensis` ausente; script validado por teste |
+| Não alterar outros repositórios | **PASS**: nenhum outro repo tocado |
+
+---
+
+## O que falta para “production-ready” (honesto)
+
+1. **Homologação ao vivo** de execução num host com home gravável (G3/G5).
+2. **Instalador Windows** construído e testado (G7).
+3. **F5/F6** (revisões, consenso, workflows, painel MCP, workspaces) — ciclo C,
+   que exige seleção explícita do operador.
+
+Nada disso é código pendente no escopo autorizado; são pré-requisitos externos e
+fases de um ciclo que o próprio V4 reserva para nova invocação.
