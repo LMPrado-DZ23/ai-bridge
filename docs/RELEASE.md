@@ -124,3 +124,23 @@ recadastre as chaves que faltarem — o app mostra quais provedores estão sem c
 
 O import faz backup do `config.json` atual antes de gravar e ignora entradas sem
 `name`/`base_url`. Exit codes: `0` ok · `1` JSON inválido · `3` arquivo ausente.
+
+## Diagnóstico de provedor (sem gastar cota)
+
+```powershell
+ai-bridge providers check            # todos
+ai-bridge providers check codex      # um
+ai-bridge providers check --json     # para script
+```
+
+Mostra, por provedor: protocolo, situação da credencial (`válida`, `expirada
+(renovação necessária)`, `ausente`, `chave no keyring`, `variável X`), quantidade de
+modelos e a **URL exata** que o request usaria. Não chama a API de inferência — serve
+para responder "por que meu request falha?" antes de qualquer tentativa real.
+
+Exemplo nesta máquina (2026-11-30):
+
+```
+codex          responses  válida      modelos= 1  https://chatgpt.com/backend-api/codex/responses
+claude         anthropic  válida      modelos= 1  https://api.anthropic.com/v1/messages
+```

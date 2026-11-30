@@ -84,3 +84,41 @@ def test_config_env_selects_an_alternative_profile(tmp_path, monkeypatch):
     assert config.CONFIG_FILE.exists() is False or True   # o padrao nao e tocado
     assert [p['name'] for p in config.get_providers()] == ['x']
     assert config.load()['providers'][0]['name'] == 'x'
+
+
+# ── providers check: diagnóstico sem chamar a API ──────────────────────────
+
+def test_providers_check_reports_credential_and_request_url(sandbox, capsys):
+    root, target = sandbox
+    config.save({'providers': [
+        {'name': 'demo', 'base_url': 'https://api.exemplo.com/v1', 'protocol': 'chat',
+         'models': [{'id': 'm'}], 'api_key_env': '', 'env_key': 'DEMO_KEY'},
+    ], 'targets': [], 'settings': {}})
+    import os
+    os.environ['DEMO_KEY'] = 'x'
+    try:
+        assert cli.main(['providers', 'check', '--json']) == cli.EXIT_OK
+        payload = json.loads(capsys.readouterr().out)
+        entry = payload['providers'][0]
+        assert entry['credential'] == 'variável DEMO_KEY'
+        assert entry['request_url'] == 'https://api.exemplo.com/v1/chat/completions'
+        assert entry['models'] == 1
+    finally:
+        os.environ.pop('DEMO_KEY', None)
+
+
+def test_providers_check_reports_missing_credential(sandbox, capsys):
+    root, target = sandbox
+    config.save({'providers': [
+        {'name': 'vazio', 'base_url': 'https://x/v1', 'protocol': 'anthropic', 'models': []},
+    ], 'targets': [], 'settings': {}})
+    assert cli.main(['providers', 'check', '--json']) == cli.EXIT_OK
+    entry = json.loads(capsys.readouterr().out)['providers'][0]
+    assert entry['credential'] == 'ausente'
+    assert entry['request_url'].endswith('/v1/messages')
+
+
+def test_providers_check_unknown_name_is_not_found(sandbox, capsys):
+    root, target = sandbox
+    config.save({'providers': [], 'targets': [], 'settings': {}})
+    assert cli.main(['providers', 'check', 'nao-existe', '--json']) == cli.EXIT_NOT_FOUND

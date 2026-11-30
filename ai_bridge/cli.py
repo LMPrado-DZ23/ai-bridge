@@ -546,6 +546,14 @@ def build_parser() -> argparse.ArgumentParser:
     wsp_rm.add_argument('--json', action='store_true')
     wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
+    providers_parser = sub.add_parser('providers', help='diagnóstico de provedores')
+    providers_sub = providers_parser.add_subparsers(dest='providers_command', required=True)
+    providers_check = providers_sub.add_parser(
+        'check', help='credencial, modelos e URL do request (sem chamar a API)')
+    providers_check.add_argument('name', nargs='?', default='')
+    providers_check.add_argument('--json', action='store_true')
+    providers_check.set_defaults(func=cmd_providers_check)
+
     cfg_parser = sub.add_parser('config', help='exportar e importar configuracao')
     cfg_sub = cfg_parser.add_subparsers(dest='config_command', required=True)
     cfg_path = cfg_sub.add_parser('path', help='onde fica o config.json')
@@ -678,6 +686,73 @@ def cmd_config_import(args) -> int:
 
 
 # ── Configuração: exportar / importar (recuperação e migração) ──────────────
+
+
+
+# ── Provedores: diagnóstico sem gastar cota ─────────────────────────────────
+
+
+def cmd_providers_check(args) -> int:
+    """Mostra, por provedor, se a credencial resolve e qual request seria enviado.
+
+    Não faz chamada de inferência: apenas lê a configuração, carrega a sessão
+    (sem renovar) e monta a URL. É o que responde "por que meu request falha?"
+    antes de qualquer tentativa real.
+    """
+    from . import config, oauth
+
+    providers = config.get_providers()
+    if args.name:
+        providers = [p for p in providers if p.get('name') == args.name]
+        if not providers:
+            _emit({'ok': False, 'error': f'provedor não encontrado: {args.name}'},
+                  args.json, [])
+            return EXIT_NOT_FOUND
+
+    report = []
+    lines = []
+    for provider in providers:
+        name = provider.get('name', '')
+        entry = {'name': name, 'base_url': provider.get('base_url', ''),
+                 'protocol': provider.get('protocol') or 'chat',
+                 'auth': 'api_key', 'credential': 'unknown',
+                 'models': len(provider.get('models') or []), 'request_url': ''}
+        if oauth.is_oauth(provider):
+            source_name = str((provider.get('auth') or {}).get('source', ''))
+            entry['auth'] = f'oauth:{source_name}'
+            try:
+                source = oauth.get_source(source_name)
+                token = source.load()
+            except Exception as exc:  # noqa: BLE001
+                entry['credential'] = f'erro: {type(exc).__name__}'
+                token = None
+            if token is None:
+                entry['credential'] = 'ausente'
+            elif getattr(token, 'expired', lambda: False)():
+                entry['credential'] = 'expirada (renovação necessária)'
+            else:
+                entry['credential'] = 'válida'
+        else:
+            key = config.get_api_key(name) or ''
+            env_key = provider.get('env_key') or ''
+            if key:
+                entry['credential'] = 'chave no keyring'
+            elif env_key and os.environ.get(str(env_key)):
+                entry['credential'] = f'variável {env_key}'
+            else:
+                entry['credential'] = 'ausente'
+        base = str(provider.get('base_url') or '').rstrip('/')
+        suffix = {'anthropic': '/messages', 'responses': '/responses'}.get(
+            entry['protocol'], '/chat/completions')
+        entry['request_url'] = base + suffix
+        report.append(entry)
+        lines.append(
+            f"{name:14} {entry['protocol']:10} {entry['credential']:22} "
+            f"modelos={entry['models']:2}  {entry['request_url']}")
+
+    payload = {'ok': True, 'count': len(report), 'providers': report}
+    _emit(payload, args.json, lines or ['nenhum provedor configurado'])
+    return EXIT_OK
 
 
 def main(argv=None) -> int:
