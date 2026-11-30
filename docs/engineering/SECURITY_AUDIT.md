@@ -474,3 +474,16 @@ Nota: 5 das 6 falhas iniciais foram **erro do meu próprio teste** (parser corta
 
 Evidência: destino Anthropic → `501` com a mensagem certa; stream sem `[DONE]` no
 upstream → resposta termina em `data: [DONE]`.
+
+## Rodada 23 — stream de `/v1/messages` interrompido (2026-11-30)
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C23 | o gerador do stream em `/v1/messages` capturava apenas `httpx.TimeoutException` e `httpx.ConnectError`. Qualquer outra falha (erro de protocolo, leitura, bug na tradução) **escapava do gerador**, cortando a resposta HTTP sem evento terminal. O cliente exibia a **resposta parcial como se fosse a final**, sem erro | **alto** (mentira silenciosa em produção) | `except Exception` no gerador emite `event: error` — falha vira sinal terminal |
+
+Evidência: destino que envia um delta e então levanta `RemoteProtocolError` →
+antes: exceção escapava e o corpo terminava em `message_start` + delta;
+depois: corpo contém `event: error` e o cliente sabe que a resposta falhou.
+
+Os outros dois streams do proxy (`chat_completions` e `_upstream_stream`) **já**
+capturavam `Exception` — verificado, não presumido.

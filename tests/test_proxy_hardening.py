@@ -290,3 +290,43 @@ def test_stream_always_ends_with_done(monkeypatch):
                               content_type='application/json')
     body = response.get_data(as_text=True)
     assert body.rstrip().endswith('data: [DONE]'), body[-120:]
+
+
+def test_midstream_protocol_error_still_signals_the_client(monkeypatch):
+    """Erro de protocolo no meio do stream não pode cortar sem evento terminal."""
+    import httpx
+
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+
+    class FakeStream:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        status_code = 200
+
+        def iter_lines(self):
+            yield 'data: {"choices":[{"delta":{"content":"parcial"}}]}'
+            raise httpx.RemoteProtocolError('conexão caiu', request=None)
+
+        def read(self):
+            return b''
+
+    monkeypatch.setattr(proxy.httpx, 'stream', lambda *a, **k: FakeStream())
+    response = _client().post('/v1/messages',
+                              data=json.dumps({'model': 'm', 'messages': [],
+                                               'stream': True}),
+                              content_type='application/json')
+    body = response.get_data(as_text=True)
+    assert 'event: message_start' in body
+    assert 'event: error' in body, body[-200:]

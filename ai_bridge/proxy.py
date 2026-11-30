@@ -486,6 +486,14 @@ def messages():
                 except httpx.ConnectError as e:
                     err = json.dumps({'type': 'error', 'error': {'type': 'api_error', 'message': str(e)}})
                     yield f"event: error\ndata: {err}\n\n"
+                except Exception as exc:  # noqa: BLE001 - o cliente precisa de um fim
+                    # Qualquer outra falha (protocolo, leitura, bug na tradução)
+                    # sairia do gerador e cortaria o stream sem evento terminal:
+                    # o cliente exibiria a resposta parcial como se fosse final.
+                    log.warning('stream interrompido: %s', exc)
+                    err = json.dumps({'type': 'error',
+                                      'error': {'type': 'api_error', 'message': str(exc)}})
+                    yield f"event: error\ndata: {err}\n\n"
 
             return Response(
                 generate(),

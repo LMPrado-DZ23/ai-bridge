@@ -242,6 +242,15 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 23: stream interrompido (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C23: exceção inesperada no stream de `/v1/messages` escapava do gerador e cortava a resposta sem evento terminal | `except Exception` → `event: error` |
+
+Verificado: `chat_completions` e `_upstream_stream` já capturavam `Exception`.
+
 ## F9 — auditoria rodada 22: `/v1/chat/completions` (2026-11-30)
 
 | Achado | Correção |
