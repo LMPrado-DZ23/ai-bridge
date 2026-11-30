@@ -310,3 +310,29 @@ mantido.
 descartados na tradução para `chat/completions`; quando o destino fala Anthropic ou
 Responses nativamente o pedido vai intacto, então a perda só ocorre no caminho
 traduzido e está documentada na matriz de compatibilidade.
+
+## Rodada 16 — supervisor e fila: estado que mente (2026-11-30)
+
+Pergunta da rodada: o histórico pode afirmar algo que não aconteceu?
+
+**Verificado correto (com leitura dirigida, não impressão):**
+
+- `TRANSITIONS` proíbe `cancel_requested → succeeded`; o `_finish` confere o
+  estado **antes** de escolher o destino, então um processo que termina depois do
+  cancelamento é confirmado como cancelado (ou `failed` com
+  `cancel_unconfirmed`), nunca como sucesso.
+- `run_once` **não** finge recuperar job sem payload: marca `failed`.
+- `_loop` captura exceção de `run_once` e guarda em `self._error`: a thread do
+  supervisor não morre e não trava os jobs seguintes.
+- Duas instâncias do app não se atropelam: `interrupt_stale` usa **900 s** e o
+  heartbeat renova `updated_epoch` a cada 5 s, então job vivo em outra instância
+  não é marcado como interrompido.
+- `claim_next` usa `BEGIN IMMEDIATE`: dois workers não pegam o mesmo job.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C14 | job marcado `failed` **sem motivo** em dois caminhos: reinício com payload perdido e exceção interna | baixo (confiança no histórico) | `failure_kind`/`failure_hint` gravados: `restarted` ("reenvie") e `internal_error` (mensagem limitada a 200 caracteres) |
+
+Evidência: `test_job_claimed_without_payload_says_it_was_a_restart`,
+`test_runner_exception_records_internal_error`,
+`test_internal_error_hint_is_bounded`.

@@ -300,3 +300,50 @@ def test_heartbeat_stops_when_the_job_finishes(store):
     first = store.get(job)['updated_epoch']
     time.sleep(0.3)
     assert store.get(job)['updated_epoch'] == first      # nada renovando
+
+
+# ─── motivos de falha: o histórico não pode dizer só "falhou" (round 16) ──
+
+def test_job_claimed_without_payload_says_it_was_a_restart(store):
+    """Reinício do app: o job não executou, e isso precisa ficar explícito."""
+    from ai_bridge.supervisor import Supervisor
+
+    def never_called(*_args, **_kwargs):          # pragma: no cover
+        raise AssertionError('runner não deveria rodar sem payload')
+
+    sup = Supervisor(store, never_called)
+    job = sup.submit('codex', {'plan': 'x'})
+    with sup._lock:
+        sup._pending.clear()                      # simula reinício do processo
+    assert sup.run_once() == job
+    row = store.get(job)
+    assert row['state'] == 'failed'
+    assert row['failure_kind'] == 'restarted'
+    assert 'reenvie' in row['failure_hint']
+
+
+def test_runner_exception_records_internal_error(store):
+    from ai_bridge.supervisor import Supervisor
+
+    def explode(*_args, **_kwargs):
+        raise RuntimeError('boom')
+
+    sup = Supervisor(store, explode)
+    job = sup.submit('codex', {'plan': 'x'})
+    assert sup.run_once() == job
+    row = store.get(job)
+    assert row['state'] == 'failed'
+    assert row['failure_kind'] == 'internal_error'
+    assert 'boom' in row['failure_hint']
+
+
+def test_internal_error_hint_is_bounded(store):
+    from ai_bridge.supervisor import Supervisor
+
+    def explode(*_args, **_kwargs):
+        raise RuntimeError('x' * 5000)
+
+    sup = Supervisor(store, explode)
+    job = sup.submit('codex', {'plan': 'x'})
+    sup.run_once()
+    assert len(store.get(job)['failure_hint']) <= 200

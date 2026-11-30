@@ -122,8 +122,12 @@ class Supervisor:
 
         try:
             if payload is None:
-                # Sem payload em memória (reinício): não finge recuperar.
+                # Sem payload em memória (reinício): não finge recuperar — e diz
+                # por quê, para o histórico não mostrar "falhou" sem motivo.
                 self.store.transition(job, 'running', 'failed')
+                self.store.set_failure(
+                    job, 'restarted',
+                    'o app reiniciou antes de executar este pedido; reenvie')
                 return job
             result = self._call_runner(payload, event, job)
             self._finish(job, result, cancelled=event.is_set())
@@ -132,6 +136,8 @@ class Supervisor:
                 self._error = f'{type(exc).__name__}: {exc}'
             try:
                 self.store.transition(job, 'running', 'failed')
+                self.store.set_failure(job, 'internal_error',
+                                       f'{type(exc).__name__}: {exc}'[:200])
             except ValueError:
                 pass
         finally:

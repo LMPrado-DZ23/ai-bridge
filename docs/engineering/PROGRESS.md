@@ -234,6 +234,18 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 16: supervisor e fila (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C14: `failed` sem motivo no reinício e na exceção interna | `failure_kind = restarted` (com "reenvie") e `internal_error` (hint limitado a 200 chars) |
+
+Verificado correto: `cancel_requested → succeeded` é proibido e o `_finish` confere
+o estado antes; job sem payload não finge recuperação; `_loop` não morre por
+exceção; duas instâncias não se atropelam (900 s vs heartbeat 5 s); `claim_next` é
+atômico com `BEGIN IMMEDIATE`.
+
 ## F9 — auditoria rodada 15: ponte UI e tradução (2026-11-30)
 
 | Achado | Correção |
