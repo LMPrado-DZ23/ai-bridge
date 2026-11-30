@@ -1,6 +1,7 @@
 """Handoff portátil (F5): redaction, hash, limites e consentimento de destino."""
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -64,8 +65,18 @@ def test_ordinary_code_is_not_mangled():
 
 
 def test_home_path_becomes_tilde(repo):
-    payload = cx.build('objetivo', repo, decisions=[str(repo / 'app.py')])
-    assert str(repo) not in json.dumps(payload['decisions'])
+    """O handoff não deve carregar o caminho do usuário.
+
+    `tmp_path` não fica sob o home no CI (é `/tmp/pytest-*`), então o teste
+    precisa montar um caminho que realmente esteja dentro dele.
+    """
+    inside_home = str(Path.home() / 'projetos' / 'app.py')
+    payload = cx.build('objetivo', repo, decisions=[inside_home])
+    rendered = json.dumps(payload['decisions'])
+    assert str(Path.home()) not in rendered
+    assert rendered.startswith('["~')            # separador é o do sistema
+    assert 'projetos' in rendered and 'app.py' in rendered
+    assert 'Users' not in rendered and 'home' not in rendered
 
 
 # ─── build / validate ──────────────────────────────────────────────────────
