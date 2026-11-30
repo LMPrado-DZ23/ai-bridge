@@ -362,3 +362,42 @@ def test_version_read_is_cached_on_disk(tmp_path, monkeypatch):
     codex = next(a for a in agent_registry.discover(which=fake_which, probe=fake_probe)['agents']
                  if a['id'] == 'codex')
     assert codex['version'] == '1.2.3'
+
+
+def test_autoscan_finds_a_cli_the_catalog_does_not_know(tmp_path, monkeypatch):
+    """Kimi/Mistral instalados fora do catálogo precisam aparecer assim mesmo."""
+    (tmp_path / 'kimi-cli.exe').write_bytes(b'')
+    (tmp_path / 'playwright.cmd').write_bytes(b'')      # casaria com o lexico? nao deve entrar
+    (tmp_path / 'notepad.exe').write_bytes(b'')         # sem relacao
+    monkeypatch.setenv('AI_BRIDGE_AGENT_SCAN_DIRS', str(tmp_path))
+    monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '1')
+    monkeypatch.setattr(agent_registry, '_SCAN_CACHE', {'at': 0.0, 'specs': []})
+
+    specs = agent_registry.effective_specs()
+    ids = [spec.id for spec in specs]
+    assert 'codex' in ids                      # curados continuam
+    assert 'kimi-cli' in ids                   # detectado automaticamente
+    assert 'playwright' not in ids             # auxiliar, nao agente
+    assert 'notepad' not in ids
+
+
+def test_autoscan_can_be_turned_off(tmp_path, monkeypatch):
+    (tmp_path / 'kimi-cli.exe').write_bytes(b'')
+    monkeypatch.setenv('AI_BRIDGE_AGENT_SCAN_DIRS', str(tmp_path))
+    monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '0')
+    agent_registry._SCAN_CACHE = {'at': 0.0, 'specs': []}
+    ids = [spec.id for spec in agent_registry.effective_specs()]
+    assert ids == [spec.id for spec in agent_registry.SPECS]
+
+
+def test_autoscan_ignores_helper_binaries_of_an_agent(tmp_path, monkeypatch):
+    """O pacote do Codex instala auxiliares; eles não são agentes."""
+    for name in ('codex-chrome-native-host.exe', 'codex-core-command-runner.exe',
+                 'kimi-agent.exe'):
+        (tmp_path / name).write_bytes(b'')
+    monkeypatch.setenv('AI_BRIDGE_AGENT_SCAN_DIRS', str(tmp_path))
+    monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '1')
+    monkeypatch.setattr(agent_registry, '_SCAN_CACHE', {'at': 0.0, 'specs': []})
+    ids = [spec.id for spec in agent_registry.effective_specs()]
+    assert 'kimi-agent' in ids
+    assert not any('native-host' in i or 'command-runner' in i for i in ids)

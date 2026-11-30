@@ -22,6 +22,8 @@ def _isolated_config(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_BRIDGE_JOBS_DB', str(tmp_path / 'jobs.db'))
     # Cache de versoes dos agentes: sem isolar, um teste enxerga o cache do outro.
     monkeypatch.setenv('AI_BRIDGE_VERSION_CACHE', str(tmp_path / 'agent-versions.json'))
+    # Varredura automática de CLIs: desligada nos testes (depende da máquina).
+    monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '0')
     from ai_bridge import runtime as _runtime
 
     _runtime.reset_cache()

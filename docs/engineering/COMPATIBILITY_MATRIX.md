@@ -174,3 +174,34 @@ copilot, gemini, opencode, aider, qwen, rea-agents.
 Também há `chatgpt-desktop.exe` instalado. **Não** foi adicionado como destino: o app
 do ChatGPT para desktop não aceita endpoint próprio, então prometer integração ali
 seria promessa falsa. Fica registrado como observação, não como pendência.
+
+## Descoberta automática (2026-11-30)
+
+Catálogo fixo não acompanha o ecossistema: nesta máquina havia **nove** CLIs de agente
+e o app só conhecia seis. Agora, além das curadas (rótulo + documentação), o app
+varre os diretórios de instalação e reconhece pelo nome qualquer CLI de agente:
+
+`%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%LOCALAPPDATA%\Programs`,
+`%LOCALAPPDATA%\Microsoft\WindowsApps`, `~/.local/bin`, `~/.cargo/bin`,
+`~/.bun/bin`, `~/.deno/bin`.
+
+Léxico reconhecido inclui: agent, aider, cline, roo, kilo, bolt, devin, goose, crush,
+plandex, chatgpt, tongyi, qwen, kimi, moonshot, deepseek, mistral, vibe, ollama, tabby,
+cody, continue, gemini, copilot, opencode, amp, qoder, windsurf, zed, grok, codex,
+claude, cursor, llm, gpt.
+
+Duas proteções aprendidas na prática:
+
+1. **auxiliares não são agentes** — o pacote do Codex instala
+   `codex-chrome-native-host` e `codex-core-command-runner`; ambos viravam "agente"
+   com versão ilegível. Nomes com host/runner/service/daemon/helper/sandbox/setup/
+   install/update/native/chrome/mcp/proxy/server/worker/plugin são descartados;
+2. **binário curado fora do PATH não some** — a varredura só pula um nome curado se o
+   `which` realmente o encontra.
+
+Estado nesta máquina: **9 encontrados de 19** — codex 0.172.0, claude 2.1.332,
+copilot 1.0.117, gemini 0.71.1, opencode 1.19.6, aider 0.86.2, qwen 0.29.1,
+rea-agents 6.10.1 e **Mistral Vibe 3.1.5** (`vibe`).
+
+Controle: `AI_BRIDGE_AGENT_AUTOSCAN=0` desliga; `AI_BRIDGE_AGENT_SCAN_DIRS` fixa os
+diretórios (usado nos testes, que não podem depender da máquina).

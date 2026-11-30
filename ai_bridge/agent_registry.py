@@ -175,7 +175,161 @@ SPECS: tuple[AgentSpec, ...] = (
         binaries=('rea-agents',),
         docs='https://github.com/LMPrado-DZ23',
     ),
+    AgentSpec(
+        id='mistral',
+        label='Mistral Vibe',
+        description='CLI do Mistral para agentes de código.',
+        binaries=('vibe', 'mistral-vibe', 'mistral'),
+        docs='https://mistral.ai',
+    ),
+    AgentSpec(
+        id='kimi',
+        label='Kimi CLI',
+        description='CLI do Kimi (Moonshot) para trabalho em repositório.',
+        binaries=('kimi', 'kimi-cli', 'moonshot'),
+        docs='https://kimi.moonshot.cn',
+    ),
+    AgentSpec(
+        id='grok',
+        label='Grok CLI',
+        description='CLI do Grok para agentes de código.',
+        binaries=('grok',),
+        docs='https://x.ai',
+    ),
+    AgentSpec(
+        id='crush',
+        label='Crush',
+        description='Agente de código de terminal do Charm.',
+        binaries=('crush',),
+        docs='https://github.com/charmbracelet/crush',
+    ),
+    AgentSpec(
+        id='goose',
+        label='Goose',
+        description='Agente de código open source da Block.',
+        binaries=('goose',),
+        docs='https://block.github.io/goose/',
+    ),
 )
+
+
+# ── Descoberta automática ────────────────────────────────────────────────────
+# Catálogo fixo nunca acompanha o ecossistema: em 2026-11-30 havia oito CLIs
+# instaladas e o app conhecia seis. As curadas acima dão rótulo e documentação;
+# o que estiver instalado e não estiver nelas vira entrada automática, para o app
+# não esconder o que existe na máquina.
+
+AUTOSCAN_ENV = 'AI_BRIDGE_AGENT_AUTOSCAN'
+AUTOSCAN_DIRS_ENV = 'AI_BRIDGE_AGENT_SCAN_DIRS'
+AUTOSCAN_TTL_SECONDS = 3600.0
+AUTOSCAN_MAX = 20
+_AGENT_HINTS = re.compile(
+    r'(?:^|[-_.])(agent|aider|cline|roo|kilo|bolt|devin|goose|crush|plandex|smol|'
+    r'chatgpt|tongyi|qwen|kimi|moonshot|deepseek|mistral|vibe|ollama|tabby|cody|'
+    r'continue|cn|gemini|copilot|opencode|amp|qoder|windsurf|zed|grok|codex|claude|'
+    r'cursor|llm|gpt)(?:$|[-_.])', re.IGNORECASE)
+# Programas que casam com o léxico mas não são agentes de código.
+_NON_AGENT = {
+    'playwright', 'playwright-mcp', 'desktop-commander', 'add-skill', 'remove',
+    'setup', 'skills', 'boardui', 'rea', 'npm', 'npx', 'node', 'python', 'git',
+    'code', 'cursor-setup', 'agent-browser', 'chatgpt-desktop', 'llm',
+}
+# Auxiliares que acompanham um agente e não são agentes: o pacote do Codex instala
+# `codex-chrome-native-host` e `codex-core-command-runner`, que a varredura pegava
+# como se fossem CLIs próprias.
+_HELPER_HINTS = re.compile(
+    r'(?:^|[-_])(host|runner|service|daemon|helper|sandbox|setup|install|update|'
+    r'native|chrome|mcp|proxy|server|worker|plugin)(?:$|[-_])', re.IGNORECASE)
+_EXTENSIONS = {'.exe', '.cmd', '.bat', '.ps1', ''}
+_SCAN_CACHE: dict = {'at': 0.0, 'specs': []}
+
+
+def autoscan_enabled() -> bool:
+    value = os.environ.get(AUTOSCAN_ENV, '1').strip().lower()
+    return value not in ('0', 'off', 'false', 'no')
+
+
+def scan_directories() -> list[Path]:
+    """Diretórios onde CLIs de agente costumam ser instaladas."""
+    override = os.environ.get(AUTOSCAN_DIRS_ENV)
+    if override:
+        return [Path(part) for part in override.split(os.pathsep) if part.strip()]
+    home = Path(os.path.expanduser('~'))
+    candidates = [
+        Path(os.environ.get('APPDATA') or home / 'AppData/Roaming') / 'npm',
+        Path(os.environ.get('LOCALAPPDATA') or home / 'AppData/Local') / 'pnpm',
+        Path(os.environ.get('LOCALAPPDATA') or home / 'AppData/Local') / 'Programs',
+        Path(os.environ.get('LOCALAPPDATA') or home / 'AppData/Local') / 'Microsoft' / 'WindowsApps',
+        home / '.local' / 'bin',
+        home / '.cargo' / 'bin',
+        home / '.bun' / 'bin',
+        home / '.deno' / 'bin',
+    ]
+    return [path for path in candidates if path.is_dir()]
+
+
+def scan_agent_binaries(dirs=None, known_names=()) -> list[tuple[str, Path]]:
+    """Executáveis cujo nome sugere agente de código, sem repetir o catálogo."""
+    skip = {name.lower() for name in known_names} | _NON_AGENT
+    found: dict[str, Path] = {}
+    for directory in (dirs if dirs is not None else scan_directories()):
+        try:
+            entries = list(directory.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if not entry.is_file():
+                    continue
+            except OSError:
+                continue
+            if entry.suffix.lower() not in _EXTENSIONS:
+                continue
+            stem = entry.stem.lower()
+            if not stem or stem in skip or stem in found:
+                continue
+            if not _AGENT_HINTS.search(stem):
+                continue
+            if _HELPER_HINTS.search(stem):
+                continue
+            found[stem] = entry
+    return sorted(found.items())[:AUTOSCAN_MAX]
+
+
+def auto_specs(dirs=None, known_names=()) -> list:
+    """AgentSpec para binário detectado que o catálogo curado não alcançaria.
+
+    Um binário curado só é pulado se o `which` realmente o encontra; se estiver
+    instalado num diretório fora do PATH, ele entra por aqui — senão o app diria
+    "não instalado" para algo que está no disco.
+    """
+    ids = {(spec.id or '').lower() for spec in SPECS}
+    curated_binaries = {name.lower() for spec in SPECS for name in spec.binaries}
+    # Só os ids ficam de fora da varredura: nomes curados precisam chegar até a
+    # checagem do `which` abaixo, senão um binário fora do PATH some.
+    known = set(known_names) | ids if known_names else ids
+    found = []
+    for stem, _path in scan_agent_binaries(dirs=dirs, known_names=known):
+        if stem in curated_binaries and shutil.which(stem):
+            continue          # o catálogo curado já resolve este nome
+        found.append(AgentSpec(id=stem, label=stem,
+                               description='Detectado automaticamente nesta máquina.',
+                               binaries=(stem,), docs=''))
+    return found
+
+
+def effective_specs(dirs=None) -> tuple:
+    """Catálogo curado + o que a varredura automática achou (com cache curto)."""
+    if not autoscan_enabled():
+        return tuple(SPECS)
+    now = time.time()
+    if (now - _SCAN_CACHE['at']) < AUTOSCAN_TTL_SECONDS and _SCAN_CACHE['specs']:
+        return tuple(SPECS) + tuple(_SCAN_CACHE['specs'])
+    extra = auto_specs(dirs=dirs)
+    _SCAN_CACHE['at'] = now
+    _SCAN_CACHE['specs'] = extra
+    return tuple(SPECS) + tuple(extra)
+
 
 # Discovery results are cached briefly: the UI re-renders on every navigation.
 _LOCK = threading.Lock()
@@ -395,16 +549,17 @@ def discover(*, force: bool = False, which=shutil.which,
 
     # Sondar 12 CLIs em sequência custava 27 s (aider e gemini respondem em 7-8 s).
     # Em paralelo o tempo cai para o da CLI mais lenta, e a ordem é preservada.
-    if len(SPECS) > 1:
+    specs = effective_specs()
+    if len(specs) > 1:
         from concurrent.futures import ThreadPoolExecutor
 
-        with ThreadPoolExecutor(max_workers=min(8, len(SPECS)),
+        with ThreadPoolExecutor(max_workers=min(8, len(specs)),
                                 thread_name_prefix='ai-bridge-probe') as pool:
             agents = list(pool.map(
                 lambda spec: _describe(spec, which=which, probe=probe, force=force),
-                SPECS))
+                specs))
     else:
-        agents = [_describe(spec, which=which, probe=probe, force=force) for spec in SPECS]
+        agents = [_describe(spec, which=which, probe=probe, force=force) for spec in specs]
     counts = {
         'total': len(agents),
         'discovered': sum(1 for a in agents if a['state'] == 'discovered'),
