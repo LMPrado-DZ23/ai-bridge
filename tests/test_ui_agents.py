@@ -83,8 +83,11 @@ def test_agents_view_renders_only_whitelisted_fields():
     assert 'agent.version' in JS          # used by agentVersionLabel
     for field in ('agent.auth', 'agent.connected', 'agent.tested'):
         assert field in JS, f'expected explicit field use: {field}'
-    # No object dumping: the whole payload must never reach innerHTML.
-    assert 'JSON.stringify' not in JS
+    # Sem despejo de objeto na tela: o payload inteiro nunca vai para innerHTML.
+    # `JSON.stringify` é legítimo no corpo do fetch (transporte do modo navegador).
+    assert 'innerHTML = JSON.stringify' not in JS
+    assert 'JSON.stringify(agent' not in JS
+    assert 'JSON.stringify(payload' not in JS
     assert 'JSON.stringify' not in body
 
 

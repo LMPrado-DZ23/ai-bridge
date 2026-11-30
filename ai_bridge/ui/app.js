@@ -19,6 +19,42 @@ let _refreshTimer = null;
 let _editingProvider = null;
 
 // ── Pywebview bridge ───────────────────────────────────────────────────────────
+//
+// Em modo navegador (pywebview indisponível) o servidor local injeta
+// `window.__BRIDGE_TOKEN__` e a mesma API é chamada por HTTP. O contrato é
+// idêntico: mesmo nome de método, mesmos argumentos, mesmo retorno.
+
+function _httpApi() {
+  const token = window.__BRIDGE_TOKEN__;
+  if (!token) return null;
+  return new Proxy({}, {
+    get: (_target, method) => async (...args) => {
+      try {
+        const response = await fetch(`/api/${String(method)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Bridge-Token': token },
+          body: JSON.stringify({ args }),
+        });
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          console.error('api error', method, response.status, detail.error || '');
+          return { ok: false, error: detail.error || `HTTP ${response.status}` };
+        }
+        return await response.json();
+      } catch (e) {
+        console.error('api error', method, e);
+        return { ok: false, error: String(e) };
+      }
+    },
+  });
+}
+
+if (!(window.pywebview && window.pywebview.api) && window.__BRIDGE_TOKEN__) {
+  window.pywebview = { api: _httpApi() };
+  // Marca o modo navegador: não existe `pywebviewready` aqui, então o boot
+  // precisa acontecer pelo caminho de fallback.
+  window.__BRIDGE_BROWSER__ = true;
+}
 
 async function api(method, ...args) {
   try {
@@ -1662,7 +1698,11 @@ function wireControls() {
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
+let _booted = false;
+
 async function boot() {
+  if (_booted) return;
+  _booted = true;
   wireControls();
   await refresh();
   go('home');
@@ -1675,12 +1715,12 @@ if (document.readyState === 'loading') {
     window.addEventListener('pywebviewready', boot, { once: true });
     // Fallback for dev: if pywebview not present, boot after 300ms
     setTimeout(() => {
-      if (!window.pywebview) boot();
+      if (!window.pywebview || window.__BRIDGE_BROWSER__) boot();
     }, 300);
   });
 } else {
   window.addEventListener('pywebviewready', boot, { once: true });
-  setTimeout(() => { if (!window.pywebview) boot(); }, 300);
+  setTimeout(() => { if (!window.pywebview || window.__BRIDGE_BROWSER__) boot(); }, 300);
 }
 
 

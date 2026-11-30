@@ -1,6 +1,7 @@
 import sys
 import logging
 import threading
+import time
 from pathlib import Path
 
 logging.basicConfig(level=logging.WARNING)
@@ -84,6 +85,34 @@ def _apply_brand_icon(window):
         pass
 
 
+def _run_browser_fallback(bridge, reason: str) -> int:
+    """Última linha de defesa: servir a UI por HTTP local e abrir o navegador.
+
+    Acontece quando `pywebview` não consegue abrir janela (falta o runtime .NET do
+    `pythonnet`, por exemplo). Sem isso o aplicativo não roda de jeito nenhum.
+    """
+    import webbrowser
+
+    from ai_bridge.browser_mode import BrowserHost
+
+    logging.getLogger('ai_bridge').warning(
+        'janela nativa indisponível (%s); abrindo no navegador', reason)
+    host = BrowserHost(bridge)
+    url = host.start()
+    print(f'AI Bridge rodando em {url}', flush=True)
+    print('Feche esta janela (Ctrl+C) para encerrar.', flush=True)
+    try:
+        webbrowser.open(url)
+    except Exception:  # noqa: BLE001 - sem navegador padrão: a URL já foi impressa
+        pass
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        host.stop()
+        return 0
+
+
 def main():
     # O executável é GUI (console=False): sem stdout confiável. A CLI vive no
     # pacote pip (`ai-bridge ...`), não neste binário — ver docs/RELEASE.md.
@@ -95,7 +124,15 @@ def main():
     # Start proxy before creating the window so the port is ready
     proxy.start()
 
-    import webview  # type: ignore[import]
+    try:
+        import webview  # type: ignore[import]
+    except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
+        bridge = Bridge()
+        try:
+            bridge.recover_jobs()
+        except Exception:
+            pass
+        return _run_browser_fallback(bridge, f'{type(exc).__name__}: {exc}')
 
     bridge = Bridge()
 
@@ -178,7 +215,15 @@ def main():
     except ImportError:
         pass  # pystray/PIL unavailable — close button destroys the window normally
 
-    webview.start(debug=('--debug' in sys.argv))
+    try:
+        webview.start(debug=('--debug' in sys.argv))
+    except Exception as exc:  # noqa: BLE001 - ex.: pythonnet sem runtime .NET
+        if tray:
+            try:
+                tray.stop()
+            except Exception:
+                pass
+        return _run_browser_fallback(bridge, f'{type(exc).__name__}: {exc}')
 
     if tray:
         tray.stop()

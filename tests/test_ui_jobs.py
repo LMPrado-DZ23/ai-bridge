@@ -258,3 +258,17 @@ def test_saving_a_workspace_calls_the_backend_and_refreshes():
 def test_workspace_ids_are_unique():
     for element_id in ('run-workspace', 'review-workspace', 'btn-save-workspace', 'workspaces'):
         assert HTML.count(f'id="{element_id}"') == 1, element_id
+
+
+# ─── modo navegador: transporte HTTP autenticado (fase final) ────────────
+
+def test_http_transport_needs_the_injected_token():
+    body = re.search(r'function _httpApi\(.*?\n\}', JS, re.S).group(0)
+    assert "'X-Bridge-Token'" in body
+    assert 'fetch(' in body
+    assert 'window.__BRIDGE_TOKEN__' in body
+
+
+def test_http_transport_is_installed_only_without_pywebview():
+    assert 'window.pywebview = { api: _httpApi() }' in JS
+    assert '!(window.pywebview && window.pywebview.api)' in JS

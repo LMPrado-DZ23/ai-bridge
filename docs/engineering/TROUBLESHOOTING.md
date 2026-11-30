@@ -122,3 +122,22 @@ Confira qual está em uso:
 ```powershell
 Get-Command ai-bridge, ai-bridge-cli -ErrorAction SilentlyContinue | Select-Object Name, Source
 ```
+
+## 8. A janela não abre: `Failed to resolve Python.Runtime.Loader.Initialize`
+
+`pywebview` no Windows usa `pythonnet`, que precisa de runtime .NET. Sintomas
+medidos nesta máquina:
+
+```
+pythonnet 3.2.1 · .NET Framework 4.8 presente · `dotnet` ausente
+netfx   -> Failed to resolve Python.Runtime.Loader.Initialize
+coreclr -> Failed to create a .NET runtime (coreclr): nenhum runtime instalado
+```
+
+O AI Bridge **cai automaticamente para o modo navegador**: serve a mesma UI em
+`http://127.0.0.1:<porta>/?t=<token>` e abre o navegador. Se quiser a janela
+nativa, instale o **.NET Desktop Runtime** (8.0 x64) e rode de novo — o
+`pythonnet` passa a resolver o assembly e o `pywebview` abre.
+
+A bandeja (`pystray`) também pode falhar com `PermissionError [WinError 5]` em
+processo com token restrito. Isso é registrado e o app segue sem bandeja.

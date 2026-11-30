@@ -110,6 +110,22 @@ Binários gerados pelo GitHub Actions a cada push na `main` (release `latest`):
   `sudo apt install libwebkit2gtk-4.1-0` (Ubuntu/Debian) ou o equivalente da sua distro.
 - **Outras arquiteturas** (Windows ARM, Linux ARM): rode do código-fonte.
 
+## Modo navegador (quando a janela nativa não abre)
+
+`pywebview` precisa do runtime .NET que o `pythonnet` carrega. Em máquina onde ele
+falta, o AI Bridge **não morre**: sobe a mesma UI por HTTP em `127.0.0.1` (porta
+efêmera, token na URL, cabeçalho `X-Bridge-Token` na API) e abre o navegador.
+
+```text
+WARNING:ai_bridge:janela nativa indisponível (RuntimeError: Failed to resolve
+Python.Runtime.Loader.Initialize); abrindo no navegador
+AI Bridge rodando em http://127.0.0.1:60198/?t=...
+```
+
+Mesma interface, mesmos métodos do backend, mesma política: nada executa sem
+política e aprovação. Diferença: os botões de janela (minimizar/fechar) viram
+no-op, porque quem manda ali é o navegador.
+
 ## Rodar do código-fonte (qualquer SO com Python 3.10+)
 
 ```bash
