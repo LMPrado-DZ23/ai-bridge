@@ -11,6 +11,20 @@
 
 ---
 
+## Estado desta versão (snapshot de 2026-11-30)
+
+Duas coisas diferentes, e vale não confundi-las:
+
+| O quê | Estado |
+|---|---|
+| **Publicado** no release `latest` | build de **2026-11-06**, anterior ao ciclo C: sem as telas Revisões/Workflows/MCP, sem `handoff`/`review`/`consensus`/`workflow`/`workspaces`, sem o binário de CLI |
+| **Nesta branch** (`feat/agent-orchestration`) | ciclos A, B e C completos; 999 testes; dois binários; **não publicado** |
+| PyPI | **nada publicado** (`dz23aibridge` responde 404) |
+| Instalador NSIS | script pronto, **não construído** (falta `makensis`) |
+
+Se você baixar o `AI-Bridge-Setup.exe` do release hoje, recebe o build antigo. Os
+recursos descritos abaixo que dependem do ciclo C só existem nesta branch.
+
 ## O que é
 
 **AI Bridge** é um aplicativo desktop (Windows, macOS e Linux) que roda um proxy HTTP em
@@ -39,7 +53,17 @@ Outros clientes ─────────────(OpenAI Chat)────
   ver [docs/engineering/EXECUTION_POLICY.md](docs/engineering/EXECUTION_POLICY.md)
 - **Tela Tarefas**: fila persistente com estado por tarefa, cancelamento e uma **prévia de execução** que mostra exatamente o que rodaria (`argv`, diretório, limites, prompt por stdin). O botão *Executar* fica desabilitado nesta versão — executar exige autorização local explícita
 - **Tela Agentes (descoberta)**: encontra Codex, Claude Code, Cursor, Copilot, Gemini e OpenCode no PATH, com caminho, versão e motivo quando não pode ser usado. Execução de tarefas permanece **desativada** nesta versão; a tela reporta o que existe e o que não pode ser afirmado (instalado ≠ autenticado ≠ testado)
-- **Testes**: 305 testes offline, sem rede e sem tocar em credenciais reais
+- **Telas de orquestração (ciclo C)**: **Revisões** (findings com dedup e
+  verificação de linha), **Workflows** (DAG validado, ondas, sem executar),
+  **MCP** (ferramentas e estado do SDK) e seletor de **workspaces autorizados**
+- **Contexto portátil e consenso**: `handoff` com redaction e hash; consenso com
+  divergência registrada e **sem auto-merge**; revisão que nunca descarta achado
+- **Dois executáveis**: `AI-Bridge.exe` (janela) e `ai-bridge-cli.exe` (console),
+  porque binário de janela não tem `stdout` confiável — medido, ver
+  [docs/RELEASE.md](docs/RELEASE.md)
+- **Testes**: 999 testes offline + 2 skips de plataforma, sem rede e sem tocar em
+  credenciais reais (snapshot de 2026-11-30; a contagem viva está em
+  [docs/engineering/PROGRESS.md](docs/engineering/PROGRESS.md))
 
 <p align="center">
   <img src="docs/screen-add.png" alt="AI Bridge — assistente de provedor em 2 passos" width="820" />
@@ -86,7 +110,7 @@ python -m venv .venv
 Testes:
 
 ```bash
-python -m pytest tests -q     # 305 passed
+python -m pytest tests -q     # 999 passed, 2 skipped (snapshot 2026-11-30)
 ```
 
 ## Fallback entre provedores (opt-in)
@@ -104,7 +128,10 @@ Streaming não faz fallback.
 
 ## Linha de comando
 
-O mesmo binário abre o desktop sem argumentos e roda a CLI com subcomando:
+São **dois binários**: `AI-Bridge.exe` abre a janela (sem console) e
+`ai-bridge-cli.exe` roda a CLI. Instalado pelo pip, o comando é `ai-bridge`.
+Tentar CLI pelo binário de janela **não funciona** — sem console não há `stdout`
+confiável (medido: `doctor --json` travou com exit -1 e zero bytes).
 
 ```powershell
 ai-bridge doctor                  # ambiente, versões e agentes descobertos
@@ -122,8 +149,10 @@ Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado 
 ## Instalador (Windows)
 
 ```powershell
-pyinstaller build.spec                 # gera dist/AI-Bridge.exe
-python scripts/build_installer.py      # gera dist/AI-Bridge-Setup.exe
+pyinstaller build.spec                 # dist/AI-Bridge.exe      (janela)
+pyinstaller build_cli.spec             # dist/ai-bridge-cli.exe  (console)
+python scripts/build_installer.py      # dist/AI-Bridge-Setup.exe
+python scripts/build_release_candidate.py --out release   # portátil + SBOM + checksums
 ```
 
 Requer **NSIS 3** (`winget install NSIS.NSIS`). Sem ele, o script termina com
@@ -213,7 +242,7 @@ ai_bridge/
 ├── agents.py       # runner experimental (execução desligada na UI)
 ├── agent_jobs.py   # store SQLite de jobs (WAL, migrações, cancelamento)
 └── ui/             # index.html, app.css, app.js
-tests/              # 305 testes offline
+tests/              # 999 testes offline (+2 skips de plataforma)
 ```
 
 ## Licença

@@ -136,3 +136,27 @@ def test_release_candidate_script_is_reproducible():
     assert 'sbom.cdx.json' in script
     assert 'portable' in script
     assert 'build' in script and '--no-isolation' in script
+
+
+def test_readme_does_not_promise_cli_from_the_gui_binary():
+    """Medido: binário de janela não tem stdout; a CLI tem binário próprio."""
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert 'ai-bridge-cli.exe' in text
+    assert 'O mesmo binário abre o desktop' not in text
+    assert 'exit -1' in text          # a medição que motivou a separação
+
+
+def test_readme_states_what_is_published_versus_branch():
+    """README é o estado real: precisa separar publicado de não publicado."""
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert 'Estado desta versão' in text
+    assert '2026-11-06' in text            # build do release latest
+    assert 'não publicado' in text
+    assert '404' in text                   # PyPI
+    assert 'snapshot de 2026-11-30' in text
+
+
+def test_readme_mentions_the_cycle_c_surface():
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    for term in ('Revisões', 'Workflows', 'handoff', 'consensus', 'workspaces'):
+        assert term in text, term

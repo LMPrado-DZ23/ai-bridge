@@ -9,6 +9,27 @@
 
 🇧🇷 Portuguese documentation: [README.md](README.md)
 
+## Current state (snapshot 2026-11-30)
+
+| What | State |
+|---|---|
+| **Published** in the `latest` release | build from **2026-11-06**, before cycle C: no Reviews/Workflows/MCP screens, no `handoff`/`review`/`consensus`/`workflow`/`workspaces`, no CLI binary |
+| **This branch** (`feat/agent-orchestration`) | cycles A, B and C complete; 999 tests; two binaries; **not published** |
+| PyPI | **nothing published** (`dz23aibridge` returns 404) |
+| NSIS installer | script ready, **not built** (`makensis` missing) |
+
+If you download `AI-Bridge-Setup.exe` today you get the older build.
+
+### Two binaries, one for each use
+
+| Binary | Console | Use |
+|---|---|---|
+| `AI-Bridge.exe` | no (GUI) | desktop app |
+| `ai-bridge-cli.exe` | yes | CLI, scripts, CI |
+
+Running the CLI from the GUI binary **does not work**: a windowed process has no
+reliable `stdout` (measured: `doctor --json` hung with exit -1 and zero bytes).
+
 ## What it is
 
 A desktop app (Python + pywebview) that runs an HTTP proxy on `127.0.0.1` and
