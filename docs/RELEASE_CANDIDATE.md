@@ -15,11 +15,24 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 956 KB | em `SHA256SUMS.txt` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 046 KB | em `SHA256SUMS.txt` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,7 MB | em `SHA256SUMS.txt` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 984 KB | `45f3b8f1…7c6a` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 048 KB | `82a619df…0ab6` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `72031f8e…534a` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
+
+Rebuild de 2026-11-30 10:00 com o modo navegador, a instância única e o fix de
+`print` em build de janela. Exercitado de verdade:
+
+```text
+dist\AI-Bridge.exe (janela)      -> sem caixa de erro; runtime.json gravado;
+                                    /healthz -> {"mode":"browser","ok":true,"pid":44084}
+portátil extraído do zip         -> /healthz -> {"ok":true,"pid":26140} e UI renderizando
+ai-bridge-cli.exe doctor --json  -> exit 0
+```
+
+Antes desse rebuild o executável de janela **abria uma caixa "Error"** e morria:
+com `console=False`, `sys.stdout` é `None` e o `print()` do modo navegador estourava.
 
 Conteúdo do portátil: `AI-Bridge.exe`, `ai-bridge-cli.exe`, `README.md`,
 `LICENSE`, `CHANGELOG.md`, `COMO-USAR.txt`.

@@ -85,6 +85,37 @@ def _apply_brand_icon(window):
         pass
 
 
+def _say(message: str) -> None:
+    """`print` que não quebra em build de janela, onde `sys.stdout` é None."""
+    stream = sys.stdout
+    if stream is None:
+        return
+    try:
+        print(message, flush=True)
+    except Exception:  # noqa: BLE001 - saída é conveniência, não requisito
+        pass
+
+
+def _announce(url: str) -> None:
+    """Mostra a URL sem console: diálogo do Windows como último recurso."""
+    _say(f'AI Bridge rodando em {url}')
+    _say('Feche esta janela (Ctrl+C) para encerrar.')
+    if sys.stdout is not None:
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(
+            None,
+            f'O AI Bridge está rodando no seu navegador.\n\n{url}\n\n'
+            'Se a aba não abriu, cole este endereço no navegador.',
+            'AI Bridge',
+            0x40,  # MB_ICONINFORMATION
+        )
+    except Exception:  # noqa: BLE001 - sem diálogo ainda resta a URL no log
+        pass
+
+
 def _run_browser_fallback(bridge, reason: str) -> int:
     """Última linha de defesa: servir a UI por HTTP local e abrir o navegador.
 
@@ -102,10 +133,11 @@ def _run_browser_fallback(bridge, reason: str) -> int:
     # Abrir o app duas vezes não deve criar duas instâncias: reaproveita a viva.
     adopted = single_instance.adopt_existing()
     if adopted:
-        print(f'AI Bridge já está rodando em {adopted}', flush=True)
+        _say(f'AI Bridge já está rodando em {adopted}')
         try:
-            webbrowser.open(adopted)
-        except Exception:  # noqa: BLE001 - a URL já foi impressa
+            if not webbrowser.open(adopted) and sys.stdout is None:
+                _announce(adopted)
+        except Exception:  # noqa: BLE001 - a URL já foi mostrada
             pass
         return 0
 
@@ -115,12 +147,15 @@ def _run_browser_fallback(bridge, reason: str) -> int:
         single_instance.write_state(port=host.port, token=host.token)
     except Exception:  # noqa: BLE001 - sem o arquivo ainda funciona, só não deduplica
         logging.getLogger('ai_bridge').debug('não foi possível gravar runtime.json')
-    print(f'AI Bridge rodando em {url}', flush=True)
-    print('Feche esta janela (Ctrl+C) para encerrar.', flush=True)
     try:
-        webbrowser.open(url)
-    except Exception:  # noqa: BLE001 - sem navegador padrão: a URL já foi impressa
-        pass
+        opened = webbrowser.open(url)
+    except Exception:  # noqa: BLE001 - sem navegador padrão: a URL é mostrada assim mesmo
+        opened = False
+    if not opened:
+        _announce(url)
+    else:
+        _say(f'AI Bridge rodando em {url}')
+        _say('Feche esta janela (Ctrl+C) para encerrar.')
     try:
         while True:
             time.sleep(1)

@@ -288,3 +288,13 @@ def test_sidebar_nav_scrolls_instead_of_clipping():
     assert rule, 'regra .ab-nav ausente'
     assert 'overflow-y: auto' in rule.group(0)
     assert 'overflow: hidden' not in rule.group(0)
+
+
+def test_windowed_build_never_crashes_on_print():
+    """Build de janela tem sys.stdout None: print direto derrubava o app."""
+    entry = (ROOT / "entry.py").read_text(encoding="utf-8")
+    assert "def _say(" in entry
+    assert "if stream is None" in entry
+    assert "def _announce(" in entry
+    # O unico print() permitido e o de dentro do _say, que ja trata stdout None.
+    assert entry.count("print(") == 1
