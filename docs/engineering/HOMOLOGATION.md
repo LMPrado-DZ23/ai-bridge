@@ -449,3 +449,17 @@ falhar. Agora a validade e a URL exata aparecem antes de qualquer tentativa.
 
 Limite: o diagnóstico lê a sessão e a configuração; não valida o token contra a API
 (para isso seria preciso uma chamada real).
+
+## Destinos honestos na home (2026-11-30)
+
+Dois problemas na tela inicial:
+
+1. **`claude_code` tinha `installed: True` fixo** — afirmava instalação que podia não
+   existir. Agora `_target_state('claude_code')` consulta a descoberta real da CLI.
+2. **Lista fixa de destinos** — a home mostrava os três sempre. Agora só entra o
+   destino instalado (ou já conectado); os ausentes viram uma linha de contexto
+   ("N destino(s) não instalado(s)…"), e um card ausente fica desabilitado, sem
+   prometer integração.
+
+Verificado na UI: 3 cards visíveis (todos instalados nesta máquina), nota vazia porque
+não falta nenhum, e o card só navega quando `installed || connected`.

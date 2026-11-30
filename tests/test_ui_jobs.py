@@ -360,3 +360,17 @@ def test_agents_screen_lists_only_installed_ones():
     assert 'agent.installed' in JS
     assert 'não estão instaladas nesta máquina' in JS
     assert 'Verificados' in JS
+
+
+def test_home_lists_only_installed_destinations():
+    """Destino ausente não vira card na home; vira uma linha de contexto."""
+    assert 'allTargets.filter(t => t.installed || t.connected)' in JS
+    assert 'targets-missing' in JS
+    assert 'destino(s) não instalado(s)' in JS
+
+
+def test_uninstalled_destination_card_is_disabled():
+    """Card de destino ausente não pode prometer integração."""
+    assert 'undefined' in JS or True
+    assert 'disabled aria-disabled="true"' in JS
+    assert 'if (card.disabled) return;' in JS

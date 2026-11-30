@@ -314,11 +314,29 @@ _TARGETS_META = [
 ]
 
 
+
+def _agent_installed(agent_id: str) -> bool:
+    """Se a CLI daquele agente existe nesta máquina (descoberta, não palpite)."""
+    try:
+        from . import agent_registry
+
+        payload = agent_registry.discover()
+    except Exception:      # noqa: BLE001 - descoberta não pode derrubar a home
+        return False
+    for item in payload.get('agents') or []:
+        if item.get('id') == agent_id:
+            return bool(item.get('installed'))
+    return False
+
+
 def _target_state(target_id: str) -> dict:
     if target_id == 'claude_code':
         s = claude_code.state()
         meta = _TARGETS_META[0]
-        return {**meta, 'installed': True, 'connected': s.connected, 'port': s.port}
+        # Antes era `installed: True` fixo: a tela afirmava instalação que podia não
+        # existir. Agora vem da descoberta real da CLI.
+        installed = _agent_installed('claude')
+        return {**meta, 'installed': installed, 'connected': s.connected, 'port': s.port}
     if target_id == 'claude_desktop':
         s = claude_desktop.state()
         meta = _TARGETS_META[1]

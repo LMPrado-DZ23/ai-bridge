@@ -286,7 +286,10 @@ function renderHome() {
   const container = document.getElementById('target-cards');
   if (!container) return;
 
-  const targets = _state.targets || [];
+  // Só entra na home o destino que existe nesta máquina (ou já conectado).
+  const allTargets = _state.targets || [];
+  const targets = allTargets.filter(t => t.installed || t.connected);
+  const missingTargets = allTargets.length - targets.length;
   if (targets.length === 0) {
     container.innerHTML = '<div class="ab-empty">Carregando alvos…</div>';
     return;
@@ -299,10 +302,14 @@ function renderHome() {
     else if (t.connected) { dotClass += ' ab-target-card__dot--connected'; statusLabel = 'Conectado'; }
     else if (t.installed) { dotClass += ' ab-target-card__dot--available'; statusLabel = 'Instalado'; }
     else { dotClass += ' ab-target-card__dot--unavailable'; statusLabel = 'Não instalado'; }
+    // Destino não instalado não promete integração: sem ação, e com o motivo no title.
+    const clickable = t.installed || t.connected;
 
     const icon = ICONS[t.id] || ICONS.bridge;
 
-    return `<button class="ab-target-card" data-target="${t.id}">
+    return `<button class="ab-target-card" data-target="${escHtml(t.id)}"
+      ${clickable ? '' : 'disabled aria-disabled="true" title="Não instalado nesta máquina"'}
+      ${clickable ? '' : 'style="opacity:.55;cursor:not-allowed"'}>
       <div class="ab-target-card__icon">${icon}</div>
       <div class="ab-target-card__body">
         <div class="ab-target-card__name">${t.name}</div>
@@ -316,8 +323,16 @@ function renderHome() {
   }).join('');
 
   container.querySelectorAll('.ab-target-card').forEach(card => {
+    if (card.disabled) return;
     card.addEventListener('click', () => go('target', card.dataset.target));
   });
+
+  const missingNote = document.getElementById('targets-missing');
+  if (missingNote) {
+    missingNote.textContent = missingTargets
+      ? `${missingTargets} destino(s) não instalado(s) nesta máquina ficam fora da lista.`
+      : '';
+  }
 
   const stats = document.getElementById('home-stats');
   if (stats) {
