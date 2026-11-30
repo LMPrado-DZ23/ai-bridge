@@ -1028,3 +1028,25 @@ Duas decisões de forma, não de remoção:
   instalada via pip o comando segue sendo `ai-bridge`;
 * o app abre no navegador **quando** a janela nativa falha; o caminho da janela
   nativa continua sendo o primeiro tentado e não foi alterado.
+
+## Consolidação da fase de produto (2026-11-30, HEAD `f956379`)
+
+Estado verificado, sem pendência de código conhecida:
+
+| Item | Evidência |
+|---|---|
+| Suíte | 1063 testes + 2 skips |
+| CI | 8/8 jobs verdes (3 SOs × 2 versões) |
+| Commits na branch | 122 sobre `main` |
+| Produto | app abre pelo executável; UI com 12 telas sem erro de console |
+| Provedores | criados em um clique a partir da sessão de CLI, com modelos reais |
+| Diagnóstico | credencial, validade e URL do request na tela e na CLI |
+| Proxy | 3 rotas validadas com socket real; truncamento não vira sucesso |
+| Execução | política criável pela UI; fila, supervisor e classificação de falha |
+| Artefatos | portátil, wheel, sdist, SBOM e checksums no HEAD |
+
+Pendências que exigem o proprietário: instalador (makensis), publicação (autorização),
+primeira chamada real ao provedor (cota) e homologação com agente real (ACL do host).
+
+Método que produziu resultado: exercitar o artefato, o socket e a tela — não só a
+suíte. 15 defeitos reais vieram daí; nenhum apareceu em teste verde.
