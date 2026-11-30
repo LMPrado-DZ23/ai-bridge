@@ -215,6 +215,20 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Revisão adversarial — segunda passada: proxy (2026-11-29)
+
+Três defeitos no `proxy.py` (intocado desde o ciclo A), todos corrigidos:
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 6 | `POST` com `text/plain` aceito (`force=True`) + nenhum check de `Origin`: página web podia gastar a conta do usuário via `127.0.0.1` | **alto** | `Origin` recusado em POST salvo `AI_BRIDGE_ALLOWED_ORIGINS` |
+| 7 | sem `MAX_CONTENT_LENGTH`: corpo ilimitado na memória | médio | 32 MiB + 413 no formato do protocolo |
+| 8 | upstream 200 sem JSON → exceção (500 com stack) | médio | 502 explícito |
+
+Verificado como correto: escuta só em loopback, sem vazamento de credencial em
+métricas/erros, truncamento do corpo de erro em 800 chars, refresh de 401 sem
+loop. Detalhes e riscos residuais em `REVIEW-2026-11-29.md`.
+
 ## Revisão adversarial (2026-11-29)
 
 Cinco defeitos reais encontrados e corrigidos, todos com teste; detalhes em

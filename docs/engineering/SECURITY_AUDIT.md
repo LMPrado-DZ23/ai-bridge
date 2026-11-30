@@ -152,3 +152,13 @@ agentes, então não existe caminho de execução no artefato distribuído.
 - Nenhum teste real contra provedores com credencial (sem autorização de custo).
 - Nenhuma execução de agente real (gate do ciclo UX1).
 - Wrappers `.ps1` não foram executados; a recusa é por decisão de projeto.
+
+## Endurecimento do proxy (revisão de 2026-11-29)
+
+| Controle | Onde | Efeito |
+|---|---|---|
+| `Host` deve ser loopback | `_is_loopback_host` | bloqueia DNS rebinding |
+| `Origin` recusado em POST salvo allowlist | `_origin_allowed` + `AI_BRIDGE_ALLOWED_ORIGINS` | bloqueia CSRF por página web |
+| corpo limitado a 32 MiB | `MAX_CONTENT_LENGTH` + handler 413 | evita consumo de memória |
+| upstream 200 sem JSON → 502 | `_passthrough` | erro explícito, sem stack trace |
+| escuta só em 127.0.0.1 | `app.run(host='127.0.0.1')` | sem exposição de rede |

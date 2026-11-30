@@ -3,6 +3,7 @@ Local HTTP proxy that implements the Anthropic Messages API and routes to
 OpenAI-compatible providers based on the model prefix.
 """
 import json
+import os
 import re
 import socket
 import threading
@@ -27,6 +28,15 @@ _port: int | None = None
 
 _METRICS_LOCK = threading.Lock()
 _EVENT_LIMIT = 50
+# Corpo maior que isso não é uma requisição legítima de chat e não pode
+# consumir a memória do processo.
+MAX_CONTENT_LENGTH = 32 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
+
+# Navegador manda Origin; SDK local não. Sem allowlist, requisição de página
+# web é recusada — impede que um site use a sessão do usuário via 127.0.0.1.
+ALLOWED_ORIGINS_ENV = 'AI_BRIDGE_ALLOWED_ORIGINS'
+
 _METRICS = {
     'requests': 0,
     'errors': 0,
@@ -63,6 +73,18 @@ def _record_request(path: str, method: str, status: int, duration_ms: float,
         del _METRICS['events'][:-_EVENT_LIMIT]
 
 
+def _allowed_origins() -> set[str]:
+    raw = os.environ.get(ALLOWED_ORIGINS_ENV, '')
+    return {item.strip().lower().rstrip('/') for item in raw.split(',') if item.strip()}
+
+
+def _origin_allowed(origin: str) -> bool:
+    """Sem `Origin` (SDK/CLI) é permitido; com `Origin`, só a allowlist."""
+    if not origin:
+        return True
+    return origin.strip().lower().rstrip('/') in _allowed_origins()
+
+
 def _is_loopback_host(host_header: str) -> bool:
     """Aceita apenas Host local: evita acesso/exposição por outro nome de máquina."""
     host = (host_header or '').split(':')[0].strip('[]').lower()
@@ -73,7 +95,18 @@ def _is_loopback_host(host_header: str) -> bool:
 def _metrics_before():
     if not _is_loopback_host(request.host):
         return jsonify({'error': {'message': 'host não permitido; use 127.0.0.1', 'type': 'invalid_request_error'}}), 403
+    if request.method == 'POST' and not _origin_allowed(request.headers.get('Origin', '')):
+        return jsonify({'error': {
+            'message': ('origem não autorizada; requisições de navegador são recusadas '
+                        f'(defina {ALLOWED_ORIGINS_ENV} para liberar)'),
+            'type': 'invalid_request_error'}}), 403
     g._ab_started = time.perf_counter()
+
+
+@app.errorhandler(413)
+def _payload_too_large(_error):
+    return jsonify({'error': {'type': 'invalid_request_error',
+                              'message': f'corpo acima de {MAX_CONTENT_LENGTH} bytes'}}), 413
 
 
 @app.after_request
@@ -251,7 +284,12 @@ def _passthrough(auth: oauth.ResolvedAuth, url: str, payload: dict, stream: bool
     if resp.status_code != 200:
         return jsonify({'type': 'error',
                         'error': {'type': 'api_error', 'message': resp.text[:800]}}), resp.status_code
-    return jsonify(resp.json())
+    try:
+        return jsonify(resp.json())
+    except ValueError:
+        return jsonify({'type': 'error', 'error': {
+            'type': 'api_error',
+            'message': 'resposta do provedor não era JSON'}}), 502
 
 
 
