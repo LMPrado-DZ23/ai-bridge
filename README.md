@@ -144,6 +144,7 @@ ai-bridge handoff validate h.json
 ai-bridge review check findings.json --workspace . --fail-on high   # dedup + verificação de linha
 ai-bridge consensus check opinions.json --markdown   # divergência e confiança
 ai-bridge workflow validate workflow.json --markdown   # DAG, ondas, sem execução
+ai-bridge workspaces add . --label "Projeto"   # autoriza um diretório
 ```
 
 Ferramentas (todas com prefixo `bridge_`):

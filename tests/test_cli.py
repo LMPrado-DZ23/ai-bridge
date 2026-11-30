@@ -413,3 +413,46 @@ def test_workflow_markdown_output(db, tmp_path):
 
 def test_workflow_missing_file_exits_3(db, tmp_path):
     assert run_cli('workflow', 'validate', str(tmp_path / 'nada.json'), db=db).returncode == 3
+
+
+# ─── workspaces (F6) ─────────────────────────────────────────────────────
+
+@pytest.fixture
+def ws_store(tmp_path, monkeypatch):
+    file = tmp_path / 'workspaces.json'
+    monkeypatch.setenv('AI_BRIDGE_WORKSPACES_FILE', str(file))
+    return file
+
+
+def test_workspaces_add_list_remove(db, tmp_path, ws_store):
+    folder = tmp_path / 'projeto'
+    folder.mkdir()
+    added = run_cli('workspaces', 'add', str(folder), '--json', db=db)
+    assert added.returncode == 0, added.stderr
+    assert json.loads(added.stdout)['workspace']['exists'] is True
+
+    listed = run_cli('workspaces', 'list', '--json', db=db)
+    payload = json.loads(listed.stdout)
+    assert payload['count'] == 1
+    assert payload['workspaces'][0]['path'].endswith('projeto')
+
+    removed = run_cli('workspaces', 'remove', str(folder), '--json', db=db)
+    assert removed.returncode == 0
+    assert json.loads(run_cli('workspaces', 'list', '--json', db=db).stdout)['count'] == 0
+
+
+def test_workspaces_add_invalid_path_exits_1(db, tmp_path, ws_store):
+    result = run_cli('workspaces', 'add', str(tmp_path / 'nao-existe'), '--json', db=db)
+    assert result.returncode == 1
+    assert 'não existe' in json.loads(result.stdout)['error']
+
+
+def test_workspaces_remove_unknown_exits_1(db, tmp_path, ws_store):
+    folder = tmp_path / 'x'
+    folder.mkdir()
+    assert run_cli('workspaces', 'remove', str(folder), db=db).returncode == 1
+
+
+def test_workspaces_list_empty(db, ws_store):
+    payload = json.loads(run_cli('workspaces', 'list', '--json', db=db).stdout)
+    assert payload == {'ok': True, 'count': 0, 'workspaces': []}

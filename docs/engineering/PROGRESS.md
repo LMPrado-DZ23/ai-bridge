@@ -224,6 +224,22 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F6 — fatia 4: workspaces autorizados (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge.workspaces/v1`: cadastro validado (existe, é diretório, resolvido, duplicata por caminho real, limite 20) | `tests/test_workspaces.py` (24) |
+| Estado git **somente leitura**: branch, sha, dirty, nº de mudanças, worktrees | `test_git_state_reports_dirty_changes` |
+| `is_repo_root` e `repo_root` explícitos — subpasta dentro de repo não é raiz de projeto | `test_subdirectory_inside_a_repo_is_flagged_as_not_the_root` |
+| Entrada cujo diretório desapareceu vira `exists: false` (não é apagada sozinha) | `test_missing_directory_is_marked_not_dropped` |
+| Cadastro gravado com modo 0600 e JSON versionado | `test_file_is_private_and_valid_json` |
+| CLI `workspaces list/add/remove` | `tests/test_cli.py` (+4) |
+| Seletor na UI: `datalist` alimentado por `get_workspaces` + botão "Autorizar este caminho" | `tests/test_ui_jobs.py` (+4) e DOM real |
+
+DOM real: 2 opções carregadas no `datalist`, `list="workspaces"` nos dois campos
+(Tarefas e Revisões), e salvar chamou `add_workspace` com o caminho digitado.
+
 ## Ciclo C/F6 — fatia 3: painel MCP (2026-11-30)
 
 | Entrega | Evidência |

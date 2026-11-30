@@ -278,3 +278,28 @@ def test_mcp_tool_catalog_matches_the_registered_tools():
     source = Path(mcp_server.__file__).read_text(encoding='utf-8')
     registered = set(re.findall(r"name='(bridge_[a-z_]+)'", source))
     assert registered == {tool['name'] for tool in mcp_server.TOOLS}
+
+
+# ─── F6 backend: workspaces ──────────────────────────────────────────────
+
+def test_workspaces_roundtrip_through_the_bridge(tmp_path, monkeypatch):
+    monkeypatch.setenv('AI_BRIDGE_WORKSPACES_FILE', str(tmp_path / 'ws.json'))
+    folder = tmp_path / 'projeto'
+    folder.mkdir()
+
+    added = Bridge().add_workspace(str(folder), label='Projeto')
+    assert added['ok'] is True
+    assert added['workspace']['label'] == 'Projeto'
+
+    listing = Bridge().get_workspaces()
+    assert listing['count'] == 1
+
+    assert Bridge().remove_workspace(str(folder))['ok'] is True
+    assert Bridge().get_workspaces()['count'] == 0
+
+
+def test_add_workspace_reports_invalid_path(tmp_path, monkeypatch):
+    monkeypatch.setenv('AI_BRIDGE_WORKSPACES_FILE', str(tmp_path / 'ws.json'))
+    result = Bridge().add_workspace(str(tmp_path / 'nao-existe'))
+    assert result['ok'] is False
+    assert 'não existe' in result['error']

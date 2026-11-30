@@ -276,7 +276,7 @@
                   <option value="review">review</option>
                 </select></label>
               <label class="ab-field"><span class="ab-label">Workspace (caminho local)</span>
-                <input id="run-workspace" type="text" placeholder="C:\caminho\do\repo" /></label>
+                <input id="run-workspace" type="text" list="workspaces" placeholder="C:\caminho\do\repo" /></label>
               <label class="ab-field"><span class="ab-label">Timeout (s)</span>
                 <input id="run-timeout" type="number" min="1" max="1800" value="300" /></label>
             </div>
@@ -307,7 +307,8 @@
           </div>
 
           <label class="ab-field"><span class="ab-label">Workspace (para conferir arquivo e linha)</span>
-            <input id="review-workspace" type="text" placeholder="C:\caminho\do\repo" /></label>
+            <input id="review-workspace" type="text" list="workspaces" placeholder="C:\caminho\do\repo" />
+            <button id="btn-save-workspace" class="ab-btn ab-btn--ghost ab-btn--sm" type="button">Autorizar este caminho</button></label>
 
           <div class="ab-card ab-run-form">
             <h2 class="ab-label">Achados de uma revisão</h2>
@@ -643,5 +644,6 @@
   </div>
 
   <script src="app.js"></script>
+  <datalist id="workspaces"></datalist>
 </body>
 </html>

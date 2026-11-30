@@ -839,6 +839,38 @@ async function renderMcp() {
     </div>`).join('');
 }
 
+// ── Workspaces autorizados (F6) ───────────────────────────────────────────
+
+async function populateWorkspaces() {
+  const list = document.getElementById('workspaces');
+  if (!list) return;
+  const res = await api('get_workspaces');
+  if (!res || res.ok !== true) return;
+  const items = (res.workspaces || []).filter(item => item.exists !== false);
+  list.innerHTML = items.map(item =>
+    `<option value="${escHtml(item.path)}">${escHtml(item.label || item.path)}</option>`).join('');
+}
+
+async function saveWorkspace() {
+  const input = document.getElementById('review-workspace');
+  const path = input?.value?.trim() || '';
+  if (!path) {
+    toast('Informe o caminho do workspace.', 'error');
+    return;
+  }
+  const button = document.getElementById('btn-save-workspace');
+  if (button) button.disabled = true;
+  const res = await api('add_workspace', path);
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    toast((res && res.error) || 'Não foi possível autorizar o caminho.', 'error');
+    return;
+  }
+  const entry = res.workspace || {};
+  toast(`Workspace autorizado: ${entry.label || entry.path}`, 'success');
+  populateWorkspaces();
+}
+
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
 async function pollOauth(name, tries = 90) {
   for (let i = 0; i < tries; i++) {
@@ -1341,8 +1373,9 @@ function wireControls() {
   document.getElementById('btn-monitor')?.addEventListener('click', () => go('monitor'));
   document.getElementById('btn-logs')?.addEventListener('click', () => go('logs'));
   document.getElementById('btn-agents')?.addEventListener('click', () => go('agents'));
-  document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); });
-  document.getElementById('btn-reviews')?.addEventListener('click', () => go('reviews'));
+  document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); populateWorkspaces(); });
+  document.getElementById('btn-reviews')?.addEventListener('click', () => { go('reviews'); populateWorkspaces(); });
+  document.getElementById('btn-save-workspace')?.addEventListener('click', () => saveWorkspace());
   document.getElementById('btn-workflows')?.addEventListener('click', () => go('workflows'));
   document.getElementById('btn-mcp')?.addEventListener('click', () => go('mcp'));
   document.getElementById('btn-refresh-mcp')?.addEventListener('click', () => renderMcp());

@@ -232,3 +232,29 @@ def test_mcp_shows_install_hint_when_the_sdk_is_missing():
     body = _body('renderMcp')
     assert 'res.install_hint' in body
     assert 'não instalado' in body
+
+
+# ─── workspaces na UI (F6) ───────────────────────────────────────────────
+
+def test_workspace_fields_use_the_shared_datalist():
+    assert 'id="workspaces"' in HTML
+    assert 'id="run-workspace" type="text" list="workspaces"' in HTML
+    assert 'id="review-workspace" type="text" list="workspaces"' in HTML
+
+
+def test_workspaces_are_loaded_from_the_backend():
+    assert "api('get_workspaces'" in JS
+    body = _body('populateWorkspaces')
+    assert 'escHtml(item.path)' in body and 'escHtml(item.label' in body
+
+
+def test_saving_a_workspace_calls_the_backend_and_refreshes():
+    body = _body('saveWorkspace')
+    assert "api('add_workspace'" in body
+    assert 'populateWorkspaces()' in body
+    assert 'if (!path)' in body
+
+
+def test_workspace_ids_are_unique():
+    for element_id in ('run-workspace', 'review-workspace', 'btn-save-workspace', 'workspaces'):
+        assert HTML.count(f'id="{element_id}"') == 1, element_id

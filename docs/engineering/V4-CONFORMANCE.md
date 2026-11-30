@@ -83,7 +83,7 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
 | 9 | Workflows/consenso | **PASS**: tela Workflows valida o DAG e mostra ondas; consenso na tela Revisões. Acompanhamento de execução real fica para quando a execução estiver habilitada |
 | 10 | MCP (painel) | **PASS parcial**: painel mostra servidor embutido, 8 ferramentas e estado do SDK; registro de servidores externos (client manager) não está implementado e o V4 proíbe executá-los automaticamente |
-| 11 | Workspaces | **NOT_IN_SCOPE** (F5/F7) |
+| 11 | Workspaces | **PASS parcial**: cadastro validado, estado git somente leitura (branch, sha, dirty, worktrees) e seletor nas telas; diffs na UI e criação de worktree ficam para depois |
 | 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |
 | 13 | Monitoramento/Logs/Configurações | **PASS** (pré-existentes, preservadas) |
 

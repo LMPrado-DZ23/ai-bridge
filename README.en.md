@@ -71,6 +71,7 @@ ai-bridge handoff validate h.json
 ai-bridge review check findings.json --workspace . --fail-on high   # dedupe + line check
 ai-bridge consensus check opinions.json --markdown   # divergence and confidence
 ai-bridge workflow validate workflow.json --markdown   # DAG waves, never executes
+ai-bridge workspaces add . --label "Project"   # authorize a directory
 ```
 
 ## Execution is opt-in

@@ -386,6 +386,42 @@ def cmd_workflow_validate(args) -> int:
     return EXIT_OK
 
 
+def cmd_workspaces_list(args) -> int:
+    from . import workspaces
+
+    items = workspaces.listing()
+    payload = {'ok': True, 'count': len(items), 'workspaces': items}
+    lines = [f"{item['path']}  [{item.get('branch') or ('git' if item.get('git') else 'sem git')}]"
+             + ('' if item.get('exists', True) else '  (ausente)') for item in items] or ['nenhum']
+    _emit(payload, args.json, lines)
+    return EXIT_OK
+
+
+def cmd_workspaces_add(args) -> int:
+    from . import workspaces
+
+    try:
+        entry = workspaces.add(args.path, label=args.label or '')
+    except workspaces.WorkspaceError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [f'não adicionado: {exc}'])
+        return EXIT_ERROR
+    _emit({'ok': True, 'workspace': entry}, args.json,
+          [f"adicionado: {entry['path']}" + (f" ({entry['branch']})" if entry.get('branch') else '')])
+    return EXIT_OK
+
+
+def cmd_workspaces_remove(args) -> int:
+    from . import workspaces
+
+    try:
+        workspaces.remove(args.path)
+    except workspaces.WorkspaceError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [f'não removido: {exc}'])
+        return EXIT_ERROR
+    _emit({'ok': True, 'removed': args.path}, args.json, [f"removido: {args.path}"])
+    return EXIT_OK
+
+
 def cmd_mcp_serve(args) -> int:
     from . import mcp_server
     return mcp_server.main([])
@@ -494,6 +530,21 @@ def build_parser() -> argparse.ArgumentParser:
     wf_validate.add_argument('--markdown', action='store_true')
     wf_validate.add_argument('--json', action='store_true')
     wf_validate.set_defaults(func=cmd_workflow_validate)
+
+    wsp = sub.add_parser('workspaces', help='projetos autorizados')
+    wsp_sub = wsp.add_subparsers(dest='workspaces_command', required=True)
+    wsp_list = wsp_sub.add_parser('list', help='lista workspaces e o estado git')
+    wsp_list.add_argument('--json', action='store_true')
+    wsp_list.set_defaults(func=cmd_workspaces_list)
+    wsp_add = wsp_sub.add_parser('add', help='autoriza um diretório')
+    wsp_add.add_argument('path')
+    wsp_add.add_argument('--label', default='')
+    wsp_add.add_argument('--json', action='store_true')
+    wsp_add.set_defaults(func=cmd_workspaces_add)
+    wsp_rm = wsp_sub.add_parser('remove', help='remove um diretório autorizado')
+    wsp_rm.add_argument('path')
+    wsp_rm.add_argument('--json', action='store_true')
+    wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
     mcp = sub.add_parser('mcp', help='servidor MCP')
     mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)

@@ -1254,6 +1254,34 @@ class Bridge:
         except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
             return {'ok': False, 'error': str(exc)}
 
+    def get_workspaces(self) -> dict:
+        """Workspaces autorizados, com estado git somente leitura."""
+        from . import workspaces
+
+        try:
+            items = workspaces.listing()
+        except Exception as exc:  # noqa: BLE001 - a UI mostra o erro
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, 'count': len(items), 'workspaces': items}
+
+    def add_workspace(self, path: str, label: str = '') -> dict:
+        from . import workspaces
+
+        try:
+            entry = workspaces.add(path, label=label)
+        except workspaces.WorkspaceError as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, 'workspace': entry}
+
+    def remove_workspace(self, path: str) -> dict:
+        from . import workspaces
+
+        try:
+            workspaces.remove(path)
+        except workspaces.WorkspaceError as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True}
+
     # ── Presets ──────────────────────────────────────────────────────────────
 
     def get_presets(self) -> dict:
