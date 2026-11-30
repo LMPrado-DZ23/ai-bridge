@@ -997,3 +997,34 @@ Fase final concluída no que o ambiente permite. Estado no SHA `92839be`:
 Decisão: **não abrir novas rodadas de auditoria**. As três pendências exigem
 terceiros (ferramenta, autorização, ambiente) e foram reportadas ao proprietário
 com o procedimento exato de cada uma.
+
+## Auditoria de regressão de superfície: main -> HEAD (2026-11-30)
+
+Comparação automática entre `origin/main` (`e5a76e0`) e `20d5e1b`, por extração do
+nome de cada item público nos dois lados.
+
+| Superfície | Antes | Hoje | Removidos | Novos |
+|---|---|---|---|---|
+| Métodos do `Bridge` (`js_api`) | 37 | 53 | **0** | 16 |
+| Rotas do proxy | 7 | 7 | **0** | 0 |
+| Subcomandos da CLI | 0 | 16 | **0** | 16 (CLI nasceu no ciclo C) |
+| Telas da UI | 7 | 12 | **0** | 5 (Agentes, Tarefas, MCP, Revisões, Workflows) |
+| Arquivos do repositório | — | — | **0** | 92 adicionados, 36 modificados |
+| Testes | 305 | 1034 | **0** | 729 |
+
+Nenhum item de superfície foi removido. O que mudou de comportamento foram
+**correções**, todas com teste:
+
+* JSON inválido: 404 "Model not found" -> 400 com a causa real;
+* requisição sem `messages`: era repassada (200) -> 400 na borda;
+* stream truncado: emitia `error` + `message_stop` -> só `error`;
+* modo navegador esconde os botões de janela (só nesse modo) e a navegação rola em
+  vez de cortar 44 px.
+
+Duas decisões de forma, não de remoção:
+
+* a CLI ganhou binário próprio (`ai-bridge-cli.exe`) porque o binário de janela não
+  tem `stdout` confiável — medido, ver RELEASE.md. A CLI continua existindo, e
+  instalada via pip o comando segue sendo `ai-bridge`;
+* o app abre no navegador **quando** a janela nativa falha; o caminho da janela
+  nativa continua sendo o primeiro tentado e não foi alterado.
