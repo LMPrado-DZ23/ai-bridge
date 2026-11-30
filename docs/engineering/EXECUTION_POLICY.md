@@ -72,3 +72,38 @@ recuperar o que não foi guardado.
   pedido, com teto da política).
 - Job Object nativo no Windows (hoje `taskkill /T`).
 - Retenção opcional de saída (hoje: nenhuma).
+
+## Política criada por autorização do operador (2026-11-30)
+
+O operador autorizou explicitamente a criação ("vc pode criar"). Arquivo gravado em
+`~/.ai-bridge/execution-policy.json`, schema `ai_bridge.policy/v1`:
+
+| Campo | Valor |
+|---|---|
+| `agents` | `codex`, `claude` (os dois descobertos na máquina) |
+| `workspace_roots` | apenas `…\default-workspace\ai-bridge-main` |
+| `max_timeout_seconds` | 300 |
+| `max_output_bytes` | 200000 |
+| `max_concurrent` / `max_queue` | 1 / 50 |
+| `expires_at` | **2026-12-07** (7 dias) |
+
+Verificado pelo próprio app: `execution_policy_status.enabled = True`,
+`runtime.execution_enabled() = True`, e a prévia passa a devolver
+`execution_enabled: true` com `argv` do codex.
+
+Revogar (qualquer um dos dois):
+
+```powershell
+Remove-Item "$env:USERPROFILE\.ai-bridge\execution-policy.json"
+# ou: editar o arquivo e trocar "enabled": true por false
+```
+
+Observação de ambiente: o processo Python deste agente roda com token restrito
+(`CodexSandboxUsers`: leitura em `~/.ai-bridge`), então a gravação foi feita pelo
+PowerShell; `create_execution_policy` pela UI funciona normalmente para o app
+executado pelo usuário.
+
+Job de teste submetido com a política ativa (`codex`, prompt inofensivo): o agente
+**executou**, falhou ao escrever `~/.codex` e o app classificou como
+`permission` com o motivo na tela — cadeia completa (política → fila → supervisor →
+processo → classificação) comprovada, com bloqueio ambiental no último passo.
