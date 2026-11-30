@@ -261,7 +261,7 @@
 
           <div id="agents-list" class="ab-provider-list" aria-live="polite" aria-busy="false"></div>
 
-          <p class="ab-hint">Execução de tarefas está desativada nesta versão; a tela apenas reporta o que existe e o que não pode ser afirmado.</p>
+          <p class="ab-hint" id="agents-exec-note" aria-live="polite">Lendo a política de execução…</p>
         </section>
 
         <!-- Screen: Jobs (tarefas) -->
@@ -270,7 +270,7 @@
             <div>
               <p class="ab-eyebrow">Orquestração</p>
               <h1 class="ab-page-title">Tarefas</h1>
-              <p class="ab-page-sub">Fila persistente de execuções. A saída não é guardada; a execução está desligada nesta versão.</p>
+              <p class="ab-page-sub" id="jobs-exec-note">Fila persistente de execuções. A saída não é guardada.</p>
             </div>
             <button id="btn-refresh-jobs" class="ab-btn ab-btn--ghost ab-btn--sm" type="button">Atualizar</button>
           </div>
@@ -284,8 +284,8 @@
           <div id="jobs-list" class="ab-provider-list" aria-live="polite" aria-busy="false"></div>
 
           <div id="policy-card" class="ab-card" hidden>
-    <h2 class="ab-label">Habilitar execução</h2>
-    <p class="ab-hint">Executar exige uma política criada por você: quais agentes,
+    <h2 class="ab-label" id="policy-title">Habilitar execução</h2>
+    <p class="ab-hint" id="policy-desc">Executar exige uma política criada por você: quais agentes,
       quais diretórios, qual teto e até quando vale. Sem ela nada roda.</p>
     <div class="ab-grid-2">
       <div class="ab-field"><span class="ab-label">Agentes descobertos</span>
@@ -336,7 +336,7 @@
                       title="Execução desativada">Executar</button>
             </div>
             <div id="run-preview" class="ab-agent-caps" aria-live="polite"></div>
-            <p class="ab-hint" id="run-gate">A execução está desligada: a prévia mostra exatamente o que rodaria.</p>
+            <p class="ab-hint" id="run-gate" aria-live="polite">Lendo a política de execução…</p>
           </div>
         </section>
 

@@ -374,3 +374,12 @@ def test_uninstalled_destination_card_is_disabled():
     assert 'undefined' in JS or True
     assert 'disabled aria-disabled="true"' in JS
     assert 'if (card.disabled) return;' in JS
+
+
+def test_execution_text_follows_the_policy_not_a_constant():
+    """A tela dizia 'execução desativada' com política ativa: mentira fixa."""
+    assert 'describePolicy' in JS
+    assert 'Execução liberada pela política' in JS
+    assert 'id="agents-exec-note"' not in JS      # o id vive no HTML
+    assert 'policy-title' in JS
+    assert 'Política ativa' in JS

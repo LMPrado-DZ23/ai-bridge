@@ -70,7 +70,9 @@ def test_installed_authenticated_connected_tested_are_not_collapsed():
 
 def test_execution_is_visibly_disabled_in_the_card():
     body = _render_agents_body()
-    assert 'execução desativada' in body
+    # O texto fixo "execução desativada" saiu: agora segue a política real.
+    assert 'policyHint' in body
+    assert 'execução liberada' in body
 
 
 def test_agents_view_renders_only_whitelisted_fields():

@@ -463,3 +463,22 @@ Dois problemas na tela inicial:
 
 Verificado na UI: 3 cards visíveis (todos instalados nesta máquina), nota vazia porque
 não falta nenhum, e o card só navega quando `installed || connected`.
+
+## Textos de execução seguem a política real (2026-11-30)
+
+Havia três textos fixos afirmando o contrário do estado real — a política nesta máquina
+está **ativa** (válida até 2026-12-07, agentes codex e claude), mas a tela dizia
+"execução desativada" em três lugares:
+
+| Onde | Antes | Agora |
+|---|---|---|
+| Tela Agentes (rodapé) | "Execução de tarefas está desativada nesta versão…" | "Execução liberada pela política (válida até 2026-12-07) · agentes: codex, claude · 1 diretório(s) permitido(s) · teto de 300s" |
+| Tarefas (subtítulo e gate) | "a execução está desligada nesta versão" | mesmo texto da política ao vivo |
+| Cartão por agente | "execução desativada" (fixo) | "execução liberada" / "fora da política" / "execução desligada" |
+| Cartão de política | "Habilitar execução" mesmo com política ativa | "Política ativa" + "o formulário abaixo cria uma nova e substitui a atual" |
+
+O texto sai de `describePolicy(execution_policy_status())`, com cache de 15 s.
+
+Efeito colateral pego pelo próprio teste: a interpolação por agente não estava escapada
+(`test_every_agent_field_interpolation_is_escaped`). Passou a calcular `policyHint` antes
+do template e renderizar com `escHtml`.

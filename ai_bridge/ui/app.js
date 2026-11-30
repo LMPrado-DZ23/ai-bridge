@@ -120,13 +120,18 @@ function renderSidebar() {
       const state = t.connected ? 'on' : t.installed ? 'idle' : 'off';
       const active = _currentScreen === 'target' && _currentTarget === t.id;
       const hint = t.connected ? 'conectado' : t.installed ? 'instalado' : '—';
-      return `<button type="button" class="ab-navitem${active ? ' is-active' : ''}" data-nav-target="${escHtml(t.id)}">
+      // Destino ausente não abre tela de configuração: não há o que configurar.
+      const abrir = t.installed || t.connected;
+      return `<button type="button" class="ab-navitem${active ? ' is-active' : ''}"
+        ${abrir ? '' : 'disabled aria-disabled="true" title="Não instalado nesta máquina"'}
+        data-nav-target="${escHtml(t.id)}">
         <span class="ab-navdot ab-navdot--${state}"></span>
         <span class="ab-navitem__name">${escHtml(t.name)}</span>
         <span class="ab-navitem__hint">${hint}</span>
       </button>`;
     }).join('');
     targetsEl.querySelectorAll('[data-nav-target]').forEach(btn => {
+      if (btn.disabled) return;
       btn.addEventListener('click', () => go('target', btn.dataset.navTarget));
     });
   }
@@ -562,6 +567,58 @@ function agentClaims(agent) {
   return `autenticação: ${auth === 'unknown' ? 'desconhecida' : auth} · conectado: ${connected === 'not_applicable' ? 'n/a' : connected} · ${testedLabel}`;
 }
 
+
+// Execução: o texto da tela segue a política real, não uma constante de versão.
+let _policyCache = null;
+
+async function executionPolicy() {
+  if (_policyCache && (Date.now() - _policyCache.at) < 15000) return _policyCache.value;
+  const res = await api('execution_policy_status');
+  _policyCache = { at: Date.now(), value: res || { ok: false, enabled: false } };
+  return _policyCache.value;
+}
+
+function describePolicy(policy) {
+  if (!policy || !policy.enabled) {
+    return 'Execução desligada: crie uma política (aba Tarefas) para liberar agentes, '
+      + 'diretórios e limites. Sem ela nada roda.';
+  }
+  const agentes = (policy.agents || []).join(', ') || '—';
+  const raizes = (policy.workspace_roots || []).length;
+  const até = policy.expires_at ? `válida até ${policy.expires_at}` : 'sem prazo';
+  return `Execução liberada pela política (${até}) · agentes: ${agentes} · `
+    + `${raizes} diretório(s) permitido(s) · teto de ${policy.max_timeout_seconds || '—'}s`;
+}
+
+async function applyExecutionPolicy() {
+  const policy = await executionPolicy();
+  const texto = describePolicy(policy);
+  const agentsNote = document.getElementById('agents-exec-note');
+  if (agentsNote) agentsNote.textContent = texto;
+  const jobsNote = document.getElementById('jobs-exec-note');
+  if (jobsNote) {
+    jobsNote.textContent = 'Fila persistente de execuções. A saída não é guardada. ' + texto;
+  }
+  const titulo = document.getElementById('policy-title');
+  if (titulo) {
+    titulo.textContent = policy && policy.enabled ? 'Política ativa' : 'Habilitar execução';
+  }
+  const desc = document.getElementById('policy-desc');
+  if (desc) {
+    desc.textContent = policy && policy.enabled
+      ? 'Já existe política válida. O formulário abaixo cria uma nova e substitui a atual.'
+      : 'Executar exige uma política criada por você: quais agentes, quais diretórios, '
+        + 'qual teto e até quando vale. Sem ela nada roda.';
+  }
+  const gate = document.getElementById('run-gate');
+  if (gate) {
+    gate.textContent = policy && policy.enabled
+      ? texto
+      : 'A execução está desligada: a prévia mostra exatamente o que rodaria.';
+  }
+  return policy;
+}
+
 async function renderAgents(force = false) {
   const list = document.getElementById('agents-list');
   const summary = document.getElementById('agents-summary');
@@ -574,6 +631,7 @@ async function renderAgents(force = false) {
   list.innerHTML = '<div class="ab-empty">Lendo agentes instalados…</div>';
   if (errorBox) errorBox.hidden = true;
 
+  const policy = await applyExecutionPolicy();
   const res = await api('get_agents', !!force);
   list.setAttribute('aria-busy', 'false');
 
@@ -631,6 +689,9 @@ async function renderAgents(force = false) {
     const detail = (agent.version_detail && agent.version_status !== 'ok') ? agent.version_detail : '';
     const note = escHtml(detail ? `${versionText} — ${detail}` : versionText);
     const noteClass = agent.version_status === 'ok' ? 'ab-agent-note' : 'ab-agent-note ab-agent-note--warn';
+    const policyHint = policy && policy.enabled
+      ? ((policy.agents || []).includes(agent.id) ? 'execução liberada' : 'fora da política')
+      : 'execução desligada';
     const launch = agent.launch || {};
     const via = launch.via === 'node-shim' ? 'via node' : (launch.via === 'native' ? 'nativo' : '');
     return `<div class="ab-provider-item">
@@ -645,7 +706,7 @@ async function renderAgents(force = false) {
       <div class="ab-provider-item__actions">
         <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
                 data-probe="${escHtml(agent.id)}">Verificar</button>
-        <span class="ab-hint">execução desativada</span>
+        <span class="ab-hint">${escHtml(policyHint)}</span>
       </div>
     </div>`;
   }).join('');
@@ -760,6 +821,7 @@ async function createPolicyFromForm() {
 }
 
 async function renderJobs() {
+  await applyExecutionPolicy();
   stopJobsRefresh();
   const list = document.getElementById('jobs-list');
   const summary = document.getElementById('jobs-summary');
@@ -841,6 +903,17 @@ async function renderJobs() {
 
 async function renderRunPreview() {
   const preview = document.getElementById('run-preview');
+  const titulo = document.getElementById('policy-title');
+  if (titulo) {
+    titulo.textContent = policy && policy.enabled ? 'Política ativa' : 'Habilitar execução';
+  }
+  const desc = document.getElementById('policy-desc');
+  if (desc) {
+    desc.textContent = policy && policy.enabled
+      ? 'Já existe política válida. O formulário abaixo cria uma nova e substitui a atual.'
+      : 'Executar exige uma política criada por você: quais agentes, quais diretórios, '
+        + 'qual teto e até quando vale. Sem ela nada roda.';
+  }
   const gate = document.getElementById('run-gate');
   const execute = document.getElementById('btn-execute-run');
   if (!preview) return;
