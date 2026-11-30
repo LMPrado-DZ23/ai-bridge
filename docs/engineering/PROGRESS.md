@@ -231,6 +231,17 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 13: OAuth single-flight (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C8: renovação de token **fora do lock** → duas threads renovam, e com refresh rotativo a segunda consome um token já usado (risco de derrubar a sessão) | lock por provedor + releitura do disco dentro da seção crítica |
+
+Prova: 6 threads com token expirado renovam **1×** com a correção e **6×** sem
+ela — o teste falha na variante sem lock. `force_refresh` continua renovando de
+verdade; token válido em cache não vai à rede.
+
 ## F9 — auditoria rodada 12: superfície HTTP (2026-11-30)
 
 | Achado | Correção |

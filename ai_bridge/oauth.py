@@ -702,6 +702,15 @@ SOURCES = {source.name: source for source in (CodexSource(), ClaudeSource(), Gem
                                              CloudflareSource(), CopilotSource())}
 _CACHE: dict[str, Token] = {}
 _LOCK = threading.RLock()
+# Um lock por provedor: renovação é *single-flight*. Dois pedidos simultâneos com
+# token expirado renovariam duas vezes; com refresh token rotativo o segundo usa
+# um token já consumido e a sessão do usuário cai.
+_PROVIDER_LOCKS: dict[str, threading.RLock] = {}
+
+
+def _provider_lock(name: str) -> threading.RLock:
+    with _LOCK:
+        return _PROVIDER_LOCKS.setdefault(name, threading.RLock())
 
 
 # ─── PKCE (login próprio, quando não existe sessão da CLI) ─────────────────────
@@ -833,6 +842,12 @@ def _load_or_refresh(provider: dict, *, force: bool = False) -> Token:
     source = get_source(str(auth.get('source', '')))
     name = str(provider.get('name', ''))
 
+    with _provider_lock(name):
+        return _load_or_refresh_locked(provider, source, name, auth, force=force)
+
+
+def _load_or_refresh_locked(provider: dict, source, name: str, auth: dict, *,
+                            force: bool = False) -> Token:
     with _LOCK:
         token = None if force else _CACHE.get(name)
 
@@ -842,6 +857,13 @@ def _load_or_refresh(provider: dict, *, force: bool = False) -> Token:
             raise MissingCredentials(name, source.name, source.login_hint)
 
     if not token.access_token or token.expired() or force:
+        # Outra thread pode ter renovado enquanto esperávamos o lock.
+        if not force:
+            fresh = source.load()
+            if fresh is not None and fresh.access_token and not fresh.expired():
+                with _LOCK:
+                    _CACHE[name] = fresh
+                return fresh
         refreshed = source.refresh(
             token,
             client_id=str(auth.get('client_id', '') or ''),

@@ -127,3 +127,106 @@ def test_repository_never_logs_tokens():
         for line in source.splitlines():
             if 'log.' in line and 'token' in line.lower():
                 assert 'access_token' not in line, f'{name}: {line.strip()}'
+
+
+# ─── renovação single-flight (round 13) ──────────────────────────────────
+
+class _FakeSource:
+    """Fonte com refresh token rotativo: cada renovação consome o anterior."""
+
+    name = 'fake'
+    login_hint = 'faça login'
+
+    def __init__(self, token):
+        self.token = token
+        self.refresh_calls = 0
+        self.saved = []
+
+    def load(self):
+        return self.token
+
+    def save(self, token):
+        self.saved.append(token)
+        self.token = token
+
+    def refresh(self, token, **_kwargs):
+        import time
+
+        from ai_bridge import oauth
+
+        self.refresh_calls += 1
+        time.sleep(0.05)                     # janela para a corrida
+        return oauth.Token(access_token=f'novo-{self.refresh_calls}',
+                           refresh_token=f'refresh-{self.refresh_calls}',
+                           expires_at=time.time() + 3600)
+
+
+def _expired_token():
+    from ai_bridge import oauth
+
+    return oauth.Token(access_token='velho', refresh_token='refresh-0',
+                       expires_at=1.0)
+
+
+def test_concurrent_requests_refresh_only_once(monkeypatch):
+    """Duas renovações simultâneas consumiriam o refresh token uma da outra."""
+    import threading
+
+    from ai_bridge import oauth
+
+    source = _FakeSource(_expired_token())
+    monkeypatch.setattr(oauth, 'get_source', lambda name: source)
+    oauth.invalidate('provedor')
+    provider = {'name': 'provedor', 'base_url': 'https://x',
+                'auth': {'kind': 'oauth', 'source': 'fake'}}
+
+    results, errors = [], []
+
+    def worker():
+        try:
+            results.append(oauth._load_or_refresh(provider))
+        except Exception as exc:  # noqa: BLE001 - o teste precisa ver o erro
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert not errors
+    assert source.refresh_calls == 1, f'refresh chamado {source.refresh_calls}x'
+    assert {item.access_token for item in results} == {'novo-1'}
+    assert len(source.saved) == 1
+
+
+def test_forced_refresh_still_refreshes_again(monkeypatch):
+    """`force_refresh` (após 401) precisa renovar de fato, não servir cache."""
+    from ai_bridge import oauth
+
+    source = _FakeSource(_expired_token())
+    monkeypatch.setattr(oauth, 'get_source', lambda name: source)
+    oauth.invalidate('p2')
+    provider = {'name': 'p2', 'base_url': 'https://x',
+                'auth': {'kind': 'oauth', 'source': 'fake'}}
+
+    first = oauth._load_or_refresh(provider)
+    second = oauth._load_or_refresh(provider, force=True)
+    assert first.access_token == 'novo-1'
+    assert second.access_token == 'novo-2'
+    assert source.refresh_calls == 2
+
+
+def test_valid_cached_token_does_not_hit_the_network(monkeypatch):
+    import time
+
+    from ai_bridge import oauth
+
+    source = _FakeSource(oauth.Token(access_token='bom', refresh_token='r',
+                                     expires_at=time.time() + 3600))
+    monkeypatch.setattr(oauth, 'get_source', lambda name: source)
+    oauth.invalidate('p3')
+    provider = {'name': 'p3', 'base_url': 'https://x',
+                'auth': {'kind': 'oauth', 'source': 'fake'}}
+    assert oauth._load_or_refresh(provider).access_token == 'bom'
+    assert source.refresh_calls == 0

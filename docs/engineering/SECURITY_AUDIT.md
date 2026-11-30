@@ -239,3 +239,26 @@ gera `event: error` com `limite de 64 MiB` e encerra.
 **Residual conhecido**: o proxy local não exige token (qualquer processo do mesmo
 usuário alcança `127.0.0.1`). Já registrado como risco; mitigação passa por token
 de sessão na UI, fora do escopo desta rodada.
+
+## Rodada 13 — OAuth: renovação concorrente (2026-11-30)
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C8 | `_load_or_refresh` pegava o `_LOCK` para ler e gravar o cache, mas **renovava fora do lock**. Duas requisições simultâneas com token expirado chamavam o provedor duas vezes; com refresh token rotativo (é o caso do OAuth da Anthropic) a segunda usa um token já consumido e pode **derrubar a sessão do usuário** | **alto** | lock **por provedor** (`_PROVIDER_LOCKS`) + releitura do disco dentro da seção crítica: renovação *single-flight*. Provedores diferentes não se bloqueiam |
+
+Prova por experimento (6 threads, token expirado):
+
+| Cenário | Renovações |
+|---|---|
+| com lock por provedor | **1** |
+| sem o lock (código anterior) | **6** |
+
+O teste `test_concurrent_requests_refresh_only_once` falha se o lock for
+neutralizado — verificado executando a variante sem lock.
+
+Também testado: `force_refresh` (após 401) **renova de fato** e não serve cache;
+token válido em cache **não** dispara rede.
+
+Sem achado nesta rodada: escrita atômica dos tokens (0600 via `os.open`,
+`tempfile.mkstemp` + `replace`), migração de chaves legadas e mensagens de erro
+(nenhuma inclui o token; falha de refresh loga status + 200 caracteres do corpo).
