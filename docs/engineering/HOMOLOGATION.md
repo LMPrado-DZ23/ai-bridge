@@ -258,3 +258,25 @@ mais no disco.
 Novidade de suporte: `AI_BRIDGE_CONFIG=<arquivo>` escolhe um perfil de configuração
 alternativo, sem tocar no `~/.ai-bridge/config.json` — usado neste teste e útil para
 perfis separados.
+
+## Varredura de UI tela por tela (2026-11-30)
+
+Auditoria automatizada nas 9 telas de navegação + assistente de provedor, medindo:
+controle desabilitado sem motivo, alvo de clique menor que 20x20, texto cortado sem
+`text-overflow: ellipsis` e presença de caminho de volta.
+
+| Verificação | Antes | Depois |
+|---|---|---|
+| Controle desabilitado sem explicação | 1 (`run-approve` na tela Tarefas) | **0** |
+| Texto cortado sem ellipsis | 0 | 0 |
+| Alvo de clique pequeno | 0 | 0 |
+| Tela sem caminho de volta | 0 (marca já é botão de início) | 0 |
+| Assistente de provedor | 25 opções, com "Voltar" | ok |
+
+Correção: o checkbox "Autorizo esta execução" ficava desabilitado sem dizer por quê.
+Agora tem `title` dinâmico ("Crie a política de execução para liberar" / "Marque para
+liberar o botão Executar") e `aria-describedby` apontando para o texto do gate.
+
+Método registrado porque o detector precisa ser honesto: truncamento com
+`text-overflow: ellipsis` é intencional e não conta como defeito — na primeira
+passagem ele gerou um falso positivo na tela de Agentes.

@@ -327,3 +327,9 @@ def test_sidebar_brand_returns_home():
     assert 'aria-label="Ir para o início (Destinos)"' in HTML
     assert "document.getElementById('btn-home')" in JS
     assert "go('home')" in JS
+
+
+def test_disabled_controls_explain_themselves():
+    """Checkbox/campo desabilitado precisa dizer o que falta para habilitar."""
+    assert 'aria-describedby="run-gate"' in HTML
+    assert 'Crie a política de execução para liberar' in JS

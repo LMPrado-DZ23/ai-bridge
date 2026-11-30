@@ -311,7 +311,9 @@
             <div class="ab-row">
               <button id="btn-preview-run" class="ab-btn ab-btn--primary ab-btn--sm" type="button">Pré-visualizar</button>
               <label class="ab-check">
-                <input id="run-approve" type="checkbox" disabled />
+                <input id="run-approve" type="checkbox" disabled
+               aria-describedby="run-gate"
+               title="Gere a prévia primeiro; sem política de execução, nada roda" />
                 Autorizo esta execução
               </label>
               <button id="btn-execute-run" class="ab-btn ab-btn--ghost ab-btn--sm" type="button" disabled

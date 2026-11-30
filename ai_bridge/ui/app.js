@@ -763,6 +763,10 @@ async function renderRunPreview() {
   if (approve) {
     approve.disabled = !res.execution_enabled;
     approve.checked = false;
+    // Botão desabilitado sem motivo é beco sem saída: dizer o que falta.
+    approve.title = res.execution_enabled
+      ? 'Marque para liberar o botão Executar'
+      : (res.blocked_reason || 'Crie a política de execução para liberar');
   }
   if (execute) {
     execute.disabled = true;   // só habilita com aprovação marcada
