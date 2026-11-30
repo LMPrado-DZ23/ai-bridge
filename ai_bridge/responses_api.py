@@ -172,9 +172,11 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
 
 def as_sse(response: dict):
     """Emit a Responses-style SSE sequence after the upstream response completes."""
+    # `created` anuncia o começo: sem output e sem o texto final, senão o cliente
+    # recebe a resposta inteira antes dos deltas e o streaming perde o sentido.
     yield "event: response.created\ndata: " + json.dumps({
         "type": "response.created",
-        "response": {**response, "status": "in_progress", "output": []},
+        "response": {**response, "status": "in_progress", "output": [], "output_text": ""},
     }) + "\n\n"
     for output_index, item in enumerate(response.get("output", [])):
         item_id = item.get("id", "item_" + uuid.uuid4().hex)
@@ -215,6 +217,10 @@ def as_sse(response: dict):
             yield "event: response.output_item.done\ndata: " + json.dumps({
                 "type": "response.output_item.done", "output_index": output_index, "item": item,
             }) + "\n\n"
-    yield "event: response.completed\ndata: " + json.dumps({
-        "type": "response.completed", "response": response,
+    # O nome do evento final carrega o veredito: um stream cortado por limite
+    # precisa fechar como `response.incomplete`, não como `completed`.
+    final = "response.incomplete" if response.get("status") == "incomplete" \
+        else "response.completed"
+    yield f"event: {final}\ndata: " + json.dumps({
+        "type": final, "response": response,
     }) + "\n\n"

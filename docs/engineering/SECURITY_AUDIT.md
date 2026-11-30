@@ -425,3 +425,25 @@ mensagem de sistema.
 
 Handoff: round-trip preserva o digest, redaction é idempotente e o sinal de
 truncamento do diff sobrevive à serialização.
+
+## Rodada 20 — invariantes do stream SSE (2026-11-30)
+
+Terceira rodada do método de invariantes. O alvo era o stream sintetizado.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C18 | `as_sse` emitia **sempre** `event: response.completed`. Um stream cortado por limite fechava como `completed` — contradizendo o `status: incomplete` do próprio payload. Cliente SSE decide pelo **nome do evento**, então o C17 estava anulado no caminho de streaming | médio | evento final derivado do status: `response.incomplete` quando truncado |
+| C19 | `response.created` carregava `output_text` com o **texto final completo**: o cliente recebia a resposta inteira antes de qualquer delta, e UIs que renderizam `output_text` mostrariam o texto duas vezes | baixo (protocolo) | `created` sai com `output: []` e `output_text: ""` |
+
+Prova:
+
+```
+antes:   último evento: event: response.completed   (com status=incomplete no payload)
+depois:  último evento: event: response.incomplete
+         created: output_text = ""                  (sem vazar o texto)
+```
+
+6 invariantes permanentes: nome do evento final casa com o status, todo chunk tem
+`event:`+`data:` e o `data` é JSON com o mesmo `type`, começa em `created`, termina
+em evento terminal, `created` não vaza texto e os deltas referenciam o item que foi
+anunciado.

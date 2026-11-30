@@ -239,6 +239,17 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 20: stream SSE (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C18: evento final sempre `response.completed`, mesmo truncado | `response.incomplete` derivado do status |
+| C19: `response.created` vazava o texto final | `output_text: ""` até os deltas |
+
+Terceira rodada seguida em que invariantes acham defeito que testes de caso não
+pegavam.
+
 ## F9 — auditoria rodada 19: invariantes em Responses API (2026-11-30)
 
 | Achado | Correção |
