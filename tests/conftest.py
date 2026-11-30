@@ -20,6 +20,8 @@ def _isolated_config(tmp_path, monkeypatch):
     # uma política foi criada de verdade na máquina).
     monkeypatch.setenv('AI_BRIDGE_POLICY_FILE', str(tmp_path / 'execution-policy.json'))
     monkeypatch.setenv('AI_BRIDGE_JOBS_DB', str(tmp_path / 'jobs.db'))
+    # Cache de versoes dos agentes: sem isolar, um teste enxerga o cache do outro.
+    monkeypatch.setenv('AI_BRIDGE_VERSION_CACHE', str(tmp_path / 'agent-versions.json'))
     from ai_bridge import runtime as _runtime
 
     _runtime.reset_cache()

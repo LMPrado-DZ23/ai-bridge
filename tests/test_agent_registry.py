@@ -36,10 +36,18 @@ def _clear_cache():
     agent_registry.reset_cache()
 
 
-def test_spec_ids_match_runner_commands():
-    """Discovery and the experimental runner must not drift apart."""
-    assert [spec.id for spec in agent_registry.SPECS] == list(agents.COMMANDS)
-    assert set(agents.COMMANDS) == {spec.id for spec in agent_registry.SPECS}
+def test_every_runner_command_has_a_discovery_spec():
+    """O runner nao pode oferecer agente que a descoberta nao conhece.
+
+    A recíproca nao vale desde 2026-11-30: aider, qoder, windsurf, amp, cline e
+    continue sao **apenas descoberta** (sem adaptador de execucao testado). Inventar
+    um adaptador para eles seria pior do que nao executa-los.
+    """
+    known = {spec.id for spec in agent_registry.SPECS}
+    assert set(agents.COMMANDS) <= known
+    assert {'codex', 'claude'} <= set(agents.COMMANDS)
+    only_discovery = known - set(agents.COMMANDS)
+    assert 'aider' in only_discovery
 
 
 def test_payload_contract():
@@ -315,3 +323,41 @@ def test_working_cli_stays_discovered():
         probe=lambda exe, args: {'status': 'ok', 'version': '1.2.3', 'detail': ''})
     assert entry['state'] == 'discovered'
     assert entry['installed'] is True
+
+
+def test_catalog_covers_the_clis_people_actually_install():
+    """Aider, Qoder, Windsurf, Amp, Cline e Continue precisam estar no catálogo."""
+    ids = {spec.id for spec in agent_registry.SPECS}
+    for expected in ('aider', 'qoder', 'windsurf', 'amp', 'cline', 'continue'):
+        assert expected in ids, expected
+
+
+def test_discovery_preserves_the_catalog_order(monkeypatch):
+    """Sondagem em paralelo não pode embaralhar a lista."""
+    payload = agent_registry.discover(which=lambda name: None, probe=_no_probe, force=True)
+    assert [a['id'] for a in payload['agents']] == [spec.id for spec in agent_registry.SPECS]
+
+
+def test_version_read_is_cached_on_disk(tmp_path, monkeypatch):
+    """CLI lenta (aider 7-8s) não pode ser relida a cada visita."""
+    cache_file = tmp_path / 'agent-versions.json'
+    monkeypatch.setenv('AI_BRIDGE_VERSION_CACHE', str(cache_file))
+    calls = []
+
+    def fake_probe(executable, args):
+        calls.append(executable)
+        return {'status': 'ok', 'version': '1.2.3', 'detail': ''}
+
+    def fake_which(name):
+        return '/usr/bin/codex' if name == 'codex' else None
+
+    agent_registry.discover(which=fake_which, probe=fake_probe, force=True)
+    assert cache_file.is_file()
+    assert len(calls) == 1
+
+    agent_registry._CACHE = {'at': 0.0, 'payload': None}
+    agent_registry.discover(which=fake_which, probe=fake_probe)   # sem force: usa o cache
+    assert len(calls) == 1, 'segunda descoberta não pode executar a CLI de novo'
+    codex = next(a for a in agent_registry.discover(which=fake_which, probe=fake_probe)['agents']
+                 if a['id'] == 'codex')
+    assert codex['version'] == '1.2.3'

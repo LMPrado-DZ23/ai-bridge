@@ -120,3 +120,40 @@ Modos reportados pelo probe (derivados das flags observadas, nesta máquina):
 codex  -> {'review': True, 'delegate': True}
 claude -> {'delegate': True}          (sem modo review: não simulamos)
 ```
+
+## Catálogo ampliado e sondagem em paralelo (2026-11-30)
+
+Seis agentes a mais no catálogo: **Aider**, **Qoder**, **Windsurf**, **Amp**,
+**Cline**, **Continue**. Desses, só o Aider estava instalado nesta máquina e não
+aparecia — o app só conhecia codex, claude, cursor, copilot, gemini e opencode.
+
+| Agente | Nesta máquina | Execução |
+|---|---|---|
+| codex | 0.172.0 | adaptador |
+| claude | 2.1.332 | adaptador |
+| copilot | 1.0.117 | descoberta |
+| gemini | 0.71.1 | descoberta |
+| opencode | 1.19.6 | descoberta |
+| aider | 0.86.2 | **descoberta** (sem adaptador testado) |
+| qoder, windsurf, amp, cline, continue | não instalados | descoberta |
+
+### Defeitos que apareceram ao ampliar
+
+1. **Timeout curto para CLIs lentas.** `aider --version` leva 25,8 s na primeira vez e
+   7,3 s quentes; `gemini` 14 s / 7,9 s. Com 6 s de limite, o app dizia "versão não
+   lida" para CLI instalada e funcionando. Limite passou a 10 s.
+2. **Descoberta sequencial.** 12 agentes em fila gastavam 27,2 s. Agora sondam em
+   paralelo (até 8 threads, ordem preservada): **9,1 s** na primeira e **0,1 s** com
+   cache.
+3. **Cache de versões em disco** (`~/.ai-bridge/agent-versions.json`, validade 7 dias)
+   para não pagar a leitura a cada visita. `force=True` (botão Atualizar) ignora o
+   cache de propósito.
+4. **Teste que lia estado do host:** o cache recém-criado vazava entre testes; passou a
+   ser isolado no `conftest` via `AI_BRIDGE_VERSION_CACHE`.
+
+### Invariante ajustado
+
+Antes: `SPECS == COMMANDS` (todo agente descoberto tinha adaptador). Com agentes
+apenas-descoberta, a regra correta é `COMMANDS ⊆ SPECS`: o runner continua proibido de
+oferecer agente desconhecido, mas descobrir não obriga a executar. Sem adaptador, a
+execução falha com `agente sem adaptador de execução` — mensagem já existente.

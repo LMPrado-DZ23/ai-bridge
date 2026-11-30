@@ -19,6 +19,9 @@ Design rules that keep the UI honest (see docs/engineering/COMPATIBILITY_MATRIX.
 """
 from __future__ import annotations
 
+import json
+import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -38,7 +41,11 @@ SCHEMA = 'ai_bridge.agents/v1'
 # Versão de verdade tem x.y; um dígito solto (arg0) não conta.
 _VERSION_RE = re.compile(r'\d+\.\d+')
 
-PROBE_TIMEOUT_SECONDS = 6.0
+# CLIs em Python/Node levam 7-8 s quentes para responder `--version` (aider 25 s na
+# primeira vez). 6 s classificava essas CLIs como "timeout" e a tela dizia "versão não
+# lida" para algo instalado e funcionando.
+PROBE_TIMEOUT_SECONDS = 10.0
+VERSION_CACHE_TTL_SECONDS = 7 * 24 * 3600
 VERSION_OUTPUT_LIMIT = 160
 CACHE_TTL_SECONDS = 30.0
 
@@ -111,6 +118,49 @@ SPECS: tuple[AgentSpec, ...] = (
         binaries=('opencode',),
         docs='https://opencode.ai',
     ),
+    AgentSpec(
+        id='aider',
+        label='Aider',
+        description='Par de programação no terminal; edita arquivos do repositório.',
+        binaries=('aider', 'aider-chat'),
+        docs='https://aider.chat',
+        capability_flags=('--version', '--help', '--model', '--yes', '--message'),
+    ),
+    AgentSpec(
+        id='qoder',
+        label='Qoder',
+        description='Agente de código com CLI de terminal.',
+        binaries=('qoder',),
+        docs='https://qoder.com',
+    ),
+    AgentSpec(
+        id='windsurf',
+        label='Windsurf',
+        description='Agente de código do Windsurf (Cascade).',
+        binaries=('windsurf', 'cascade'),
+        docs='https://windsurf.com',
+    ),
+    AgentSpec(
+        id='amp',
+        label='Amp',
+        description='Agente de código da Sourcegraph para o terminal.',
+        binaries=('amp',),
+        docs='https://ampcode.com',
+    ),
+    AgentSpec(
+        id='cline',
+        label='Cline',
+        description='Agente de código com CLI e extensão de editor.',
+        binaries=('cline',),
+        docs='https://cline.bot',
+    ),
+    AgentSpec(
+        id='continue',
+        label='Continue',
+        description='Assistente de código com CLI (cn).',
+        binaries=('cn', 'continue'),
+        docs='https://continue.dev',
+    ),
 )
 
 # Discovery results are cached briefly: the UI re-renders on every navigation.
@@ -119,6 +169,32 @@ _CACHE: dict = {'at': 0.0, 'payload': None}
 # Capacidades custam um `--help` por chamada; a prévia da UI repete muito.
 CAPABILITIES_TTL_SECONDS = 60.0
 _CAPABILITIES: dict = {}
+
+
+
+
+def _version_cache_path() -> Path:
+    override = os.environ.get('AI_BRIDGE_VERSION_CACHE')
+    if override:
+        return Path(override)
+    return Path(os.path.expanduser('~')) / '.ai-bridge' / 'agent-versions.json'
+
+
+def _load_version_cache() -> dict:
+    try:
+        data = json.loads(_version_cache_path().read_text('utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_version_cache(cache: dict) -> None:
+    path = _version_cache_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(cache, indent=2), encoding='utf-8')
+    except OSError:
+        pass
 
 
 def _clean(text: str, limit: int = VERSION_OUTPUT_LIMIT) -> str:
@@ -214,7 +290,8 @@ def _blank_entry(spec: AgentSpec) -> dict:
     }
 
 
-def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version) -> dict:
+def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version,
+              force: bool = False) -> dict:
     entry = _blank_entry(spec)
 
     if not spec.supports_current_platform():
@@ -258,10 +335,24 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version) -> d
                            'script': '', 'warnings': []}
 
     entry['state'] = 'discovered'
+
+    # Versão já lida e ainda válida: evita gastar 7-8 s (ou 25 s) a cada visita.
+    cached = None if force else _load_version_cache().get(f'{spec.id}|{path}')
+    if cached and (time.time() - float(cached.get('at', 0))) < VERSION_CACHE_TTL_SECONDS:
+        entry['version'] = cached.get('version') or None
+        entry['version_status'] = 'ok' if entry['version'] else 'not_run'
+        entry['version_detail'] = 'do cache local'
+        return entry
+
     result = probe(executable, (*launch_args, *spec.version_args))
     entry['version_status'] = result['status']
     entry['version'] = result['version'] or None
     entry['version_detail'] = result['detail']
+    if result['status'] == 'ok' and result['version']:
+        cache = _load_version_cache()
+        cache[f'{spec.id}|{path}'] = {'version': result['version'], 'at': time.time()}
+        _save_version_cache(cache)
+
     if result['status'] == 'unexpected' or (
             result['status'] == 'error'
             and str(result.get('detail', '')).endswith('127')):
@@ -288,7 +379,18 @@ def discover(*, force: bool = False, which=shutil.which,
         if not force and cached and (now - _CACHE['at']) < CACHE_TTL_SECONDS:
             return {**cached, 'cached': True}
 
-    agents = [_describe(spec, which=which, probe=probe) for spec in SPECS]
+    # Sondar 12 CLIs em sequência custava 27 s (aider e gemini respondem em 7-8 s).
+    # Em paralelo o tempo cai para o da CLI mais lenta, e a ordem é preservada.
+    if len(SPECS) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=min(8, len(SPECS)),
+                                thread_name_prefix='ai-bridge-probe') as pool:
+            agents = list(pool.map(
+                lambda spec: _describe(spec, which=which, probe=probe, force=force),
+                SPECS))
+    else:
+        agents = [_describe(spec, which=which, probe=probe, force=force) for spec in SPECS]
     counts = {
         'total': len(agents),
         'discovered': sum(1 for a in agents if a['state'] == 'discovered'),
