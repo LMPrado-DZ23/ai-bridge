@@ -107,3 +107,27 @@ def test_job_failure_is_shown_with_its_label():
     assert 'job.failure_kind' in body
     assert 'job.failure_hint' in body
     assert 'falha:' in body
+
+
+def test_list_refreshes_only_while_a_job_is_active():
+    """Sem polling infinito: só atualiza enquanto houver tarefa em andamento."""
+    body = _body('renderJobs')
+    assert 'stopJobsRefresh();' in body
+    assert 'ACTIVE_JOB_STATES.includes(job.state)' in body
+    assert 'setTimeout(renderJobs, 2500)' in body
+    # na tela de Tarefas não há interval: o timer é único e é limpo a cada render
+    assert 'setInterval' not in body
+
+
+def test_navigation_away_stops_the_refresh():
+    """A limpeza tem de ficar em go(): em renderSidebar ela matava o timer a
+    cada refresh de 3 s do app (bug pego pelo teste de DOM)."""
+    assert 'function stopJobsRefresh()' in JS
+    go_body = re.search(r'function go\(screen, extra\).*?\n\}', JS, re.S).group(0)
+    assert "if (screen !== 'jobs') stopJobsRefresh();" in go_body
+    sidebar = re.search(r'function renderSidebar\(.*?\n\}', JS, re.S).group(0)
+    assert 'stopJobsRefresh' not in sidebar
+
+
+def test_active_states_are_declared_once():
+    assert "const ACTIVE_JOB_STATES = ['queued', 'running', 'cancel_requested']" in JS

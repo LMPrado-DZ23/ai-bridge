@@ -55,6 +55,7 @@ function go(screen, extra) {
   if (!el) return;
   el.hidden = false;
   _currentScreen = screen;
+  if (screen !== 'jobs') stopJobsRefresh();   // sair de Tarefas encerra o auto-refresh
 
   if (screen === 'home') renderHome();
   else if (screen === 'target') { _currentTarget = extra; renderTarget(extra); }
@@ -503,6 +504,17 @@ async function renderAgents(force = false) {
 
 // ── Render: Tarefas ─────────────────────────────────────────────────────────
 
+let _jobsTimer = null;
+
+function stopJobsRefresh() {
+  if (_jobsTimer) {
+    clearTimeout(_jobsTimer);
+    _jobsTimer = null;
+  }
+}
+
+const ACTIVE_JOB_STATES = ['queued', 'running', 'cancel_requested'];
+
 const JOB_STATE_BADGE = {
   queued: 'ab-badge--oauth', running: 'ab-badge--api', cancel_requested: 'ab-badge--off',
   cancelled: 'ab-badge--off', succeeded: 'ab-badge--ok', failed: 'ab-badge--off',
@@ -515,6 +527,7 @@ function jobBadge(state) {
 }
 
 async function renderJobs() {
+  stopJobsRefresh();
   const list = document.getElementById('jobs-list');
   const summary = document.getElementById('jobs-summary');
   const errorBox = document.getElementById('jobs-error');
@@ -574,6 +587,11 @@ async function renderJobs() {
       </div>
     </div>`;
   }).join('');
+
+  // Enquanto houver tarefa ativa, a lista se atualiza sozinha (e só então).
+  if (_currentScreen === 'jobs' && jobs.some(job => ACTIVE_JOB_STATES.includes(job.state))) {
+    _jobsTimer = setTimeout(renderJobs, 2500);
+  }
 
   list.querySelectorAll('[data-cancel]').forEach(btn => {
     btn.addEventListener('click', async () => {

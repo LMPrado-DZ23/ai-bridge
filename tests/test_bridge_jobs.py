@@ -106,3 +106,50 @@ def test_submit_is_blocked_while_execution_is_disabled(tmp_path):
     assert payload['ok'] is False
     assert payload['blocked'] is True
     assert payload['execution_enabled'] is False
+
+
+# ─── ciclo de vida: recuperação no início e parada limpa ───────────────────
+
+def test_recover_jobs_marks_stale_running_as_interrupted(isolated_db):
+    import time
+
+    store = JobStore(isolated_db)
+    job = store.create('codex')
+    store.claim_next(lease_seconds=0.2)
+    time.sleep(0.3)
+
+    result = Bridge().recover_jobs()
+    assert result == {'ok': True, 'recovered': 1}
+    assert store.get(job)['state'] == 'interrupted'
+
+
+def test_recover_jobs_is_quiet_when_there_is_nothing_to_do(isolated_db):
+    assert Bridge().recover_jobs() == {'ok': True, 'recovered': 0}
+
+
+def test_quit_stops_the_supervisor(monkeypatch):
+    from ai_bridge import runtime
+
+    stopped = []
+    monkeypatch.setattr(runtime, 'shutdown', lambda: stopped.append(True))
+    result = Bridge().quit()
+    assert stopped == [True]
+    assert result['ok'] is True
+
+
+def test_quit_survives_a_broken_supervisor(monkeypatch):
+    from ai_bridge import runtime
+
+    def explode():
+        raise RuntimeError('supervisor quebrado')
+
+    monkeypatch.setattr(runtime, 'shutdown', explode)
+    assert Bridge().quit()['ok'] is True        # fechar o app nunca pode falhar
+
+
+def test_entry_recovers_jobs_before_showing_the_window():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / 'entry.py').read_text(encoding='utf-8')
+    assert 'bridge.recover_jobs()' in source
+    assert source.index('recover_jobs') < source.index('webview.start')

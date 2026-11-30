@@ -41,6 +41,10 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- Tela Tarefas atualiza sozinha enquanto há tarefa ativa e para ao terminar.
+- Jobs presos em `running` por um crash anterior viram `interrupted` na abertura;
+  fechar o app para o supervisor em vez de deixá-lo órfão.
+
 - Falhas de agente agora são classificadas (`permission`, `unauthorized`, `tls`,
   `network`, `usage`, `cancel_unconfirmed`) e exibidas na tela Tarefas — só o
   rótulo é persistido, nunca a saída.

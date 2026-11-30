@@ -1,5 +1,4 @@
 import sys
-import os
 import logging
 import threading
 from pathlib import Path
@@ -97,6 +96,12 @@ def main():
     import webview  # type: ignore[import]
 
     bridge = Bridge()
+
+    # Jobs de uma sessão anterior que morreram no meio viram `interrupted`.
+    try:
+        bridge.recover_jobs()
+    except Exception:
+        pass
 
     # "--tray" abre direto na bandeja (sem janela), para atalho do menu Iniciar.
     start_hidden = any(arg in sys.argv for arg in ('--tray', '--hidden'))

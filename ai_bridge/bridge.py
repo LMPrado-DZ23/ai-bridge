@@ -517,7 +517,13 @@ class Bridge:
         return self.close_to_tray()
 
     def quit(self):
-        """Stop the tray icon and destroy the window so the process exits."""
+        """Stop the tray icon and the supervisor, then destroy the window."""
+        from . import runtime
+
+        try:
+            runtime.shutdown()          # para o supervisor; jobs em voo viram interrupted
+        except Exception:               # noqa: BLE001 - fechar o app nunca pode falhar
+            pass
         tray, self._tray = self._tray, None
         if tray:
             try:
@@ -1073,6 +1079,18 @@ class Bridge:
             return {'ok': False, 'error': str(exc)}
         return {'ok': True, 'count': len(jobs), 'jobs': jobs,
                 'execution_enabled': runtime.execution_enabled()}
+
+    def recover_jobs(self) -> dict:
+        """Marca como `interrupted` os jobs de um processo que morreu.
+
+        Chamado no início do app: sem isso, um job em `running` de uma sessão
+        anterior ficaria preso para sempre na tela de Tarefas.
+        """
+        try:
+            recovered = self._job_store().reclaim_expired()
+        except Exception as exc:  # noqa: BLE001 - falha de recuperação não derruba o app
+            return {'ok': False, 'error': str(exc), 'recovered': 0}
+        return {'ok': True, 'recovered': recovered}
 
     def get_job(self, job_id: str) -> dict:
         try:

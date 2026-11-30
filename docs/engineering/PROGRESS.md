@@ -213,6 +213,28 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## UX1 — ciclo de vida do app e lista que se atualiza sozinha (fatia 3)
+
+| Entrega | Evidência |
+|---|---|
+| `Bridge.recover_jobs()` marca como `interrupted` jobs de um processo que morreu; chamado no `entry.py` antes de abrir a janela | `test_recover_jobs_marks_stale_running_as_interrupted`, `test_entry_recovers_jobs_before_showing_the_window` |
+| `Bridge.quit()` para o supervisor (`runtime.shutdown()`) e nunca falha ao fechar | `test_quit_stops_the_supervisor`, `test_quit_survives_a_broken_supervisor` |
+| Lista de Tarefas se atualiza a cada 2,5 s **enquanto houver tarefa ativa** e para sozinha | DOM real: polls em 899/3407/5915/8428 ms, badge `running → succeeded`, timer `null` no fim |
+| Sair da tela encerra o timer | `test_navigation_away_stops_the_refresh` |
+
+### Bug que o teste de DOM pegou (e o estático não)
+
+A linha que limpa o timer foi inserida por engano dentro de `renderSidebar()` em vez
+de `go()`. Como `renderSidebar` roda no `tickRefresh` a cada 3 s, o auto-refresh era
+morto antes do segundo ciclo: 2 polls em 11 s e badge preso em `running`. O teste
+estático passava porque só verificava que a string existia em algum lugar do arquivo.
+Corrigido movendo a limpeza para `go()` e o teste passou a exigir a linha **dentro**
+do corpo de `go()` e ausente em `renderSidebar`.
+
+Lição registrada: asserção textual sobre `app.js` não valida posicionamento; só o
+DOM com relógio real prova cadência.
+
 ## F3 — retenção, limpeza e backpressure (fechando o DoD)
 
 O checklist do F3 pedia "retenção e limpeza" e "backpressure"; nenhum dos dois existia.
