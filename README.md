@@ -6,8 +6,12 @@
 [![Build](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml)
 
 <p align="center">
-  <img src="docs/screen-home.png" alt="AI Bridge — destinos e provedores" width="820" />
+  <img src="docs/screen-home.png" alt="AI Bridge — destinos, provedores e navegação por orquestração" width="820" />
 </p>
+
+<sub>Imagens capturadas em 2026-11-30 da UI atual (mesmo HTML/CSS/JS do app, renderizado
+em Chromium). A janela nativa depende de WebView2/pythonnet e não abre no ambiente de
+CI desta sessão — ver [docs/engineering/HOMOLOGATION.md](docs/engineering/HOMOLOGATION.md).</sub>
 
 ---
 
@@ -61,6 +65,16 @@ Outros clientes ─────────────(OpenAI Chat)────
 - **Dois executáveis**: `AI-Bridge.exe` (janela) e `ai-bridge-cli.exe` (console),
   porque binário de janela não tem `stdout` confiável — medido, ver
   [docs/RELEASE.md](docs/RELEASE.md)
+- **Telas do ciclo C**: Revisões (achados com dedup e verificação de linha), Workflows
+  (DAG validado em ondas) e MCP (ferramentas e estado do SDK)
+
+<p align="center">
+  <img src="docs/screen-reviews.png" alt="Tela Revisões: findings deduplicados e linha verificada" width="820" />
+</p>
+<p align="center">
+  <img src="docs/screen-workflows.png" alt="Tela Workflows: DAG em ondas, sem execução" width="820" />
+</p>
+
 - **Testes**: 999 testes offline + 2 skips de plataforma, sem rede e sem tocar em
   credenciais reais (snapshot de 2026-11-30; a contagem viva está em
   [docs/engineering/PROGRESS.md](docs/engineering/PROGRESS.md))

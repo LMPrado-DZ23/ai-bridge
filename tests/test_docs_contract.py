@@ -3,6 +3,8 @@
 Documentação é parte do aceite (G8). Este teste evita que os arquivos
 obrigatórios desapareçam ou fiquem desatualizados em relação ao pacote.
 """
+import re
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
@@ -160,3 +162,17 @@ def test_readme_mentions_the_cycle_c_surface():
     text = (ROOT / 'README.md').read_text(encoding='utf-8')
     for term in ('Revisões', 'Workflows', 'handoff', 'consensus', 'workspaces'):
         assert term in text, term
+
+
+def test_readme_images_exist_and_are_current():
+    """Imagem quebrada ou de outra época no README é promessa falsa."""
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    referenced = set(re.findall(r'src="(docs/screen-[a-z-]+\.png)"', text))
+    assert 'docs/screen-home.png' in referenced
+    assert 'docs/screen-reviews.png' in referenced
+    assert 'docs/screen-workflows.png' in referenced
+    for rel in referenced:
+        path = ROOT / rel
+        assert path.is_file(), rel
+        assert path.stat().st_size > 20_000, f'{rel} parece vazia'
+        assert path.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n', rel
