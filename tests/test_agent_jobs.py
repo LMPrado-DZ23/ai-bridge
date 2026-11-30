@@ -16,7 +16,14 @@ def test_invalid_transition(tmp_path):
     with pytest.raises(ValueError):
         store.transition(job, "queued", "succeeded")
 
-def test_consent(tmp_path):
+def test_runner_is_not_called_without_a_payload(tmp_path):
+    """Sem payload em memória o supervisor não inventa execução."""
+    from ai_bridge.supervisor import Supervisor
+
     store = JobStore(tmp_path / "jobs.db")
-    with pytest.raises(PermissionError):
-        store.run("codex", "review", ".")
+    called = []
+    sup = Supervisor(store, lambda payload, event: called.append(payload))
+    job = sup.submit("codex", None)
+    sup.run_once()
+    assert store.get(job)["state"] == "failed"
+    assert called == []

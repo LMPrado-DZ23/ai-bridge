@@ -30,6 +30,13 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - Testes: contrato do registry, contrato de UI, hardening do runner, jobs,
   guarda de URL, empacotamento e contraste dos tokens.
 
+### Alterado
+
+- `JobStore.run()` removido: o caminho de execução é `runtime` + `Supervisor`.
+  Os testes que dependiam dele foram substituídos pelos equivalentes no
+  supervisor, e `ai_bridge.agents` deixou de ser empacotado no `.exe`.
+  `agents.py` permanece no repositório e nos testes, como histórico do F1.
+
 ### Corrigido
 
 - Falhas de agente agora são classificadas (`permission`, `unauthorized`, `tls`,

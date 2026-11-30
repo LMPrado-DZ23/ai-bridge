@@ -210,6 +210,22 @@ desabilitados, motivo visível) · com política (aprov. habilita, executar aind
 não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
+
+## F8/G7 — artefato empacotado verificado
+
+| Checagem | Resultado |
+|---|---|
+| módulos novos no PYZ | `runtime`, `execution_policy`, `supervisor`, `adapters.*`, `agent_jobs`, `agent_registry` — todos presentes |
+| `ai_bridge.cli` / `mcp_server` | ausentes por desenho (CLI roda do pacote; MCP é extra opcional) |
+| `ai_bridge.agents` (runner legado) | **removido do bundle** após desacoplar `JobStore.create` de `COMMANDS` |
+| dependências de terceiros novas | nenhuma (`pydantic`/`uvicorn`/`mcp`/`psutil` fora) |
+| artefato | 29,7 MB · SHA-256 `C248E43B…D14A1` |
+
+Achado do caminho: `JobStore.create` validava o agente contra o runner
+experimental, o que arrastava `agents.py` para dentro do binário; agora valida
+contra o registro (`SPECS`). `JobStore.run()` (caminho antigo, morto) foi
+removido junto.
+
 ## Homologação ao vivo (autorizada pelo operador, 2026-11-29)
 
 Primeira execução real de agente, em repo descartável, sob política (120 s /

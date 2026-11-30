@@ -274,34 +274,6 @@ def test_list_limit_is_clamped(tmp_path):
     assert len(store.list(limit=10_000)) == 1   # maximo seguro
 
 
-def test_run_marks_success_and_failure(tmp_path, monkeypatch):
-    calls = []
-
-    def fake_delegate(agent, prompt, repository, **kwargs):
-        calls.append(kwargs)
-        return {'agent': agent, 'returncode': 0, 'output': 'ok',
-                'output_truncated': False, 'terminated': 'n/a', 'worktree': '/tmp/w'}
-
-    monkeypatch.setattr(agents, 'delegate', fake_delegate)
-    store = agent_jobs.JobStore(tmp_path / 'jobs.db')
-    ok = store.run('codex', 'do it', str(tmp_path), consent=True,
-                   max_output_bytes=50, allowed_roots=[str(tmp_path)])
-    assert store.get(ok['job_id'])['state'] == 'succeeded'
-    assert calls[0]['max_output_bytes'] == 50
-    assert calls[0]['allowed_roots'] == [str(tmp_path)]
-
-    def failing_delegate(*args, **kwargs):
-        raise RuntimeError('agent exploded')
-
-    monkeypatch.setattr(agents, 'delegate', failing_delegate)
-    with pytest.raises(RuntimeError):
-        store.run('codex', 'do it', str(tmp_path), consent=True)
-    failed = [job for job in store.list() if job['state'] == 'failed']
-    assert len(failed) == 1
-
-
-# ─── runner guard rails ────────────────────────────────────────────────────
-
 def _make_repo(tmp_path):
     repo = tmp_path / 'repo'
     repo.mkdir()

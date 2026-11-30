@@ -69,3 +69,19 @@ E2E que abrem janela (`scripts/ui_form_e2e.py`, `scripts/desktop_smoke.py`,
 `scripts/agents_screen_e2e.py`) estão **BLOCKED_BY_EXTERNAL** neste ambiente.
 A tela foi validada em DOM real (Chromium/Playwright) com o payload verdadeiro do
 backend — ver `PROGRESS.md`.
+
+## Artefato empacotado (verificado em 2026-11-29)
+
+| Item | Valor |
+|---|---|
+| arquivo | `dist/AI-Bridge.exe` (one-file) |
+| tamanho | 29,7 MB |
+| SHA-256 | `C248E43B1E4150D84C80E19C882729924B93815F24E43C404AC3578E7B4D14A1` |
+| módulos `ai_bridge.*` no PYZ | 30 |
+| presentes | `runtime`, `execution_policy`, `supervisor`, `adapters.*`, `agent_jobs`, `agent_registry` |
+| ausentes por desenho | `ai_bridge.cli` (roda do pacote), `ai_bridge.mcp_server` (extra opcional), `ai_bridge.agents` (runner legado, removido do caminho) |
+
+O tamanho anterior (24,3 MB) foi medido em outra fotografia do venv; a comparação
+de PYZ entre os dois builds mostra como única diferença de módulos a saída de
+`ai_bridge.agents`, sem novas dependências de terceiros (`pydantic`, `uvicorn`,
+`mcp` e `psutil` estão fora do bundle).

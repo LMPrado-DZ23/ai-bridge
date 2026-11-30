@@ -85,9 +85,13 @@ class JobStore:
         return db
 
     def create(self, agent, idempotency_key=None):
-        """Cria um job `queued`. Com a mesma chave, devolve o job existente."""
-        from ai_bridge.agents import COMMANDS
-        if agent not in COMMANDS:
+        """Cria um job `queued`. Com a mesma chave, devolve o job existente.
+
+        Valida contra o registro de agentes (SPECS), não contra o runner
+        experimental antigo — o runtime novo não depende de `agents.py`.
+        """
+        from ai_bridge.agent_registry import SPECS
+        if agent not in {spec.id for spec in SPECS}:
             raise ValueError("Unknown agent")
         if idempotency_key is not None:
             with closing(self.connect()) as db:
@@ -211,27 +215,3 @@ class JobStore:
                 (time.time(), cutoff))
             return cursor.rowcount
 
-    def run(self, agent, prompt, repository, *, consent=False, timeout=300,
-            max_output_bytes=None, allowed_roots=None):
-        from ai_bridge.agents import delegate
-        if consent is not True:
-            raise PermissionError("Explicit consent required")
-        job = self.create(agent)
-        if not self.transition(job, "queued", "running"):
-            raise RuntimeError("Job not claimed")
-        kwargs = {'consent': True, 'timeout': timeout, 'allowed_roots': allowed_roots}
-        if max_output_bytes is not None:
-            kwargs['max_output_bytes'] = max_output_bytes
-        try:
-            result = delegate(agent, prompt, repository, **kwargs)
-        except BaseException:
-            self.transition(job, "running", "failed")
-            raise
-        if result.get("status") == "timeout":
-            state = "timed_out"
-        elif result.get("returncode") == 0:
-            state = "succeeded"
-        else:
-            state = "failed"
-        self.transition(job, "running", state)
-        return {"job_id": job, **result}

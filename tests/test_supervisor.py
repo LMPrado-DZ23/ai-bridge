@@ -185,3 +185,24 @@ def test_start_and_stop_are_clean(store):
     sup.stop()
     assert store.get(job)['state'] == 'succeeded'
     assert sup._threads == []
+
+
+def test_store_accepts_every_registered_agent(store):
+    """O store valida contra o registro, não contra o runner legado."""
+    from ai_bridge import agent_registry
+
+    for spec in agent_registry.SPECS:
+        job = store.create(spec.id)
+        assert store.get(job)['agent'] == spec.id
+    with pytest.raises(ValueError):
+        store.create('nao-existe')
+
+
+def test_runtime_does_not_import_the_legacy_runner():
+    """`agents.py` não deve entrar no caminho de execução atual."""
+    import pathlib as _pathlib
+
+    for module in ('agent_jobs.py', 'supervisor.py', 'runtime.py'):
+        source = (_pathlib.Path('ai_bridge') / module).read_text(encoding='utf-8')
+        assert 'from ai_bridge.agents' not in source, module
+        assert 'from .agents' not in source, module
