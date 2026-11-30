@@ -211,6 +211,42 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F8 — instalador verificável (sem NSIS instalado)
+
+O `.nsi` existia desde o ciclo A e **nunca tinha sido validado**. Defeitos encontrados:
+
+| Defeito | Correção |
+|---|---|
+| `APP_VERSION "latest"` fixa no script | `!ifndef APP_VERSION` + `!error`; versão vem de `ai_bridge/version.py` |
+| instalação por usuário sem `SetShellVarContext current` | adicionado no install **e** no uninstall (senão os atalhos iriam para all-users) |
+| sem metadados de versão no `.exe` | `VIProductVersion` + `VIAddVersionKey` (X.Y.Z.W derivado) |
+| `OutFile` fixo | `!ifdef OUTFILE` para CI/override |
+
+`scripts/build_installer.py` gera o instalador e falha com instrução acionável:
+
+```
+python scripts/build_installer.py
+ERRO: makensis (NSIS 3) não encontrado.
+Instale com: winget install NSIS.NSIS   (ou choco install nsis)
+exit=4
+```
+
+Dry-run (sem NSIS) reporta versão e ferramenta: `versão: 1.0.0 (VIProductVersion 1.0.0.0) · makensis: AUSENTE`.
+16 testes de contrato (`tests/test_installer.py`) cobrem script e build script, incluindo
+os códigos de saída 3/4/5. `scripts/` passou a ser lintado no CI.
+
+## Cobertura dos módulos novos (medida, não estimada)
+
+| Módulo | Cobertura |
+|---|---|
+| `execution_policy.py` | **100%** (era 82% antes dos testes de erro) |
+| `supervisor.py` | 94% |
+| `runtime.py` | 93% |
+| `agent_jobs.py` | 92% |
+| `adapters/process_runner.py` | 90% |
+| total do pacote | 75% (inclui módulos legados sem teste unitário) |
+
 ## F8/G7 — artefato empacotado verificado
 
 | Checagem | Resultado |

@@ -1,6 +1,6 @@
 ; AI Bridge — instalador Windows (NSIS 3 / Modern UI 2)
-; Build: makensis installer\ai-bridge.nsi  (a partir da raiz do repositório)
-; Requer dist\AI-Bridge.exe gerado por `pyinstaller build.spec`.
+; Build: python scripts\build_installer.py  (lê a versão de ai_bridge/version.py)
+; Requer dist\AI-Bridge.exe gerado por `pyinstaller build.spec` e NSIS 3 instalado.
 
 Unicode true
 !include "MUI2.nsh"
@@ -8,7 +8,13 @@ Unicode true
 
 !define APP_NAME "AI Bridge"
 !define APP_EXE "AI-Bridge.exe"
-!define APP_VERSION "latest"
+; APP_VERSION e APP_VERSION4 são passados pelo build script (nunca fixos aqui).
+!ifndef APP_VERSION
+  !error "Defina APP_VERSION: makensis -DAPP_VERSION=1.0.0 installer\ai-bridge.nsi"
+!endif
+!ifndef APP_VERSION4
+  !define APP_VERSION4 "${APP_VERSION}.0"
+!endif
 !define APP_PUBLISHER "DZ23"
 !define APP_URL "https://github.com/LMPrado-DZ23/ai-bridge"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIBridge"
@@ -18,11 +24,25 @@ Name "${APP_NAME}"
 !ifndef ROOT
   !define ROOT "${__FILEDIR__}\.."
 !endif
-OutFile "${ROOT}\dist\AI-Bridge-Setup.exe"
+!ifdef OUTFILE
+  OutFile "${OUTFILE}"
+!else
+  OutFile "${ROOT}\dist\AI-Bridge-Setup.exe"
+!endif
 InstallDir "$LOCALAPPDATA\Programs\AI Bridge"
 InstallDirRegKey HKCU "Software\AI Bridge" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+; Instalação por usuário: atalhos e registro em HKCU, não em all-users.
+SetShellVarContext current
+
+VIProductVersion "${APP_VERSION4}"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
+VIAddVersionKey "FileDescription" "Instalador do AI Bridge"
+VIAddVersionKey "FileVersion" "${APP_VERSION4}"
+VIAddVersionKey "LegalCopyright" "${APP_PUBLISHER}"
 
 ; ── Páginas ────────────────────────────────────────────────────────────────
 !define MUI_ABORTWARNING
@@ -84,6 +104,7 @@ SectionEnd
 
 ; ── Desinstalação ──────────────────────────────────────────────────────────
 Section "Uninstall"
+  SetShellVarContext current
   Delete "$DESKTOP\AI Bridge.lnk"
   Delete "$SMPROGRAMS\AI Bridge\AI Bridge.lnk"
   Delete "$SMPROGRAMS\AI Bridge\AI Bridge (bandeja).lnk"

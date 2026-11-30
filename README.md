@@ -105,6 +105,19 @@ ai-bridge jobs cancel <id>        # pede cancelamento
 Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado ·
 `4` bloqueado por política. A saída é sempre UTF-8 e nunca contém credenciais.
 
+## Instalador (Windows)
+
+```powershell
+pyinstaller build.spec                 # gera dist/AI-Bridge.exe
+python scripts/build_installer.py      # gera dist/AI-Bridge-Setup.exe
+```
+
+Requer **NSIS 3** (`winget install NSIS.NSIS`). Sem ele, o script termina com
+`exit 4` e a instrução de instalação — nunca gera artefato pela metade.
+Instalação por usuário (`%LOCALAPPDATA%\Programs`), atalhos no Menu Iniciar,
+desinstalador e autostart opcional; as configurações em `~/.ai-bridge` são
+preservadas na desinstalação.
+
 ## MCP (opcional)
 
 O AI Bridge pode ser consumido por qualquer cliente MCP via **stdio**:

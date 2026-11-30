@@ -239,3 +239,85 @@ def test_submitted_job_is_actually_processed_by_the_singleton(tmp_path, monkeypa
         assert store.get(job)['state'] == 'succeeded'
     finally:
         runtime.shutdown()
+
+
+# ─── caminhos de erro do gate (cobertura de exceção) ───────────────────────
+
+def test_policy_file_that_is_not_an_object_is_disabled(tmp_path):
+    path = tmp_path / 'p.json'
+    path.write_text('[1, 2, 3]', encoding='utf-8')
+    policy = policy_mod.load_policy(path)
+    assert policy.allows() is False
+    assert 'formato inesperado' in policy.reason
+
+
+def test_invalid_numeric_fields_fall_back_with_warnings(tmp_path):
+    policy = policy_mod.load_policy(write_policy(
+        tmp_path, max_timeout_seconds='muito', max_output_bytes=None, max_concurrent='x'))
+    assert policy.max_timeout_seconds == 300
+    assert policy.max_output_bytes == 200_000
+    assert policy.max_concurrent == 1
+    assert len(policy.warnings) >= 3
+
+
+def test_policy_with_unreadable_bytes_is_disabled(tmp_path):
+    path = tmp_path / 'p.json'
+    path.write_bytes(b'\xff\xfe\x00invalido')
+    policy = policy_mod.load_policy(path)
+    assert policy.allows() is False
+    assert 'ilegível' in policy.reason
+
+
+def test_check_reports_expiry_explicitly(tmp_path):
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    policy = policy_mod.load_policy(write_policy(tmp_path, expires_at=yesterday))
+    ok, reason = policy_mod.check(policy, agent='codex', workspace=str(tmp_path),
+                                  timeout=10, max_output=10)
+    assert ok is False
+    assert 'expirada' in reason
+
+
+def test_check_rejects_a_workspace_that_does_not_exist(tmp_path):
+    policy = policy_mod.load_policy(write_policy(tmp_path))
+    ok, reason = policy_mod.check(policy, agent='codex',
+                                  workspace=str(tmp_path / 'fantasma'),
+                                  timeout=10, max_output=10)
+    assert ok is False
+    assert 'inacessível' in reason
+
+
+def test_check_skips_a_root_that_cannot_be_resolved(tmp_path):
+    policy = policy_mod.load_policy(write_policy(
+        tmp_path, workspace_roots=[str(tmp_path / 'sumiu')]))
+    ok, reason = policy_mod.check(policy, agent='codex', workspace=str(tmp_path),
+                                  timeout=10, max_output=10)
+    assert ok is False
+    assert 'fora das raízes' in reason
+
+
+def test_check_without_roots_is_refused(tmp_path):
+    policy = policy_mod.load_policy(write_policy(tmp_path, workspace_roots=[]))
+    ok, reason = policy_mod.check(policy, agent='codex', workspace=str(tmp_path),
+                                  timeout=10, max_output=10)
+    assert ok is False
+    assert 'sem raiz' in reason or 'nenhuma raiz' in reason
+
+
+def test_malformed_expiry_date_does_not_allow(tmp_path):
+    """Data inválida não deve liberar nada (falha fechada)."""
+    policy = policy_mod.load_policy(write_policy(tmp_path, expires_at='31/12/2026'))
+    assert policy.expired() is True
+    assert policy.allows() is False
+
+
+def test_commonpath_error_counts_as_outside(tmp_path, monkeypatch):
+    """Unidades diferentes no Windows fazem commonpath levantar; não pode liberar."""
+    import os as _os
+
+    policy = policy_mod.load_policy(write_policy(tmp_path))
+    monkeypatch.setattr(_os.path, 'commonpath',
+                        lambda paths: (_ for _ in ()).throw(ValueError('drives')))
+    ok, reason = policy_mod.check(policy, agent='codex', workspace=str(tmp_path),
+                                  timeout=10, max_output=10)
+    assert ok is False
+    assert 'fora das raízes' in reason

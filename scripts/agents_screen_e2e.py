@@ -92,7 +92,6 @@ def run(out_path: Path) -> int:
         finally:
             threading.Timer(0.6, window.destroy).start()
 
-    import threading  # noqa: F401  (garante o Timer mesmo em import tardio)
 
     window.events.loaded += loaded
     webview.start()

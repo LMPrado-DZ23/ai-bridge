@@ -32,7 +32,7 @@ Job Object nativo no Windows (hoje `taskkill /T`), estratégia segura para
 | F5 | Context exchange portátil, review adversarial, consensus, DAG de workflows |
 | F6 | UX3: workflows/consenso, MCP manager, plugins oficiais quando existirem |
 | F7 | Gateway: ampliar provedores por interface oficial, circuit breaker, rate limit |
-| F8 | Distribuição: builds por SO, instalador, upgrade/uninstall, SBOM |
+| F8 (parcial: instalador validado, falta build com NSIS) | Distribuição: builds por SO, instalador, upgrade/uninstall, SBOM |
 | F9 | Auditoria final, documentação, release candidate |
 
 ## Regras permanentes
