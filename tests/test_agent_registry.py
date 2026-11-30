@@ -434,3 +434,18 @@ def test_describe_without_hint_still_reports_not_found():
     spec = agent_registry.AgentSpec(id='x', label='X', description='', binaries=('x',))
     entry = agent_registry._describe(spec, which=lambda name: None, probe=_no_probe)
     assert entry['state'] == 'not_found'
+
+
+def test_runtimes_and_editors_are_not_treated_as_agents(tmp_path, monkeypatch):
+    """Ollama, LM Studio, Zed e o editor Cursor não são agentes de código."""
+    for name in ('ollama.exe', 'lmstudio.exe', 'zed.exe', 'cursor.exe', 'kimi.exe'):
+        (tmp_path / name).write_bytes(b'')
+    monkeypatch.setenv('AI_BRIDGE_AGENT_SCAN_DIRS', str(tmp_path))
+    monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '1')
+    monkeypatch.setattr(agent_registry, '_SCAN_CACHE', {'at': 0.0, 'specs': []})
+    ids = [spec.id for spec in agent_registry.effective_specs()]
+    assert 'kimi' in ids
+    # 'cursor' existe como spec curada (Cursor CLI); o que não pode entrar é o
+    # executável do editor nem runtimes de modelo.
+    for noise in ('ollama', 'lmstudio', 'zed'):
+        assert noise not in ids, noise

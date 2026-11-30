@@ -222,3 +222,22 @@ Resultado: **Kimi Code 2.8.1 detectado**, e nesta máquina o app passou a encont
 **10** agentes: codex 0.172.0, claude 2.1.332, copilot 1.0.117, gemini 0.71.1,
 opencode 1.19.6, aider 0.86.2, qwen 0.29.1, rea-agents 6.10.1, Mistral Vibe 3.1.5 e
 Kimi Code 2.8.1.
+
+### Falsos positivos excluídos do léxico (2026-11-30)
+
+Varredura completa no perfil do usuário (23 candidatos) mostrou o risco de a
+descoberta automática chamar de "agente" o que é runtime ou editor:
+
+| Nome | O que é | Decisão |
+|---|---|---|
+| `ollama` | servidor local de modelos | fora do léxico |
+| `lmstudio` | app de modelos | fora do léxico |
+| `zed`, `cursor` (editor), `vscode` | editores | fora do léxico |
+| `llm` | CLI de prompt, não de código | fora do léxico |
+| `codex-command-runner`, `codex-chrome-native-host`, `codex-windows-sandbox-setup`, `aider-install`, `vibe-acp`, `vibe-app-server`, `cursor-tunnel` | auxiliares de outro programa | fora pelo filtro de auxiliares |
+
+`cursor` continua no catálogo como **spec curada** (Cursor CLI, binários `cursor-agent`
+/ `cursor`): o que não entra é o executável do editor, que abre arquivos e não é agente.
+
+Estado: 19 specs curadas, **10 encontradas** nesta máquina, 0 automáticas — todo
+binário detectado já tinha spec. O mecanismo automático fica para o que vier depois.

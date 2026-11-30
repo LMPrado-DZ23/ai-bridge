@@ -228,14 +228,18 @@ AUTOSCAN_TTL_SECONDS = 3600.0
 AUTOSCAN_MAX = 20
 _AGENT_HINTS = re.compile(
     r'(?:^|[-_.])(agent|aider|cline|roo|kilo|bolt|devin|goose|crush|plandex|smol|'
-    r'chatgpt|tongyi|qwen|kimi|moonshot|deepseek|mistral|vibe|ollama|tabby|cody|'
-    r'continue|cn|gemini|copilot|opencode|amp|qoder|windsurf|zed|grok|codex|claude|'
-    r'cursor|llm|gpt)(?:$|[-_.])', re.IGNORECASE)
+    r'chatgpt|tongyi|qwen|kimi|moonshot|deepseek|mistral|vibe|tabby|cody|'
+    r'continue|gemini|copilot|opencode|amp|qoder|windsurf|zed|grok|codex|claude|'
+    r'cursor|gpt)(?:$|[-_.])', re.IGNORECASE)
 # Programas que casam com o léxico mas não são agentes de código.
 _NON_AGENT = {
     'playwright', 'playwright-mcp', 'desktop-commander', 'add-skill', 'remove',
     'setup', 'skills', 'boardui', 'rea', 'npm', 'npx', 'node', 'python', 'git',
     'code', 'cursor-setup', 'agent-browser', 'chatgpt-desktop', 'llm',
+    # Runtimes de modelo e editores NÃO são agentes de código: rodá-los como se
+    # fossem daria "agente" com saída incompreensível.
+    'ollama', 'lmstudio', 'lm-studio', 'jan', 'gpt4all', 'llamacpp', 'llama-server',
+    'cursor', 'zed', 'vscode', 'code-insiders',
 }
 # Auxiliares que acompanham um agente e não são agentes: o pacote do Codex instala
 # `codex-chrome-native-host` e `codex-core-command-runner`, que a varredura pegava
