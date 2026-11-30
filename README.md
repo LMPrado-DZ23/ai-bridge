@@ -42,6 +42,13 @@ Outros clientes ─────────────(OpenAI Chat)────
 
 ## Recursos
 
+- **Provedor em um clique, sem chave**: se você já entrou com `codex` ou `claude`,
+  a tela inicial oferece "usar um login que já existe". O provedor nasce com os
+  modelos que a própria CLI conhece (12 do Codex, vindos do `models_cache.json`;
+  25 do Claude, lidos do binário instalado) e a credencial vem do seu login
+- **Diagnóstico antes de tentar**: cada provedor mostra credencial
+  (válida/expirada/ausente), validade e a URL exata do request — na tela e em
+  `ai-bridge providers check`. Nenhuma chamada de inferência é feita para isso
 - **Autenticação em três modos por provedor**
   - API key no keyring do sistema (nunca em arquivo)
   - variável de ambiente (`env_key`, estilo DeepSeek Harness)
@@ -188,6 +195,10 @@ ai-bridge jobs status <id>        # estado de um job
 ai-bridge jobs result <id>        # resultado (a saída não é persistida por padrão)
 ai-bridge jobs cancel <id>        # pede cancelamento
 ai-bridge jobs prune --older-than 30 --dry-run   # limpeza de jobs concluídos
+ai-bridge providers check                 # credencial, validade e URL do request
+ai-bridge providers check codex --json    # um provedor, formato de script
+ai-bridge config export --out backup.json # provedores e preferências (sem chaves)
+ai-bridge config import backup.json       # mescla, com backup do arquivo atual
 ```
 
 Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado ·

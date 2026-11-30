@@ -176,3 +176,17 @@ def test_readme_images_exist_and_are_current():
         assert path.is_file(), rel
         assert path.stat().st_size > 20_000, f'{rel} parece vazia'
         assert path.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n', rel
+
+
+def test_readme_documents_the_session_and_diagnostics_features():
+    """README precisa citar o que a UI entrega; recurso sem doc é recurso invisível."""
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    for term in ('login que já existe', 'providers check', 'config export',
+                 'credencial', 'URL exata'):
+        assert term in text, term
+
+
+def test_english_readme_mentions_the_same_shortcut():
+    text = (ROOT / 'README.en.md').read_text(encoding='utf-8')
+    assert 'existing login' in text
+    assert 'providers check' in text

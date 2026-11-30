@@ -30,6 +30,17 @@ If you download `AI-Bridge-Setup.exe` today you get the older build.
 Running the CLI from the GUI binary **does not work**: a windowed process has no
 reliable `stdout` (measured: `doctor --json` hung with exit -1 and zero bytes).
 
+## Provider from an existing login (no API key)
+
+If you already signed in with `codex` or `claude`, the home screen offers
+"use a login that already exists". The provider is created with the models the CLI
+itself knows (Codex: 12 slugs from `models_cache.json`; Claude: read from the
+installed binary), and the credential comes from that login.
+
+Each provider also shows its credential state (valid/expired/missing), expiry and the
+exact request URL — on screen and via `ai-bridge providers check` — without any
+inference call.
+
 ## What it is
 
 A desktop app (Python + pywebview) that runs an HTTP proxy on `127.0.0.1` and
