@@ -215,6 +215,14 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Revisão adversarial — quinta passada: roteamento e Responses (2026-11-29)
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 13 | item `reasoning`/`item_reference` virava mensagem `user` vazia enviada ao provedor | médio | só `type == "message"` produz turno |
+| 14 | provedores homônimos com destinos diferentes: o último vencia e o fallback podia ir ao host errado | **alto** | `RoutingError` explícito |
+| 15 | `max_attempts: "muitas"` levantava `ValueError` | baixo | cai para 1 tentativa |
+
 ## Revisão adversarial — quarta passada: config e tradução (2026-11-29)
 
 | # | Defeito | Sev. | Correção |

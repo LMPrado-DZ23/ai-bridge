@@ -55,6 +55,11 @@ def to_chat_request(data: dict, upstream_model: str, supports_reasoning: bool = 
                     "content": output,
                 })
                 continue
+            # Itens sem conteúdo de conversa (reasoning, item_reference,
+            # web_search_call...) não podem virar turno: sem este corte eles
+            # caíam no ramo abaixo e injetavam uma mensagem `user` vazia.
+            if kind != "message":
+                continue
             role = item.get("role", "user")
             # Several OpenAI-compatible upstreams (including DeepSeek) reject
             # the Responses API's "developer" role. Preserve its priority by

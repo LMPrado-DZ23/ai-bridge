@@ -7,6 +7,8 @@ except ModuleNotFoundError:  # Python 3.10
 
 from ai_bridge import codex, config, responses_api
 
+import pytest
+
 
 def test_codex_connect_and_disconnect_preserve_existing_provider(tmp_path, monkeypatch):
     codex_dir = tmp_path / ".codex"
@@ -244,3 +246,53 @@ def test_responses_developer_role_is_mapped_to_supported_system_role():
         {"role": "system", "content": "Follow the user's instruction."},
         {"role": "user", "content": "hello"},
     ]
+
+
+# ─── itens sem conteúdo de conversa (revisão adversarial) ──────────────────
+
+def test_reasoning_item_does_not_become_an_empty_user_turn():
+    """O Codex reenvia itens `reasoning`; eles não são turno de conversa."""
+    request = responses_api.to_chat_request({
+        'input': [
+            {'type': 'reasoning', 'id': 'rs_1', 'summary': []},
+            {'type': 'message', 'role': 'user',
+             'content': [{'type': 'input_text', 'text': 'olá'}]},
+        ],
+    }, 'modelo')
+    roles = [(m['role'], m['content']) for m in request['messages']]
+    assert roles == [('user', 'olá')]
+
+
+def test_unknown_item_type_is_skipped_not_turned_into_a_message():
+    request = responses_api.to_chat_request({
+        'input': [
+            {'type': 'item_reference', 'id': 'ref_1'},
+            {'type': 'message', 'role': 'user',
+             'content': [{'type': 'input_text', 'text': 'ok'}]},
+        ],
+    }, 'modelo')
+    assert [m['role'] for m in request['messages']] == ['user']
+
+
+def test_reasoning_between_call_and_output_keeps_the_pair_together():
+    request = responses_api.to_chat_request({
+        'input': [
+            {'type': 'function_call', 'call_id': 'c1', 'name': 'buscar',
+             'arguments': '{"q": "x"}'},
+            {'type': 'reasoning', 'id': 'rs_2', 'summary': []},
+            {'type': 'function_call_output', 'call_id': 'c1', 'output': 'achado'},
+        ],
+    }, 'modelo')
+    messages = request['messages']
+    assert messages[0]['role'] == 'assistant'
+    assert messages[0]['tool_calls'][0]['id'] == 'c1'
+    assert messages[1] == {'role': 'tool', 'tool_call_id': 'c1', 'content': 'achado'}
+    assert len(messages) == 2
+
+
+def test_image_input_raises_a_clear_error_instead_of_sending_garbage():
+    with pytest.raises(ValueError, match='imagens'):
+        responses_api.to_chat_request({
+            'input': [{'type': 'message', 'role': 'user', 'content': [
+                {'type': 'input_image', 'image_url': 'data:...'}]}],
+        }, 'modelo')
