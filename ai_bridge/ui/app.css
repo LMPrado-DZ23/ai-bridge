@@ -73,7 +73,18 @@ button { font-family: inherit; }
 .ab-sidebar__brandtext strong { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
 .ab-sidebar__brandtext span { font-size: 11px; color: var(--faint); }
 
-.ab-nav { display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1; overflow: hidden; }
+.ab-nav {
+      display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1;
+      /* Rola em vez de cortar: em janela baixa as últimas seções ficavam
+         inacessíveis (medido: 44 px de conteúdo fora da caixa). */
+      overflow-y: auto; overflow-x: hidden; padding-right: 2px;
+      scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+    .ab-nav::-webkit-scrollbar { width: 8px; }
+    .ab-nav::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16); border-radius: 999px;
+    }
+    .ab-nav::-webkit-scrollbar-track { background: transparent; }
 .ab-nav__group { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 .ab-nav__group--grow { flex: 1; overflow-y: auto; padding-right: 2px; }
 .ab-nav__title {
@@ -509,3 +520,9 @@ select.ab-input { appearance: none; background-image: linear-gradient(45deg, tra
 .ab-events__status { text-align: right; color: var(--ok); }
 .ab-events__status.is-error { color: var(--danger); }
 .ab-events__ms { text-align: right; color: var(--faint); }
+
+/* Modo navegador: a janela é do navegador, então os controles próprios de janela
+   ficam escondidos em vez de existirem como botões que não fazem nada. */
+.ab-browser .ab-winbtn,
+.ab-browser #ab-resize-grip { display: none !important; }
+.ab-browser .ab-titlebar { cursor: default; }

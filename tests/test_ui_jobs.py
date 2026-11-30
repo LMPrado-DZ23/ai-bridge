@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'ai_bridge' / 'ui'
 HTML = (UI / 'index.html').read_text(encoding='utf-8')
 JS = (UI / 'app.js').read_text(encoding='utf-8')
+CSS = (UI / 'app.css').read_text(encoding='utf-8')
 
 
 def _body(function: str) -> str:
@@ -272,3 +273,18 @@ def test_http_transport_needs_the_injected_token():
 def test_http_transport_is_installed_only_without_pywebview():
     assert 'window.pywebview = { api: _httpApi() }' in JS
     assert '!(window.pywebview && window.pywebview.api)' in JS
+
+
+def test_browser_mode_hides_native_window_controls():
+    """Controle de janela que não faz nada é UI morta: esconder no navegador."""
+    assert "ab-browser" in JS
+    assert "ab-browser .ab-winbtn" in CSS
+    assert "ab-browser #ab-resize-grip" in CSS
+
+
+def test_sidebar_nav_scrolls_instead_of_clipping():
+    """Janela baixa cortava as últimas seções: rolar é obrigatório."""
+    rule = re.search(r'\.ab-nav \{[^}]+\}', CSS, re.S)
+    assert rule, 'regra .ab-nav ausente'
+    assert 'overflow-y: auto' in rule.group(0)
+    assert 'overflow: hidden' not in rule.group(0)

@@ -1703,6 +1703,10 @@ let _booted = false;
 async function boot() {
   if (_booted) return;
   _booted = true;
+  if (window.__BRIDGE_BROWSER__) {
+    // Sem moldura própria: esconde minimizar/bandeja/fechar/redimensionar.
+    document.documentElement.classList.add('ab-browser');
+  }
   wireControls();
   await refresh();
   go('home');
