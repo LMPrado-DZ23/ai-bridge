@@ -260,6 +260,16 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version) -> d
     entry['version_status'] = result['status']
     entry['version'] = result['version'] or None
     entry['version_detail'] = result['detail']
+    if result['status'] == 'unexpected' or (
+            result['status'] == 'error'
+            and str(result.get('detail', '')).endswith('127')):
+        # O comando existe mas não executa: launcher avisando que a CLI não está
+        # instalada (caso real do `copilot`, que sai com 127 e escreve em stderr).
+        # Dizer "discovered" faria a tela oferecer um agente que não roda.
+        entry['installed'] = False
+        entry['state'] = 'unavailable'
+        entry['version'] = None
+        entry['version_detail'] = result['detail'] or 'o comando existe, mas não executa'
     return entry
 
 

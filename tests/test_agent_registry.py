@@ -272,3 +272,34 @@ def test_hostile_reason_cannot_promote_an_agent_to_executable():
     assert entry['path'] == hostile_path      # data, not a command
     assert entry['execution']['enabled'] is False
     assert payload['counts']['executable'] == 0
+
+
+def test_launcher_stub_is_not_reported_as_installed():
+    """`copilot --version` avisa que a CLI não existe: não pode virar discovered."""
+    from ai_bridge import agent_registry
+
+    spec = next(s for s in agent_registry.SPECS if s.id == 'copilot')
+
+    def fake_which(name):
+        return '/usr/local/bin/copilot'
+
+    def fake_probe(executable, args):
+        return {'status': 'unexpected', 'version': '',
+                'detail': 'GitHub Copilot CLI was not found. Run copilot to install it.'}
+
+    entry = agent_registry._describe(spec, which=fake_which, probe=fake_probe)
+    assert entry['state'] == 'unavailable'
+    assert entry['installed'] is False
+    assert 'not found' in entry['version_detail']
+
+
+def test_working_cli_stays_discovered():
+    from ai_bridge import agent_registry
+
+    spec = next(s for s in agent_registry.SPECS if s.id == 'copilot')
+
+    entry = agent_registry._describe(
+        spec, which=lambda name: '/usr/local/bin/copilot',
+        probe=lambda exe, args: {'status': 'ok', 'version': '1.2.3', 'detail': ''})
+    assert entry['state'] == 'discovered'
+    assert entry['installed'] is True
