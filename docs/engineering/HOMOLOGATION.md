@@ -160,3 +160,32 @@ no corpo.
 
 Limites: os dublês não reproduzem TLS, rate-limit real, `Retry-After` nem erros de
 provedor específico; a ordem de candidatos foi exercitada com `priority` explícita.
+
+## Matriz de erros do proxy (2026-11-30)
+
+Requisições inválidas enviadas por HTTP real ao proxy em execução, verificando
+status e se o corpo vaza traceback.
+
+| Caso | HTTP | Corpo |
+|---|---|---|
+| JSON inválido | **400** | `invalid_request_error`: "corpo da requisição deve ser um objeto JSON" |
+| Corpo vazio | **400** | idem |
+| `messages` ausente | **400** | "messages é obrigatório" (OpenAI: `code: invalid_request`) |
+| `input` ausente (`/v1/responses`) | **400** | "input é obrigatório" |
+| `model` ausente ou desconhecido | 404 | "Model not found in AI Bridge: …" |
+| Provedor Anthropic na rota OpenAI | 501 | "Este provedor fala Anthropic Messages; use /v1/messages." — **intencional**, é erro de configuração do cliente |
+| `GET` em rota `POST` | 405 | página padrão do Flask |
+| Rota inexistente | 404 | página padrão do Flask |
+| Corpo > 32 MiB | 413 | "corpo acima de 33554432 bytes" |
+| `Origin` estrangeira | 403 | "origem não autorizada" |
+
+Nenhum caso devolveu 500 nem vazou traceback.
+
+**Defeitos encontrados e corrigidos**: JSON inválido e corpo vazio caíam em `{}` e
+devolviam **404 "Model not found in AI Bridge: "** (nome vazio) — mensagem enganosa,
+que manda quem depura para o lado errado. E requisição **sem o campo `messages`** era
+repassada ao provedor e voltava 200. Ambos agora são 400 com mensagem própria.
+
+Decisão registrada: `messages: []` (lista vazia) **não** é barrada na borda — segue
+para o provedor, que responde 400. Validar conteúdo aqui quebraria 14 testes que
+usam lista vazia como atalho e não é o papel do proxy substituir a API do destino.

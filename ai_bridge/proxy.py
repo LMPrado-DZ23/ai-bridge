@@ -455,9 +455,44 @@ def oauth_callback():
 
 
 
+
+def _invalid_request(protocol: str, message: str, code: str = 'invalid_request'):
+    """400 no formato de erro do protocolo do cliente.
+
+    Antes, JSON inválido caía em `{}` e virava "Model not found" (404) com o nome
+    do modelo vazio: mensagem enganosa, que manda quem depura para o lado errado.
+    """
+    if protocol == 'anthropic':
+        return jsonify({
+            'type': 'error',
+            'error': {'type': 'invalid_request_error', 'message': message},
+        }), 400
+    return jsonify({
+        'error': {'message': message, 'type': 'invalid_request_error', 'code': code},
+    }), 400
+
+
+def _require_object(protocol: str):
+    """Devolve (data, resposta_de_erro). Só dict com `messages` (ou `input`) passa."""
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return None, _invalid_request(protocol, 'corpo da requisição deve ser um objeto JSON')
+    if protocol == 'responses':
+        if 'input' not in data and 'messages' not in data:
+            return None, _invalid_request(protocol, 'input é obrigatório')
+        return data, None
+    # Presença do campo, não conteúdo: lista vazia segue para o provedor, que é quem
+    # decide (a API real responde 400). O defeito era o campo AUSENTE virar 200.
+    if 'messages' not in data or data['messages'] is None:
+        return None, _invalid_request(protocol, 'messages é obrigatório')
+    return data, None
+
+
 @app.route('/v1/messages', methods=['POST'])
 def messages():
-    data = request.get_json(force=True, silent=True) or {}
+    data, error = _require_object('anthropic')
+    if error is not None:
+        return error
     model = data.get('model', '')
 
     provider, _actual_model = _select_target(model, _explicit_provider())
@@ -628,7 +663,10 @@ def codex_models():
 def responses():
     """Responses API adapter used by Codex; upstream remains OpenAI Chat Completions."""
     from . import responses_api
-    data = request.get_json(force=True, silent=True) or {}
+
+    data, error = _require_object('responses')
+    if error is not None:
+        return error
     model = str(data.get('model', ''))
     provider, _actual_model = _select_target(model, _explicit_provider())
     if provider is None:
@@ -705,7 +743,9 @@ def responses():
 @app.route('/v1/chat/completions', methods=['POST'])
 def chat_completions():
     """OpenAI-compatible endpoint — for Codex, Cursor and other OpenAI clients."""
-    data = request.get_json(force=True, silent=True) or {}
+    data, error = _require_object('openai')
+    if error is not None:
+        return error
     model = data.get('model', '')
 
     provider, _actual_model = _select_target(model, _explicit_provider())

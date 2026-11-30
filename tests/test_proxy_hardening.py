@@ -251,7 +251,8 @@ def test_openai_client_against_an_anthropic_provider_gets_a_clear_refusal(monkey
     monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
         headers={}, base_url='https://api.anthropic.com', protocol='anthropic'))
     response = _client().post('/v1/chat/completions',
-                              data=json.dumps({'model': 'm', 'messages': []}),
+                              data=json.dumps({'model': 'm',
+                                               'messages': [{'role': 'user', 'content': 'oi'}]}),
                               content_type='application/json')
     assert response.status_code == 501
     assert '/messages' in response.get_json()['error']['message']
@@ -286,7 +287,8 @@ def test_stream_always_ends_with_done(monkeypatch):
 
     monkeypatch.setattr(proxy.httpx, 'stream', lambda *a, **k: FakeStream())
     response = _client().post('/v1/chat/completions',
-                              data=json.dumps({'model': 'm', 'messages': [], 'stream': True}),
+                              data=json.dumps({'model': 'm', 'stream': True,
+                                               'messages': [{'role': 'user', 'content': 'oi'}]}),
                               content_type='application/json')
     body = response.get_data(as_text=True)
     assert body.rstrip().endswith('data: [DONE]'), body[-120:]
@@ -324,8 +326,8 @@ def test_midstream_protocol_error_still_signals_the_client(monkeypatch):
 
     monkeypatch.setattr(proxy.httpx, 'stream', lambda *a, **k: FakeStream())
     response = _client().post('/v1/messages',
-                              data=json.dumps({'model': 'm', 'messages': [],
-                                               'stream': True}),
+                              data=json.dumps({'model': 'm', 'stream': True,
+                                               'messages': [{'role': 'user', 'content': 'oi'}]}),
                               content_type='application/json')
     body = response.get_data(as_text=True)
     assert 'event: message_start' in body
@@ -375,3 +377,40 @@ def test_logs_do_not_carry_credentials(monkeypatch, caplog):
             content_type='application/json').get_data()
 
     assert 'sk-ant-SEGREDO1234567890ABCDEF' not in caplog.text
+
+
+# ── Validação de entrada: erro do cliente não pode virar "Model not found" ──
+
+def _post_json(client, path, payload):
+    return client.post(path, data=payload, headers={'Content-Type': 'application/json'})
+
+
+def test_malformed_json_is_400_not_model_not_found(client):
+    response = _post_json(client, '/v1/messages', '{isso nao e json')
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body['error']['type'] == 'invalid_request_error'
+    assert 'JSON' in body['error']['message']
+
+
+def test_empty_body_is_400(client):
+    assert _post_json(client, '/v1/messages', '').status_code == 400
+    assert _post_json(client, '/v1/chat/completions', '').status_code == 400
+
+
+def test_missing_messages_field_is_400_on_both_client_protocols(client):
+    """Campo ausente virava 200 e era repassado ao provedor. Lista vazia passa:
+    quem decide é a API do destino (que responde 400)."""
+    anthropic = client.post('/v1/messages', json={'model': 'x', 'max_tokens': 8})
+    openai = client.post('/v1/chat/completions', json={'model': 'x'})
+    assert anthropic.status_code == 400 and openai.status_code == 400
+    assert 'messages' in anthropic.get_json()['error']['message']
+    assert openai.get_json()['error']['code'] == 'invalid_request'
+    # Lista vazia é aceita na borda (não é 400 de validação nossa).
+    assert client.post('/v1/messages', json={'model': 'x', 'messages': []}).status_code != 400
+
+
+def test_responses_requires_input(client):
+    response = client.post('/v1/responses', json={'model': 'x'})
+    assert response.status_code == 400
+    assert 'input' in response.get_json()['error']['message']
