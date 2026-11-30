@@ -280,3 +280,75 @@ def test_review_check_markdown_output(db, tmp_path):
     assert result.returncode == 0
     assert '## Revisão' in result.stdout
     assert 'ajustar' in result.stdout
+
+
+# ─── consenso adversarial (F5) ────────────────────────────────────────────
+
+def _opinions_file(tmp_path, opinions):
+    target = tmp_path / 'opinions.json'
+    target.write_text(json.dumps(opinions), encoding='utf-8')
+    return target
+
+
+def _opinion(reviewer, verdict='approve', findings=()):
+    return {'reviewer': reviewer, 'verdict': verdict, 'confidence': 0.8,
+            'findings': list(findings)}
+
+
+def test_consensus_approved_exits_zero(db, tmp_path):
+    target = _opinions_file(tmp_path, [_opinion('a'), _opinion('b')])
+    result = run_cli('consensus', 'check', str(target), '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload['decision'] == 'approved'
+    assert payload['auto_merge'] is False
+
+
+def test_consensus_divergent_exits_blocked(db, tmp_path):
+    target = _opinions_file(tmp_path, [_opinion('a'), _opinion('b', 'reject')])
+    result = run_cli('consensus', 'check', str(target), '--json', db=db)
+    assert result.returncode == 4
+    assert json.loads(result.stdout)['decision'] == 'divergent'
+
+
+def test_consensus_rejected_exits_one(db, tmp_path):
+    target = _opinions_file(tmp_path, [_opinion('a', 'reject'), _opinion('b', 'reject')])
+    assert run_cli('consensus', 'check', str(target), '--json', db=db).returncode == 1
+
+
+def test_consensus_insufficient_exits_blocked(db, tmp_path):
+    target = _opinions_file(tmp_path, [_opinion('a')])
+    result = run_cli('consensus', 'check', str(target), '--json', db=db)
+    assert result.returncode == 4
+    assert json.loads(result.stdout)['decision'] == 'insufficient'
+
+
+def test_consensus_critical_finding_rejects_against_unanimous_approval(db, tmp_path):
+    critical = {'severity': 'critical', 'file': 'app.py', 'line': 1, 'evidence': 'x'}
+    target = _opinions_file(tmp_path, [
+        _opinion('a', findings=[critical]), _opinion('b')])
+    result = run_cli('consensus', 'check', str(target), '--json', db=db)
+    assert result.returncode == 1
+    assert json.loads(result.stdout)['decision'] == 'rejected'
+
+
+def test_consensus_markdown_has_single_top_heading(db, tmp_path):
+    target = _opinions_file(tmp_path, [
+        _opinion('a', findings=[{'severity': 'low', 'file': 'app.py', 'line': 1,
+                                 'evidence': 'x'}]),
+        _opinion('b')])
+    result = run_cli('consensus', 'check', str(target), '--markdown', db=db)
+    assert result.returncode == 0
+    assert result.stdout.count('## Consenso') == 1
+    assert '## Revisão' not in result.stdout
+
+
+def test_consensus_duplicate_reviewer_is_refused(db, tmp_path):
+    target = _opinions_file(tmp_path, [_opinion('a'), _opinion('a', 'reject')])
+    result = run_cli('consensus', 'check', str(target), '--json', db=db)
+    assert result.returncode == 1
+    assert 'duplicado' in json.loads(result.stdout)['error']
+
+
+def test_consensus_missing_file_exits_3(db, tmp_path):
+    assert run_cli('consensus', 'check', str(tmp_path / 'x.json'), db=db).returncode == 3

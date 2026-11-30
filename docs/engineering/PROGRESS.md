@@ -219,6 +219,23 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F5 — fatia 3: consenso adversarial (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge.consensus/v1` com veredito, confiança, notas e findings por revisor | `tests/test_consensus.py` (36) |
+| Revisor duplicado recusado; consenso exige ≥2 independentes | `test_duplicate_reviewer_is_refused`, `test_single_reviewer_is_insufficient` |
+| Veredito dividido é `divergent` — maioria **não** aprova | `test_split_verdicts_are_divergent_not_approved` |
+| Achado crítico reprova mesmo com aprovação unânime | `test_critical_finding_rejects_even_with_unanimous_approval` |
+| Divergências nomeiam revisor e veredito; abstenção não gera divergência | testes dedicados |
+| Sem auto-merge: `auto_merge=false`, `requires_human_approval=true`, validação recusa o contrário | `test_merge_is_never_allowed`, `test_validate_result_rejects_bad_payloads` |
+| Findings de vários revisores mesclados e deduplicados com origem | `test_findings_from_all_reviewers_are_merged_with_origin` |
+| CLI `consensus check` com exit 0 (aprovado) / 1 (reprovado) / 4 (divergente ou insuficiente) | `tests/test_cli.py` (+9) |
+
+Demonstração real: dois revisores com vereditos opostos → `divergent`, exit **4**,
+relatório com `### Divergências` e os achados agregados de ambos.
+
 ## Ciclo C/F5 — fatia 2: revisão estruturada (2026-11-30)
 
 | Entrega | Evidência |

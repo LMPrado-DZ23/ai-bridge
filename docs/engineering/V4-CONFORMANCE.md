@@ -81,7 +81,7 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 6 | Delegar/orquestrar | **PASS** parcial: prévia + aprovação; execução depende de política/host |
 | 7 | Revisões | **PASS parcial** (F5, sem UI ainda): findings estruturados, dedup e verificação de linha via `ai-bridge review check` |
 | 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
-| 9 | Workflows/consenso | **NOT_IN_SCOPE** (F5, próxima fatia) |
+| 9 | Workflows/consenso | **PASS parcial**: consenso pronto (CLI `consensus check`); workflow DAG é a próxima fatia |
 | 10 | MCP (painel) | **NOT_IN_SCOPE**: servidor existe; painel de servidores é F6 |
 | 11 | Workspaces | **NOT_IN_SCOPE** (F5/F7) |
 | 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |
@@ -102,7 +102,10 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | Review com findings estruturados (severity, file, line, evidence, remediation, confidence) | **PASS** | `ai_bridge.review/v1` em `review.py`; sinônimos PT/EN normalizados |
 | Deduplicação de findings | **PASS** | impressão digital + similaridade (≥0,85, linhas a ≤2 de distância); mantém a maior gravidade/confiança e registra `merged_from` e origens |
 | Verificação de linhas e evidências | **PASS** | `verified` / `line_out_of_range` / `missing_file` / `escapes_workspace` / `unreadable` — nunca descarta |
-| Adversarial review independente | **NOT_RUN** | fatia seguinte |
+| Adversarial review independente | **PASS** | `ai_bridge.consensus/v1`: identifica revisores, recusa duplicado, exige ≥2 independentes |
+| Consenso com divergências e confiança | **PASS** | `divergences` nomeia pares e vereditos; `consensus_confidence` é a menor entre quem votou |
+| Maioria não substitui testes / achado crítico prevalece | **PASS** | veredito dividido é `divergent` (nunca aprovado); achado crítico reprova mesmo com aprovação unânime |
+| Sem auto-merge | **PASS** | `auto_merge` sempre `false`, `requires_human_approval` sempre `true`; `validate_result` recusa `auto_merge: true` |
 | Consenso e workflows (DAG) | **NOT_IN_SCOPE** | fatias seguintes |
 
 ## Requisitos de entrega

@@ -238,9 +238,9 @@ def counts(findings) -> dict:
             'unverified': sum(value for key, value in by_status.items() if key != 'verified')}
 
 
-def render(result: dict) -> str:
+def render(result: dict, *, heading: bool = True) -> str:
     """Markdown legível, com o estado da verificação por linha."""
-    lines = [f"## Revisão — {result.get('total', 0)} achado(s)", '']
+    lines = [f"## Revisão — {result.get('total', 0)} achado(s)", ''] if heading else ['']
     for finding in result.get('findings', []):
         label = SEVERITY_LABEL.get(finding['severity'], finding['severity'])
         status = finding.get('line_status', 'unchecked')

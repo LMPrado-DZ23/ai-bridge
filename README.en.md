@@ -69,6 +69,7 @@ ai-bridge mcp serve               # stdio MCP server (stdout is protocol only)
 ai-bridge handoff export --objective "review X" --out h.json   # redacted handoff
 ai-bridge handoff validate h.json
 ai-bridge review check findings.json --workspace . --fail-on high   # dedupe + line check
+ai-bridge consensus check opinions.json --markdown   # divergence and confidence
 ```
 
 ## Execution is opt-in

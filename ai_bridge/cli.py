@@ -311,6 +311,46 @@ def cmd_review_check(args) -> int:
     return EXIT_OK
 
 
+def cmd_consensus_check(args) -> int:
+    """Sintetiza opiniões independentes. Nunca aprova por maioria, nunca faz merge."""
+    from . import consensus
+
+    path = Path(args.file)
+    if not path.is_file():
+        _emit({'ok': False, 'error': 'arquivo não encontrado', 'file': str(path)},
+              args.json, [f'arquivo não encontrado: {path}'])
+        return EXIT_NOT_FOUND
+    try:
+        raw = json.loads(path.read_text(encoding='utf-8'))
+    except ValueError as exc:
+        _emit({'ok': False, 'error': f'JSON inválido: {exc}'}, args.json, [])
+        return EXIT_ERROR
+
+    opinions = raw.get('opinions') if isinstance(raw, dict) else raw
+    try:
+        result = consensus.synthesize(opinions, workspace=args.workspace)
+        consensus.validate_result(result)
+    except (consensus.ConsensusError, ValueError) as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [f'consenso inválido: {exc}'])
+        return EXIT_ERROR
+
+    if args.markdown:
+        print(consensus.render(result))
+    else:
+        _emit({'ok': True, 'decision': result['decision'], 'reason': result['reason'],
+               'auto_merge': result['auto_merge'], 'counts': result['counts'],
+               'divergences': len(result['divergences']),
+               'findings': len(result['findings']), 'consensus': result},
+              args.json,
+              [f"consenso: {result['decision']} — {result['reason']}"])
+
+    if result['decision'] == 'approved':
+        return EXIT_OK
+    if result['decision'] == 'rejected':
+        return EXIT_ERROR
+    return EXIT_BLOCKED          # divergent/insufficient: decisão humana
+
+
 def cmd_mcp_serve(args) -> int:
     from . import mcp_server
     return mcp_server.main([])
@@ -401,6 +441,16 @@ def build_parser() -> argparse.ArgumentParser:
                        help='sai com código 1 se houver achado nesta gravidade ou pior')
     check.add_argument('--json', action='store_true')
     check.set_defaults(func=cmd_review_check)
+
+    consensus_parser = sub.add_parser('consensus', help='consenso entre revisores')
+    consensus_sub = consensus_parser.add_subparsers(dest='consensus_command', required=True)
+    consensus_check = consensus_sub.add_parser('check', help='sintetiza opiniões independentes')
+    consensus_check.add_argument('file', help='JSON com a lista de opiniões')
+    consensus_check.add_argument('--workspace', default=None,
+                                 help='confere as linhas dos achados contra este diretório')
+    consensus_check.add_argument('--markdown', action='store_true')
+    consensus_check.add_argument('--json', action='store_true')
+    consensus_check.set_defaults(func=cmd_consensus_check)
 
     mcp = sub.add_parser('mcp', help='servidor MCP')
     mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)
