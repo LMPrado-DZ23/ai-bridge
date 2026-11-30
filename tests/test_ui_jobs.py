@@ -353,3 +353,10 @@ def test_providers_screen_shows_diagnostics():
     assert 'provider_diagnostics' in JS
     assert 'credencial: ' in JS
     assert 'ab-provider-item__diag' in JS
+
+
+def test_agents_screen_lists_only_installed_ones():
+    """A tela mostra o que existe na máquina; não uma lista fixa com ausentes."""
+    assert 'agent.installed' in JS
+    assert 'não estão instaladas nesta máquina' in JS
+    assert 'Verificados' in JS

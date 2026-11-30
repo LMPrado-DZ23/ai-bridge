@@ -575,14 +575,24 @@ async function renderAgents(force = false) {
     return;
   }
 
-  const agents = res.agents || [];
+  const all = res.agents || [];
   const counts = res.counts || {};
+  // A tela mostra o que EXISTE na máquina. A lista curada serve para reconhecer e
+  // nomear; agente não instalado não vira linha.
+  const agents = all.filter(agent => agent.installed);
+  const missing = all.length - agents.length;
   if (summary) {
     summary.innerHTML = [
-      ['Encontrados', counts.discovered || 0],
-      ['Indisponíveis', counts.unavailable || 0],
+      ['Encontrados', counts.discovered || agents.length],
       ['Executáveis', counts.executable || 0],
+      ['Verificados', all.length],
     ].map(([label, value]) => `<div class="ab-stat"><span>${escHtml(String(value))}</span> <small>${escHtml(label)}</small></div>`).join('');
+  }
+  const notFound = document.getElementById('agents-not-found');
+  if (notFound) {
+    notFound.textContent = missing
+      ? `${missing} CLI(s) conhecidas não estão instaladas nesta máquina e ficam fora da lista.`
+      : '';
   }
 
   const navCount = document.getElementById('agents-navcount');
@@ -593,7 +603,9 @@ async function renderAgents(force = false) {
   }
 
   if (agents.length === 0) {
-    list.innerHTML = '<div class="ab-empty">Nenhum agente conhecido nesta versão.</div>';
+    list.innerHTML = '<div class="ab-empty">Nenhuma CLI de agente encontrada nesta '
+      + 'máquina. Instale uma (codex, claude, gemini, aider, qwen, kimi…) e clique em '
+      + 'Atualizar.</div>';
     return;
   }
 
