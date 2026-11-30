@@ -403,9 +403,13 @@ function renderTarget(key) {
 
 // ── Render: Providers list ────────────────────────────────────────────────────
 
-function renderProviders() {
+async function renderProviders() {
   const container = document.getElementById('provider-list-screen');
   if (!container) return;
+  // Diagnóstico local: credencial, validade e URL do request por provedor.
+  const diag = await api('provider_diagnostics');
+  const info = {};
+  for (const row of (diag && diag.providers) || []) info[row.name] = row;
 
   const providers = _state.providers || [];
   if (providers.length === 0) {
@@ -416,6 +420,7 @@ function renderProviders() {
   container.innerHTML = providers.map(p => {
     const modelCount = (p.models || []).length;
     const auth = p.auth || { kind: 'api_key' };
+    const d = info[p.name] || null;
     const isOauth = auth.kind === 'oauth';
     const isCookie = auth.kind === 'cookie';
     const badge = isOauth
@@ -432,11 +437,22 @@ function renderProviders() {
       ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" data-login="${escHtml(p.name)}">Entrar</button>` : '';
     const reauthBtn = (isOauth && auth.connected)
       ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" data-reauth="${escHtml(p.name)}">Reautenticar</button>` : '';
+    // Diagnostico local: credencial, validade e URL do request.
+    const diagParts = [];
+    if (d) {
+      diagParts.push(`credencial: ${d.credential}`);
+      if (d.expires_at) diagParts.push(`expira ${d.expires_at}`);
+      if (d.request_url) diagParts.push(`POST ${d.request_url}`);
+    }
+    const diagLine = diagParts.length
+      ? `<div class="ab-provider-item__diag ab-hint">${escHtml(diagParts.join(' · '))}</div>` : '';
+
     return `<div class="ab-provider-item">
       <div class="ab-provider-item__icon">${initial}</div>
       <div class="ab-provider-item__info">
         <div class="ab-provider-item__name">${escHtml(p.name)} ${badge} ${session}</div>
         <div class="ab-provider-item__sub">${escHtml(meta)}</div>
+        ${diagLine}
       </div>
       <div class="ab-provider-item__actions">
         ${loginBtn}

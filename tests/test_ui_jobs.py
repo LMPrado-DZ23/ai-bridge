@@ -346,3 +346,10 @@ def test_session_card_explains_a_provider_without_models():
     """Provedor criado sem modelo não atende: a UI precisa dizer o próximo passo."""
     assert 'ainda sem modelos' in JS
     assert 'sem modelos. ${dica}' in JS
+
+
+def test_providers_screen_shows_diagnostics():
+    """A tela Provedores mostra credencial, validade e URL do request."""
+    assert 'provider_diagnostics' in JS
+    assert 'credencial: ' in JS
+    assert 'ab-provider-item__diag' in JS

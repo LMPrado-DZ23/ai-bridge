@@ -431,3 +431,21 @@ Verificado ao vivo: `create_provider_from_session('codex')` devolve `models: 12`
 Teste: o caso de sessão passou a fixar o catálogo com `monkeypatch` — antes ele lia o
 cache real da máquina e quebrava por ambiente, o mesmo tipo de dependência oculta que
 a política de execução já tinha exposto.
+
+## Diagnóstico visível na tela de Provedores (2026-11-30)
+
+`Bridge.provider_diagnostics()` alimenta uma linha por provedor, sem chamar a API de
+inferência. Verificado na UI com dois provedores OAuth:
+
+```
+codex   OAuth · codex ✓   https://chatgpt.com/backend-api/codex · 12 modelos
+        credencial: válida · expira 2026-12-09 09:55 · POST …/codex/responses
+claude  OAuth · claude ✓  https://api.anthropic.com/v1 · 1 modelo
+        credencial: válida · expira 2026-12-01 00:28 · POST …/v1/messages
+```
+
+Antes disso o usuário só descobria que a credencial estava vencida ao ver o request
+falhar. Agora a validade e a URL exata aparecem antes de qualquer tentativa.
+
+Limite: o diagnóstico lê a sessão e a configuração; não valida o token contra a API
+(para isso seria preciso uma chamada real).

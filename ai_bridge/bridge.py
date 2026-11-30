@@ -1156,6 +1156,55 @@ class Bridge:
             policy.reason or 'execução desativada: crie uma política de execução')
         return payload
 
+    def provider_diagnostics(self) -> dict:
+        """Situação de cada provedor sem chamar a API de inferência.
+
+        Responde, na própria tela, o que o `providers check` responde na CLI:
+        credencial válida/expirada/ausente, validade e URL do request.
+        """
+        import datetime as _dt
+
+        from . import oauth
+
+        rows = []
+        for provider in cfg.get_providers():
+            name = provider.get('name', '')
+            protocol = provider.get('protocol') or 'chat'
+            entry = {'name': name, 'protocol': protocol,
+                     'base_url': provider.get('base_url', ''),
+                     'models': len(provider.get('models') or []),
+                     'credential': 'ausente', 'expires_at': '', 'auth': 'api_key'}
+            if oauth.is_oauth(provider):
+                source_name = str((provider.get('auth') or {}).get('source', ''))
+                entry['auth'] = f'oauth:{source_name}'
+                try:
+                    token = oauth.get_source(source_name).load()
+                except Exception:  # noqa: BLE001
+                    token = None
+                if token is None:
+                    entry['credential'] = 'ausente'
+                elif getattr(token, 'expired', lambda: False)():
+                    entry['credential'] = 'expirada'
+                else:
+                    entry['credential'] = 'válida'
+                expires = getattr(token, 'expires_at', 0) or 0
+                if expires:
+                    entry['expires_at'] = _dt.datetime.fromtimestamp(
+                        expires).strftime('%Y-%m-%d %H:%M')
+            else:
+                key = cfg.get_api_key(name) or ''
+                env_key = provider.get('env_key') or ''
+                import os as _os
+                if key:
+                    entry['credential'] = 'chave no keyring'
+                elif env_key and _os.environ.get(str(env_key)):
+                    entry['credential'] = 'variável ' + str(env_key)
+            suffix = {'anthropic': '/messages', 'responses': '/responses'}.get(
+                protocol, '/chat/completions')
+            entry['request_url'] = str(provider.get('base_url') or '').rstrip('/') + suffix
+            rows.append(entry)
+        return {'ok': True, 'providers': rows}
+
     def detected_sessions(self) -> dict:
         """Sessões de CLI já existentes na máquina (sem ler nem expor tokens).
 
