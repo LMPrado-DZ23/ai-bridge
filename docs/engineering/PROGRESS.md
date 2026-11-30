@@ -237,6 +237,19 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 18: invariantes de tradução (2026-11-30)
+
+Escrevi invariantes (não casos) sobre a tradução Anthropic→OpenAI; duas falharam:
+
+| Achado | Correção |
+|---|---|
+| C15: `assistant` só com `thinking` gerava mensagem **vazia** → provedor estrito recusa o pedido | turno sem conteúdo não é emitido |
+| C16: `user` só com bloco sem equivalente **desaparecia** da requisição | texto explícito de omissão |
+
+Invariantes permanentes: nenhuma mensagem emitida sem `content`/`tool_calls` e
+nenhum turno do usuário perdido.
+
 ## F8 — wheel auditado e instalado limpo (2026-11-30)
 
 | Checagem | Resultado |

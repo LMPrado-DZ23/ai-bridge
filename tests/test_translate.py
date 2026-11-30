@@ -3,9 +3,11 @@ Unit tests for ai_bridge/translate.py — Anthropic ↔ OpenAI format translatio
 Run with: python -m pytest tests/test_translate.py -v
 """
 import json
-
 import os
 import sys
+
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from ai_bridge import translate
@@ -444,3 +446,53 @@ def test_tool_result_without_id_is_skipped_instead_of_raising():
         'type': 'tool_result', 'content': 'sem id',
     })
     assert [m['role'] for m in payload['messages']] == ['user']
+
+
+# ─── invariantes de tradução (round 18) ─────────────────────────────────
+# Não são casos isolados: garantem que nenhum turno desaparece e que nenhuma
+# mensagem inválida chega ao provedor.
+
+def _messages(req):
+    return translate.to_openai_request(req, 'm')['messages']
+
+
+@pytest.mark.parametrize('blocks', [
+    [{'type': 'thinking', 'thinking': 'pensando'}],
+    [{'type': 'redacted_thinking', 'data': 'x'}],
+    [{'type': 'server_tool_use', 'id': 'x'}],
+])
+def test_assistant_turn_never_becomes_an_empty_message(blocks):
+    """OpenAI recusa mensagem sem content nem tool_calls: não emitir vazio."""
+    msgs = _messages({'messages': [{'role': 'assistant', 'content': blocks}]})
+    assert all(m.get('content') or m.get('tool_calls') for m in msgs), msgs
+
+
+@pytest.mark.parametrize('blocks', [
+    [{'type': 'document', 'source': {'type': 'base64', 'data': 'x'}}],
+    [{'type': 'unknown_block', 'x': 1}],
+])
+def test_user_turn_is_never_dropped(blocks):
+    """Bloco sem equivalente não pode fazer o turno do usuário sumir."""
+    msgs = _messages({'messages': [{'role': 'user', 'content': blocks}]})
+    assert msgs, 'turno do usuário desapareceu'
+    assert any(m['role'] == 'user' for m in msgs)
+
+
+def test_tool_ids_are_preserved_end_to_end():
+    req = {'messages': [
+        {'role': 'assistant', 'content': [
+            {'type': 'tool_use', 'id': 'call_abc', 'name': 'soma', 'input': {'a': 1}}]},
+        {'role': 'user', 'content': [
+            {'type': 'tool_result', 'tool_use_id': 'call_abc', 'content': '2'}]},
+    ]}
+    msgs = _messages(req)
+    call = msgs[0]['tool_calls'][0]
+    assert call['id'] == 'call_abc'
+    assert msgs[1] == {'role': 'tool', 'tool_call_id': 'call_abc', 'content': '2'}
+
+
+def test_tool_error_is_flagged_in_text():
+    req = {'messages': [{'role': 'user', 'content': [
+        {'type': 'tool_result', 'tool_use_id': 'c1', 'content': 'falhou', 'is_error': True}]}]}
+    msgs = _messages(req)
+    assert msgs[0]['content'].startswith('Erro:')

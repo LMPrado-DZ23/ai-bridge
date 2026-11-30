@@ -80,6 +80,11 @@ def _convert_message(role: str, content) -> list:
             msg['content'] = joined
         if tool_calls:
             msg['tool_calls'] = tool_calls
+        if len(msg) == 1:
+            # Turno só com blocos sem equivalente (thinking, redacted_thinking,
+            # server_tool_use). Mandar `{'role': 'assistant'}` sem content nem
+            # tool_calls faz provedores estritos recusarem o pedido inteiro.
+            return []
         return [msg]
 
     if role == 'user':
@@ -136,6 +141,12 @@ def _convert_message(role: str, content) -> list:
                         })
                     elif src.get('type') == 'url':
                         parts.append({'type': 'image_url', 'image_url': {'url': src['url']}})
+            if not parts:
+                # Nenhum bloco tinha equivalente (document, sound, ...): registrar
+                # a omissão em vez de fazer o turno do usuário desaparecer.
+                kinds = sorted({str(block.get('type') or '?') for block in other_blocks})
+                parts = [{'type': 'text',
+                          'text': f"[conteúdo sem equivalente omitido: {', '.join(kinds)}]"}]
             if len(parts) == 1 and parts[0].get('type') == 'text':
                 msgs.append({'role': 'user', 'content': parts[0]['text']})
             elif parts:

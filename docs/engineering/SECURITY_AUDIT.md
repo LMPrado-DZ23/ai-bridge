@@ -379,3 +379,25 @@ não abra o gate por acidente.
 **Residual conhecido e declarado**: o proxy local não exige token de sessão
 (qualquer processo do mesmo usuário alcança `127.0.0.1`). Mitigar muda o contrato
 com clientes locais; está registrado, não escondido.
+
+## Rodada 18 — invariantes de tradução: dois turnos silenciados (2026-11-30)
+
+Em vez de casos isolados, escrevi **invariantes** sobre a tradução
+Anthropic→OpenAI e deixei que falhassem. Falharam em dois pontos, ambos reais:
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C15 | turno `assistant` com apenas `thinking` / `redacted_thinking` / `server_tool_use` virava `{'role': 'assistant'}` **sem `content` e sem `tool_calls`**; provedores estritos recusam a requisição inteira | médio | turno sem nada a dizer **não é emitido** |
+| C16 | turno `user` cujo conteúdo era só de blocos sem equivalente (`document`, desconhecido) **desaparecia** da requisição — perda silenciosa de fala do usuário | médio | vira texto explícito `[conteúdo sem equivalente omitido: document]` |
+
+Prova antes/depois (4 turnos, sendo 2 problemáticos):
+
+```
+antes:  assistant(thinking)      -> {'role':'assistant'}          # inválido
+        user(document)           -> (nenhuma mensagem)            # perdido
+depois: 3 mensagens, a do documento substituída por texto explícito
+```
+
+Invariantes agora permanentes: `test_assistant_turn_never_becomes_an_empty_message`
+(3 tipos de bloco) e `test_user_turn_is_never_dropped` (2 tipos), mais preservação
+de `tool_use`/`tool_use_id` ponta a ponta e prefixo `Erro:` de `is_error`.
