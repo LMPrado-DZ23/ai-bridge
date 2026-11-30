@@ -238,6 +238,67 @@ def _post_json(provider: dict, auth: oauth.ResolvedAuth, url: str, payload: dict
     return resp
 
 
+# Status que indicam problema do destino (vale tentar outro). 4xx é decisão do
+# pedido/credencial: repetir em outro provedor mudaria o destino dos dados.
+_TRANSIENT_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
+_TRANSIENT_ERRORS = (httpx.TimeoutException, httpx.TransportError)
+
+
+def _routing_policy() -> dict:
+    """Política de fallback vinda da configuração (opt-in)."""
+    getter = getattr(cfg, 'get_routing_policy', None)
+    return getter() if callable(getter) else {}
+
+
+def _fallback_candidates(provider: dict, endpoint: str, auth: oauth.ResolvedAuth):
+    """Lista de (provider, auth, url) a tentar, começando pelo escolhido.
+
+    Sem `allow_fallback` na configuração a lista tem **um** item — o
+    comportamento anterior. Só entram provedores que consigam resolver
+    credencial: candidato sem credencial não é tentativa válida.
+    """
+    from . import routing
+
+    try:
+        order = routing.resolve_order(cfg.get_providers(), explicit=[provider['name']])
+    except routing.RoutingError:
+        order = [provider]
+    limit = routing.attempts_allowed(_routing_policy(), len(order))
+    attempts = []
+    for candidate in order[:limit]:
+        try:
+            candidate_auth = auth if candidate is provider else _resolve(candidate)
+        except oauth.MissingCredentials:
+            continue
+        attempts.append((candidate, candidate_auth,
+                         candidate_auth.base_url.rstrip('/') + endpoint))
+    return attempts or [(provider, auth, auth.base_url.rstrip('/') + endpoint)]
+
+
+def _post_json_resilient(provider: dict, auth: oauth.ResolvedAuth, endpoint: str,
+                         payload: dict, timeout: httpx.Timeout | None = None):
+    """`_post_json` com fallback opt-in, apenas em falha transitória."""
+    attempts = _fallback_candidates(provider, endpoint, auth)
+    last = None
+    for index, (candidate, candidate_auth, url) in enumerate(attempts):
+        try:
+            last = _post_json(candidate, candidate_auth, url, payload, timeout=timeout)
+        except _TRANSIENT_ERRORS as exc:
+            if index + 1 >= len(attempts):
+                raise
+            log.warning('upstream %s falhou (%s); tentando %s',
+                        candidate.get('name'), type(exc).__name__,
+                        attempts[index + 1][0].get('name'))
+            continue
+        if (last.status_code in _TRANSIENT_STATUS and index + 1 < len(attempts)):
+            log.warning('upstream %s respondeu %s; tentando %s',
+                        candidate.get('name'), last.status_code,
+                        attempts[index + 1][0].get('name'))
+            continue
+        return last
+    return last
+
+
 def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_event: str):
     """Pass SSE chunks through unchanged (Anthropic or Responses wire format)."""
     def generate():
@@ -399,7 +460,7 @@ def messages():
             )
 
         else:
-            resp = _post_json(provider, auth, url, oai_req)
+            resp = _post_json_resilient(provider, auth, '/chat/completions', oai_req)
             if resp.status_code != 200:
                 return jsonify({
                     'type': 'error',
@@ -532,7 +593,7 @@ def responses():
     try:
         # The adapter returns a valid Responses event sequence for streaming clients.
         # Upstream inference completes first because the current translator is non-streaming.
-        resp = _post_json(provider, auth, url, chat_request)
+        resp = _post_json_resilient(provider, auth, '/chat/completions', chat_request)
         if resp.status_code != 200:
             return jsonify({
                 'error': {'message': resp.text[:500], 'type': 'upstream_error'}
@@ -615,7 +676,7 @@ def chat_completions():
                 headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'},
             )
 
-        resp = _post_json(provider, auth, url, req)
+        resp = _post_json_resilient(provider, auth, '/chat/completions', req)
         if resp.status_code != 200:
             return jsonify({'error': {'message': resp.text[:500]}}), resp.status_code
         return jsonify(resp.json())

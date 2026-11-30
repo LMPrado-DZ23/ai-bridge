@@ -44,6 +44,19 @@ Other clients ───────────────(OpenAI Chat)──�
   read-only by default; install with `pip install "dz23aibridge[mcp]"`.
 - **620+ offline tests**, no network and no real credentials.
 
+## Provider fallback (opt-in)
+
+By default the proxy tries **one** provider. To allow fallback on transient
+failures (5xx/429/timeout), add to `config.json`:
+
+```json
+{ "routing": { "allow_fallback": true, "max_attempts": 2 } }
+```
+
+Authentication/request errors (4xx) **never** switch destinations; only transient
+failures try the next provider, and candidates without credentials are skipped.
+Streaming has no fallback.
+
 ## Command line
 
 ```bash

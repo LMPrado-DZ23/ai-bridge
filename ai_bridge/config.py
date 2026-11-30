@@ -32,6 +32,30 @@ def _default() -> dict:
     return {'providers': [], 'port': DEFAULT_PORT}
 
 
+ROUTING_DEFAULTS = {
+    # Fallback é opt-in: por padrão só o provedor escolhido é tentado.
+    'allow_fallback': False,
+    'max_attempts': 1,
+}
+MAX_ROUTING_ATTEMPTS = 5
+
+
+def get_routing_policy() -> dict:
+    """Política de roteamento efetiva, com padrões garantidos e teto."""
+    data = load()
+    stored = data.get('routing') if isinstance(data.get('routing'), dict) else {}
+    policy = dict(ROUTING_DEFAULTS)
+    policy['allow_fallback'] = stored.get('allow_fallback') is True
+    try:
+        attempts = int(stored.get('max_attempts', 1))
+    except (TypeError, ValueError):
+        attempts = 1
+    policy['max_attempts'] = max(1, min(attempts, MAX_ROUTING_ATTEMPTS))
+    if not policy['allow_fallback']:
+        policy['max_attempts'] = 1
+    return policy
+
+
 SETTINGS_DEFAULTS = {
     'close_to_tray': False,
     'start_with_windows': False,

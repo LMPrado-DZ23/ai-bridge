@@ -89,6 +89,19 @@ Testes:
 python -m pytest tests -q     # 305 passed
 ```
 
+## Fallback entre provedores (opt-in)
+
+Por padrão o proxy tenta **um** provedor. Para permitir fallback em falha
+transitória (5xx/429/timeout), acrescente ao `config.json`:
+
+```json
+{ "routing": { "allow_fallback": true, "max_attempts": 2 } }
+```
+
+Erro de autenticação/pedido (4xx) **nunca** troca de destino: só falha
+transitória tenta o próximo provedor, e candidatos sem credencial são pulados.
+Streaming não faz fallback.
+
 ## Linha de comando
 
 O mesmo binário abre o desktop sem argumentos e roda a CLI com subcomando:

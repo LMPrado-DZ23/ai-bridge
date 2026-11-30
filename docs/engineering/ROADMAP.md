@@ -46,7 +46,7 @@ Job Object nativo no Windows (hoje `taskkill /T`), estratégia segura para
 
 | Item | Estado honesto |
 |---|---|
-| `routing.py` (política de fallback) | módulo testado, **não importado por ninguém**: o proxy seleciona por prefixo de modelo em `_select_target` e nunca consulta a política. O *fallback opt-in* citado no V4 **não está integrado**. |
+| ~~`routing.py` não integrado~~ | **resolvido**: o proxy usa `routing.resolve_order` + `attempts_allowed` em `_post_json_resilient`; padrão = 1 tentativa, fallback opt-in só em falha transitória. |
 | Job Object nativo no Windows | hoje `taskkill /T`; um neto que fuja do grupo pode sobreviver. |
 | SSE do adaptador Responses | sintético: entrega o texto ao final, não incremental. |
 | Token no proxy local | inexistente por desenho; o limite é o usuário, não o processo. |

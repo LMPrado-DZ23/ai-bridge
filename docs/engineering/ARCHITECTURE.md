@@ -105,10 +105,9 @@ aprovação explícita**; a UI nunca chama subprocesso.
 
 1. `bridge.py` acumula responsabilidades (janela, estado, provedores, destinos,
    tarefas). Candidato a fatiamento em serviços lógicos.
-2. **`routing.py` não é importado por ninguém** (verificado: nenhum `import
-   routing` no pacote). A seleção efetiva é por prefixo de modelo em
-   `proxy._select_target`. Consequência: o *fallback* autorizado que o V4 cita
-   **não está integrado** — a política existe e é testada, mas o proxy nunca a
-   consulta. Registrado como dívida, não como funcionalidade.
+2. `routing.py` **está integrado** desde esta rodada: `proxy._post_json_resilient`
+   consulta `resolve_order`/`attempts_allowed`. A seleção do provedor primário
+   continua em `_select_target` (prefixo de modelo); o roteador só decide se, e
+   para quem, ir em falha transitória. Streaming segue **sem** fallback.
 3. ~~A1: `_preflight_active_provider` recusava OAuth/`env_key`~~ — **corrigido**
    no ciclo A; o guard agora exige *credencial utilizável*, não `api_key`.

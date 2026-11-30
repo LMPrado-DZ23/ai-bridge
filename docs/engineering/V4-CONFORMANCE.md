@@ -48,7 +48,7 @@ homologação ao vivo (G3/G5) e instalador (G7) — ambos por pré-requisito ext
 |---|---|---|
 | Adaptadores P0 com descoberta segura, versão, capabilities reais | **PASS** parcial | `adapters/*`; shim Windows resolvido sem executar `.cmd/.bat/.ps1`; flags só do `--help` real |
 | Prompt fora do `argv` quando suportado | **PASS** | modo `review`/`delegate` usam stdin (`-`); teste `test_prompt_is_delivered_on_stdin_and_not_on_argv` |
-| Roteamento com **fallback opt-in** (V4 §preservar) | **FAIL** | `routing.py` implementa e é testado, mas **nenhum módulo o importa**: o proxy nunca consulta a política. Lacuna registrada em `ROADMAP.md` |
+| Roteamento com **fallback opt-in** (V4 §preservar) | **PASS** | `proxy._post_json_resilient` consulta `routing.resolve_order`/`attempts_allowed`; padrão continua **uma** tentativa, fallback exige `routing.allow_fallback` na config e só ocorre em falha transitória (5xx/429/timeout), **nunca** em 4xx |
 | Sem `shell=True`, sem flags de bypass | **PASS** | `FORBIDDEN_FLAGS` + testes; varredura textual em vários módulos |
 | SQLite com migrações, WAL, concorrência, backpressure, idempotência, retenção | **PASS** | `agent_jobs` + `test_supervisor.py`, `test_f1_hardening.py`, `prune` |
 | Lease/heartbeat, worker morto, recovery, cancelamento confirmado | **PASS** | batimento por job; `reclaim_expired`; `cancel_requested → cancelled` só após confirmação |
