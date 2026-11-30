@@ -222,6 +222,23 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F6 — fatia 2: tela Workflows (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| Tela **Workflows**: especificação JSON, validação e plano em ondas | `tests/test_ui_jobs.py` (+5) e DOM real |
+| Backend `plan_workflow` já existente; a tela só exibe (`markdown`) | `api('plan_workflow'` |
+| Sem entrada não chama a API (0 chamadas) e mostra erro | DOM real: `calls: 0` |
+| Aviso de que a entrada é **dados**: `command`/`shell`/`eval` recusados | texto na tela + teste do backend |
+| Estado honesto: toda tarefa `pending`, nada de progresso fingido | `Toda tarefa começa em pending` |
+
+### Bug meu, corrigido antes de commitar
+
+O primeiro replace do menu criou **`btn-reviews` duplicado** (novo grupo +
+grupo antigo "oculto"). Id repetido quebraria o listener. Removi o grupo órfão e
+acrescentei teste que exige id único para os cinco elementos da tela.
+
 ## Ciclo C/F6 — fatia 1: tela Revisões e backend (2026-11-30)
 
 | Entrega | Evidência |

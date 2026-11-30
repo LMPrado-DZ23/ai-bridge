@@ -67,6 +67,7 @@ function go(screen, extra) {
   else if (screen === 'agents') renderAgents();
   else if (screen === 'jobs') renderJobs();
   else if (screen === 'reviews') renderReviews();
+  else if (screen === 'workflows') renderWorkflows();
   renderSidebar();
 }
 
@@ -121,6 +122,12 @@ function renderSidebar() {
     jobsBtn.classList.toggle('is-active', _currentScreen === 'jobs');
     if (_currentScreen === 'jobs') jobsBtn.setAttribute('aria-current', 'page');
     else jobsBtn.removeAttribute('aria-current');
+  }
+  const workflowsBtn = document.getElementById('btn-workflows');
+  if (workflowsBtn) {
+    workflowsBtn.classList.toggle('is-active', _currentScreen === 'workflows');
+    if (_currentScreen === 'workflows') workflowsBtn.setAttribute('aria-current', 'page');
+    else workflowsBtn.removeAttribute('aria-current');
   }
   const reviewsBtn = document.getElementById('btn-reviews');
   if (reviewsBtn) {
@@ -749,6 +756,37 @@ async function synthesizeConsensus() {
   toast(`Consenso: ${label} — decisão humana`, res.decision === 'approved' ? 'success' : 'error');
 }
 
+// ── Render: Workflows (F6) ────────────────────────────────────────────────
+
+function _workflowOutput(text) {
+  const out = document.getElementById('workflow-plan');
+  if (out) out.textContent = text;
+}
+
+async function renderWorkflows() {
+  const out = document.getElementById('workflow-plan');
+  if (out && !out.textContent.trim()) out.textContent = 'Nenhum workflow validado ainda.';
+}
+
+async function planWorkflow() {
+  const button = document.getElementById('btn-plan-workflow');
+  const raw = document.getElementById('workflow-input')?.value || '';
+  if (!raw.trim()) {
+    toast('Cole a especificação do workflow em JSON.', 'error');
+    return;
+  }
+  if (button) button.disabled = true;
+  _workflowOutput('Validando…');
+  const res = await api('plan_workflow', raw);
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    _workflowOutput(`Erro: ${(res && res.error) || 'falha ao validar'}`);
+    return;
+  }
+  _workflowOutput(res.markdown || '');
+  toast(`${res.tasks ?? res.order.length} tarefa(s) em ${res.waves.length} onda(s) — não executado`, 'success');
+}
+
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
 async function pollOauth(name, tries = 90) {
   for (let i = 0; i < tries; i++) {
@@ -1253,6 +1291,8 @@ function wireControls() {
   document.getElementById('btn-agents')?.addEventListener('click', () => go('agents'));
   document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); });
   document.getElementById('btn-reviews')?.addEventListener('click', () => go('reviews'));
+  document.getElementById('btn-workflows')?.addEventListener('click', () => go('workflows'));
+  document.getElementById('btn-plan-workflow')?.addEventListener('click', () => planWorkflow());
   document.getElementById('btn-analyze-review')?.addEventListener('click', () => analyzeReview());
   document.getElementById('btn-consensus')?.addEventListener('click', () => synthesizeConsensus());
   document.getElementById('btn-refresh-jobs')?.addEventListener('click', () => renderJobs());

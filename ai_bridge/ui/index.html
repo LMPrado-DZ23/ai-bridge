@@ -93,7 +93,11 @@
           </div>
 
           <div class="ab-nav__group">
-            <p class="ab-nav__title">Revisão</p>
+            <p class="ab-nav__title">Orquestração</p>
+            <button id="btn-workflows" class="ab-navitem" type="button">
+              <span class="ab-navdot ab-navdot--idle"></span>
+              <span class="ab-navitem__name">Workflows</span>
+            </button>
             <button id="btn-reviews" class="ab-navitem" type="button">
               <span class="ab-navdot ab-navdot--idle"></span>
               <span class="ab-navitem__name">Revisões</span>
@@ -323,6 +327,33 @@
             <h2 class="ab-label">Resultado</h2>
             <pre id="review-output" class="ab-review-out" aria-live="polite">Nada analisado ainda.</pre>
             <p class="ab-hint" id="review-gate">Consenso nunca faz merge: a decisão final é humana.</p>
+          </div>
+        </section>
+
+        <!-- Screen: Workflows (F6) -->
+        <section data-screen="workflows" class="ab-screen" hidden>
+          <div class="ab-page-head">
+            <div>
+              <p class="ab-eyebrow">Orquestração</p>
+              <h1 class="ab-page-title">Workflows</h1>
+              <p class="ab-page-sub">Valida o DAG e mostra as ondas. Planejar não executa nada.</p>
+            </div>
+          </div>
+
+          <div class="ab-card ab-run-form">
+            <h2 class="ab-label">Especificação declarativa</h2>
+            <label class="ab-field"><span class="ab-label">JSON (tasks com depends_on)</span>
+              <textarea id="workflow-input" rows="7" placeholder='{"name":"demo","tasks":[{"id":"plan","objective":"planejar"},{"id":"impl","objective":"implementar","depends_on":["plan"]}]}'></textarea></label>
+            <div class="ab-row">
+              <button id="btn-plan-workflow" class="ab-btn ab-btn--primary ab-btn--sm" type="button">Validar e planejar</button>
+            </div>
+            <p class="ab-hint">Aceita apenas dados: <code>command</code>, <code>shell</code>, <code>eval</code> e afins são recusados.</p>
+          </div>
+
+          <div class="ab-card ab-run-form">
+            <h2 class="ab-label">Plano</h2>
+            <pre id="workflow-plan" class="ab-review-out" aria-live="polite">Nenhum workflow validado ainda.</pre>
+            <p class="ab-hint" id="workflow-gate">Toda tarefa começa em <strong>pending</strong>; execução exige política e aprovação.</p>
           </div>
         </section>
 

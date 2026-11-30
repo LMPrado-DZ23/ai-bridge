@@ -166,3 +166,35 @@ def test_consensus_toast_says_human_decision():
 def test_reviews_requires_input_before_calling():
     body = re.search(r'async function analyzeReview\(.*?\n\}', JS, re.S).group(0)
     assert 'if (!raw.trim())' in body
+
+
+# ─── tela Workflows (F6) ─────────────────────────────────────────────────
+
+def test_workflows_screen_exists_and_is_reachable():
+    assert 'data-screen="workflows"' in HTML
+    assert re.search(r'<button id="btn-workflows"', HTML)
+    assert 'id="workflow-plan"' in HTML
+
+
+def test_workflows_ids_are_unique():
+    """Um replace antigo duplicou btn-reviews; id repetido quebra o listener."""
+    for element_id in ('btn-workflows', 'btn-reviews', 'workflow-plan',
+                       'workflow-input', 'btn-plan-workflow'):
+        assert HTML.count(f'id="{element_id}"') == 1, element_id
+
+
+def test_workflows_calls_the_backend_and_never_executes():
+    assert "api('plan_workflow'" in JS
+    body = re.search(r'async function planWorkflow\(.*?\n\}', JS, re.S).group(0)
+    assert 'não executado' in body
+    assert "api('submit_agent_run'" not in body
+
+
+def test_workflows_output_uses_textcontent():
+    body = re.search(r'function _workflowOutput\(.*?\n\}', JS, re.S).group(0)
+    assert 'textContent' in body and 'innerHTML' not in body
+
+
+def test_workflows_screen_states_that_input_is_data_only():
+    assert 'command' in HTML and 'shell' in HTML and 'eval' in HTML
+    assert 'pending' in HTML
