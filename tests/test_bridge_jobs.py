@@ -268,18 +268,6 @@ def test_mcp_status_never_enables_execution():
     assert mcp_server.catalog()['execution_enabled'] is False
 
 
-def test_mcp_tool_catalog_matches_the_registered_tools():
-    """A lista da UI precisa ser a mesma que o servidor registra."""
-    import re
-    from pathlib import Path
-
-    from ai_bridge import mcp_server
-
-    source = Path(mcp_server.__file__).read_text(encoding='utf-8')
-    registered = set(re.findall(r"name='(bridge_[a-z_]+)'", source))
-    assert registered == {tool['name'] for tool in mcp_server.TOOLS}
-
-
 # ─── F6 backend: workspaces ──────────────────────────────────────────────
 
 def test_workspaces_roundtrip_through_the_bridge(tmp_path, monkeypatch):

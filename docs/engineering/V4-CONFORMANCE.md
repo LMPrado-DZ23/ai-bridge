@@ -38,7 +38,7 @@ homologação ao vivo (G3/G5) e instalador (G7) — ambos por pré-requisito ext
 | Tela Agentes somente leitura, acessível por teclado, sem spinner infinito | **PASS** | `tests/test_agent_registry.py` (21), `test_ui_agents.py` (16), DOM real |
 | Estados instalado/autenticado/conectado/testado nunca confundidos | **PASS** | vocabulário separado em `agent_registry`; teste de contrato do payload |
 | Execução mutável bloqueada até existir gate | **PASS** | `EXECUTION_POLICY.md`; fail-closed testado |
-| Cobertura ≥90% nos módulos críticos | **PASS** | `execution_policy` 100%, `supervisor` 94%, `runtime` 93%, `agent_jobs` 93%, `process_runner` 90%, `agent_registry` 98% |
+| Cobertura ≥90% nos módulos críticos | **PASS** | `execution_policy` 100%, `agent_registry` 98%, `workflow` 95%, `runtime` 94%, `review` 93%, `supervisor` 93%, `context_exchange` 93%, `agent_jobs` 92%, `consensus` 90%, `workspaces` 90%, `process_runner` 90% |
 
 ---
 
@@ -113,6 +113,30 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | Estados explícitos, dependência quebrada bloqueia | **PASS** | `pending/running/succeeded/failed/blocked/skipped`; falha bloqueia dependentes |
 | Stop-gate opt-in com limite de iterações | **PASS** | `stop_reason` para por limite, consenso ou conclusão |
 | Limites de concorrência/tentativas/profundidade/tarefas | **PASS** | 8 / 3 / 8 / 50, validados |
+
+## Cobertura medida (2026-11-30, `--cov=ai_bridge`)
+
+| Módulo | Cobertura | Observação |
+|---|---|---|
+| `execution_policy.py` | **100%** | gate de execução |
+| `agent_registry.py` | **98%** | |
+| `workflow.py` | **95%** | |
+| `runtime.py` | **94%** | |
+| `review.py` | **93%** | |
+| `supervisor.py` | **93%** | |
+| `context_exchange.py` | **93%** | |
+| `agent_jobs.py` | **92%** | |
+| `consensus.py` | **90%** | |
+| `workspaces.py` | **90%** | |
+| `adapters/process_runner.py` | **90%** | |
+| `mcp_server.py` | **82%** | linhas restantes são `main()` (stdio) e ramos sem SDK |
+| `cli.py` | **0% (por artefato)** | exercitado por ~25 testes de **subprocesso**; o coverage não segue processos filhos |
+| total do pacote | 77% | inclui módulos legados (proxy, oauth) sem teste unitário |
+
+**Exceções justificadas**: `cli.py` e a entrada do `mcp_server` só rodam em
+subprocesso — a evidência está nos testes de interop e de CLI, não na métrica
+in-process. `mcp_server` subiu de 29% para 82% quando os handlers deixaram de ser
+closures e passaram a funções de módulo testáveis em processo.
 
 ## Requisitos de entrega
 

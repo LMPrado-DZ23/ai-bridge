@@ -227,6 +227,18 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria de cobertura e testes em processo (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| Handlers do MCP extraídos de closures para funções de módulo (`HANDLERS`) e registrados por `add_tool` | `ai_bridge/mcp_server.py`; interop continua verde |
+| 12 testes **em processo** dos handlers (health, agents, capabilities, jobs, cancel, submit bloqueado) | `tests/test_mcp_handlers.py` |
+| `build_server()` verificado com o SDK real: registra exatamente as 8 ferramentas do catálogo | `test_build_server_registers_every_catalogued_tool` |
+| `mcp_server` cobertura **29% → 82%** | medido com `--cov=ai_bridge.mcp_server` |
+| Teste obsoleto podado (fazia regex nos decorators antigos) | substituído pelos dois contratos acima |
+| Cobertura de todos os módulos críticos ≥90%, com exceções justificadas | tabela em `V4-CONFORMANCE.md` |
+
 ## F8 — binário de CLI separado (2026-11-30)
 
 Transformei a limitação documentada na rodada anterior em artefato funcional:

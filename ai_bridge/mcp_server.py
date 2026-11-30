@@ -102,6 +102,104 @@ def catalog() -> dict:
     }
 
 
+# ─── Handlers das ferramentas ─────────────────────────────────────────────
+# Funções de módulo (não closures) para serem testáveis sem SDK e sem subprocesso.
+
+def bridge_health() -> dict:
+    from . import version
+
+    return {
+        'ok': True,
+        'schema': SCHEMA,
+        'app': version.APP_NAME,
+        'version': version.APP_VERSION,
+        'platform': sys.platform,
+        'execution_enabled': _enabled(),
+        'jobs_db': str(jobs_db_path()),
+        'jobs_db_exists': jobs_db_path().exists(),
+    }
+
+
+def bridge_list_agents(refresh: bool = False) -> dict:
+    from . import agent_registry
+
+    discovery = agent_registry.discover(force=bool(refresh))
+    return {
+        'ok': True,
+        'schema': discovery['schema'],
+        'counts': discovery['counts'],
+        'execution_enabled': discovery['execution_enabled'],
+        'agents': [
+            {'id': a['id'], 'label': a['label'], 'state': a['state'],
+             'installed': a['installed'], 'version': a['version'],
+             'version_status': a['version_status'],
+             'via': (a.get('launch') or {}).get('via')}
+            for a in discovery['agents']
+        ],
+    }
+
+
+def bridge_agent_capabilities(agent_id: str) -> dict:
+    from . import agent_registry
+
+    return agent_registry.probe_capabilities(str(agent_id))
+
+
+def bridge_jobs_list(state: str | None = None, limit: int = 50) -> dict:
+    jobs = _store().list(state=state, limit=max(1, min(int(limit), 200)))
+    return {'ok': True, 'count': len(jobs), 'execution_enabled': False, 'jobs': jobs}
+
+
+def bridge_job_status(job_id: str) -> dict:
+    try:
+        return {'ok': True, 'job': _store().get(str(job_id))}
+    except KeyError:
+        return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
+
+
+def bridge_job_result(job_id: str) -> dict:
+    try:
+        job = _store().get(str(job_id))
+    except KeyError:
+        return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
+    return {'ok': True, 'id': job['id'], 'state': job['state'],
+            'output_retained': False,
+            'note': 'saída não é persistida por padrão; reenvie o job'}
+
+
+def bridge_job_cancel(job_id: str) -> dict:
+    store = _store()
+    try:
+        job = store.get(str(job_id))
+    except KeyError:
+        return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
+    try:
+        return {'ok': True, 'id': job['id'], 'state': store.cancel(str(job_id))}
+    except ValueError as exc:
+        return {'ok': False, 'id': job['id'], 'state': job['state'], 'error': str(exc)}
+
+
+def bridge_submit_job(agent: str, prompt: str, mode: str = 'delegate',
+                      workspace: str = '') -> dict:
+    from . import runtime
+
+    # Autorização não pode vir de conteúdo controlado por modelo: a política é
+    # um arquivo criado pelo humano e a aprovação é sempre explícita.
+    return runtime.submit(agent, mode, workspace, prompt, approved=False)
+
+
+HANDLERS = {
+    'bridge_health': bridge_health,
+    'bridge_list_agents': bridge_list_agents,
+    'bridge_agent_capabilities': bridge_agent_capabilities,
+    'bridge_jobs_list': bridge_jobs_list,
+    'bridge_job_status': bridge_job_status,
+    'bridge_job_result': bridge_job_result,
+    'bridge_job_cancel': bridge_job_cancel,
+    'bridge_submit_job': bridge_submit_job,
+}
+
+
 def build_server():
     """Cria o servidor com as ferramentas registradas."""
     from mcp.server.mcpserver import MCPServer
@@ -116,93 +214,11 @@ def build_server():
             'padrão; execução de agentes está desligada nesta versão.'
         ),
     )
-
-    @server.tool(name='bridge_health', description='Saúde do AI Bridge (sem segredos).')
-    def bridge_health() -> dict:
-        from . import version
-
-        return {
-            'ok': True,
-            'schema': SCHEMA,
-            'app': version.APP_NAME,
-            'version': version.APP_VERSION,
-            'platform': sys.platform,
-            'execution_enabled': _enabled(),
-            'jobs_db': str(jobs_db_path()),
-            'jobs_db_exists': jobs_db_path().exists(),
-        }
-
-    @server.tool(name='bridge_list_agents', description='Agentes de código descobertos nesta máquina.')
-    def bridge_list_agents(refresh: bool = False) -> dict:
-        from . import agent_registry
-
-        discovery = agent_registry.discover(force=bool(refresh))
-        return {
-            'ok': True,
-            'schema': discovery['schema'],
-            'counts': discovery['counts'],
-            'execution_enabled': discovery['execution_enabled'],
-            'agents': [
-                {'id': a['id'], 'label': a['label'], 'state': a['state'],
-                 'installed': a['installed'], 'version': a['version'],
-                 'version_status': a['version_status'],
-                 'via': (a.get('launch') or {}).get('via')}
-                for a in discovery['agents']
-            ],
-        }
-
-    @server.tool(name='bridge_agent_capabilities',
-                 description='Lê o --help da CLI instalada e reporta flags observadas.')
-    def bridge_agent_capabilities(agent_id: str) -> dict:
-        from . import agent_registry
-
-        return agent_registry.probe_capabilities(str(agent_id))
-
-    @server.tool(name='bridge_jobs_list', description='Lista jobs da fila persistente.')
-    def bridge_jobs_list(state: str | None = None, limit: int = 50) -> dict:
-        jobs = _store().list(state=state, limit=max(1, min(int(limit), 200)))
-        return {'ok': True, 'count': len(jobs), 'execution_enabled': False, 'jobs': jobs}
-
-    @server.tool(name='bridge_job_status', description='Estado de um job pelo id.')
-    def bridge_job_status(job_id: str) -> dict:
-        try:
-            return {'ok': True, 'job': _store().get(str(job_id))}
-        except KeyError:
-            return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
-
-    @server.tool(name='bridge_job_result',
-                 description='Resultado do job. A saída não é persistida por política.')
-    def bridge_job_result(job_id: str) -> dict:
-        try:
-            job = _store().get(str(job_id))
-        except KeyError:
-            return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
-        return {'ok': True, 'id': job['id'], 'state': job['state'],
-                'output_retained': False,
-                'note': 'saída não é persistida por padrão; reenvie o job'}
-
-    @server.tool(name='bridge_job_cancel', description='Pede cancelamento de um job existente.')
-    def bridge_job_cancel(job_id: str) -> dict:
-        store = _store()
-        try:
-            job = store.get(str(job_id))
-        except KeyError:
-            return {'ok': False, 'error': 'job não encontrado', 'id': str(job_id)}
-        try:
-            return {'ok': True, 'id': job['id'], 'state': store.cancel(str(job_id))}
-        except ValueError as exc:
-            return {'ok': False, 'id': job['id'], 'state': job['state'], 'error': str(exc)}
-
-    @server.tool(name='bridge_submit_job',
-                 description='Submete um job. Bloqueado enquanto a execução está desligada.')
-    def bridge_submit_job(agent: str, prompt: str, mode: str = 'delegate',
-                          workspace: str = '') -> dict:
-        from . import runtime
-
-        # Autorização não pode vir de conteúdo controlado por modelo: a política
-        # é um arquivo criado pelo humano e a aprovação é sempre explícita.
-        return runtime.submit(agent, mode, workspace, prompt, approved=False)
-
+    for tool in TOOLS:
+        handler = HANDLERS.get(tool['name'])
+        if handler is None:  # pragma: no cover - catálogo e handlers andam juntos
+            continue
+        server.add_tool(handler, name=tool['name'], description=tool['description'])
     return server
 
 
