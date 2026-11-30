@@ -241,6 +241,14 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 22: `/v1/chat/completions` (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C21: provedor Anthropic chamado em `/chat/completions` (não existe) | 501 com a instrução correta |
+| C22: stream podia terminar sem `data: [DONE]` | terminador garantido |
+
 ## F9 — auditoria rodada 21: resposta Anthropic (2026-11-30)
 
 | Achado | Correção |

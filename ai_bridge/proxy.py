@@ -688,6 +688,13 @@ def chat_completions():
             'message': 'Este provedor fala Responses API; use /v1/responses.',
             'type': 'invalid_request_error',
         }}), 501
+    if auth.protocol == 'anthropic':
+        # Anthropic não expõe /chat/completions: mandar para lá geraria um 404 do
+        # destino, confuso para quem chamou. Recusar aqui diz o que fazer.
+        return jsonify({'error': {
+            'message': 'Este provedor fala Anthropic Messages; use /v1/messages.',
+            'type': 'invalid_request_error',
+        }}), 501
 
     headers = auth.headers
     url = auth.base_url.rstrip('/') + '/chat/completions'
@@ -707,9 +714,16 @@ def chat_completions():
                             yield f"data: {json.dumps({'error': {'message': body.decode('utf-8', errors='replace')}})}\n\n"
                             yield 'data: [DONE]\n\n'
                             return
+                        saw_done = False
                         for line in r.iter_lines():
-                            if line:
-                                yield line + '\n\n'
+                            if not line:
+                                continue
+                            if line.strip() == 'data: [DONE]':
+                                saw_done = True
+                            yield line + '\n\n'
+                        if not saw_done:
+                            # Sem [DONE] o cliente OpenAI fica esperando para sempre.
+                            yield 'data: [DONE]\n\n'
                 except Exception as exc:
                     yield f"data: {json.dumps({'error': {'message': str(exc)}})}\n\n"
                     yield 'data: [DONE]\n\n'

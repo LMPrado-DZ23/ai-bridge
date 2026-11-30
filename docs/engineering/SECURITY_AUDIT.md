@@ -464,3 +464,13 @@ terminal** (o cliente não fica pendurado).
 
 Nota: 5 das 6 falhas iniciais foram **erro do meu próprio teste** (parser cortando
 `data: ` no lugar errado) — corrigi o teste, não o código.
+
+## Rodada 22 — invariantes de `/v1/chat/completions` (2026-11-30)
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C21 | cliente **OpenAI** apontando para provedor **Anthropic**: o proxy mandava POST para `{base}/chat/completions`, endpoint que a Anthropic **não tem**, e devolvia o 404 do destino — confuso para quem chamou | médio | **501** explícito: "fala Anthropic Messages; use /v1/messages" |
+| C22 | stream repassado podia terminar **sem `data: [DONE]`** quando o destino não manda o terminador; cliente OpenAI fica esperando indefinidamente | médio | terminador garantido quando o destino não envia (sem duplicar quando envia) |
+
+Evidência: destino Anthropic → `501` com a mensagem certa; stream sem `[DONE]` no
+upstream → resposta termina em `data: [DONE]`.

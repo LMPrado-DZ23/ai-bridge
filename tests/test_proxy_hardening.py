@@ -232,3 +232,61 @@ def test_upstream_200_without_json_returns_502(monkeypatch):
         content_type='application/json')
     assert response.status_code == 502
     assert 'sem JSON' in response.get_json()['error']['message']
+
+
+# ─── invariantes de /v1/chat/completions (round 22) ──────────────────────
+
+def _client():
+    proxy.app.config['TESTING'] = True
+    return proxy.app.test_client()
+
+
+def test_openai_client_against_an_anthropic_provider_gets_a_clear_refusal(monkeypatch):
+    """Anthropic não tem /chat/completions: 501 claro, não 404 confuso do destino."""
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'claude', 'base_url': 'https://api.anthropic.com',
+                'protocol': 'anthropic'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://api.anthropic.com', protocol='anthropic'))
+    response = _client().post('/v1/chat/completions',
+                              data=json.dumps({'model': 'm', 'messages': []}),
+                              content_type='application/json')
+    assert response.status_code == 501
+    assert '/messages' in response.get_json()['error']['message']
+
+
+def test_stream_always_ends_with_done(monkeypatch):
+    """Cliente OpenAI trava se o destino não mandar [DONE]: garantimos o fim."""
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+
+    class FakeStream:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        status_code = 200
+
+        def iter_lines(self):
+            yield 'data: {"choices":[{"delta":{"content":"oi"}}]}'   # sem [DONE]
+
+        def read(self):
+            return b''
+
+    monkeypatch.setattr(proxy.httpx, 'stream', lambda *a, **k: FakeStream())
+    response = _client().post('/v1/chat/completions',
+                              data=json.dumps({'model': 'm', 'messages': [], 'stream': True}),
+                              content_type='application/json')
+    body = response.get_data(as_text=True)
+    assert body.rstrip().endswith('data: [DONE]'), body[-120:]
