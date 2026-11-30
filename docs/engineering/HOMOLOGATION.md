@@ -140,3 +140,23 @@ e `test_complete_stream_always_ends_with_message_stop`).
 
 Limite: o upstream é falso (sem TLS, sem rate-limit, sem erros reais do provedor);
 isto valida o contrato do proxy, não a compatibilidade com cada provedor.
+
+## Fallback entre provedores: as 4 regras do README (2026-11-30)
+
+Três upstreams HTTP falsos em loopback (503, 400 e saudável) + proxy real com
+`routing.allow_fallback = true`. Cada regra verificada pelo **número de tentativas**
+observadas nos servidores, não só pelo status devolvido.
+
+| Regra do README | Resultado | Evidência |
+|---|---|---|
+| Falha transitória (503) tenta o próximo | **confirmada** | 2 tentativas: 503 e depois 200 da reserva |
+| Erro de pedido (400) **nunca** troca de destino | **confirmada** | 1 tentativa, HTTP 400 devolvido |
+| Streaming **não** faz fallback | **confirmada** | 1 tentativa, erro sinalizado no corpo (`data: {"error"…}`) |
+| Provedor escolhido é usado quando saudável | **confirmada** | 1 tentativa, resposta do próprio provedor |
+
+O caso de streaming sinaliza o erro em formato OpenAI (`data: {"error": …}`), não
+com `event: error` (que é do protocolo Anthropic) — comportamento correto, conferido
+no corpo.
+
+Limites: os dublês não reproduzem TLS, rate-limit real, `Retry-After` nem erros de
+provedor específico; a ordem de candidatos foi exercitada com `priority` explícita.
