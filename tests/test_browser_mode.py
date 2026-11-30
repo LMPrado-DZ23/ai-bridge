@@ -78,3 +78,25 @@ def test_host_serves_on_loopback_and_stops():
     assert url.startswith('http://127.0.0.1:')
     assert '/?t=' in url
     host.stop()
+
+
+def test_favicon_is_served_instead_of_404():
+    """O único erro de console no modo navegador era o favicon ausente."""
+    host, client = _client()
+    response = client.get('/assets/icons/ai-bridge.ico')
+    assert response.status_code == 200
+    assert len(response.data) > 1000
+
+
+def test_html_declares_the_icon():
+    html = (browser_mode.UI_DIR / 'index.html').read_text(encoding='utf-8')
+    assert 'rel="icon"' in html
+    assert 'assets/icons/ai-bridge.ico' in html
+
+
+def test_assets_are_not_cached():
+    """Cache local servia app.js velho depois de atualizar o aplicativo."""
+    host, client = _client()
+    response = client.get('/app.js')
+    assert response.status_code == 200
+    assert response.headers['Cache-Control'] == 'no-store'

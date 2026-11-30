@@ -141,3 +141,17 @@ nativa, instale o **.NET Desktop Runtime** (8.0 x64) e rode de novo — o
 
 A bandeja (`pystray`) também pode falhar com `PermissionError [WinError 5]` em
 processo com token restrito. Isso é registrado e o app segue sem bandeja.
+
+### O que já foi tentado para recuperar a janela nativa (medido)
+
+| Tentativa | Resultado |
+|---|---|
+| `.NET Desktop Runtime 8` portátil (`dotnet-install.ps1 -Channel 8.0`) | `import clr` passou a funcionar (`runtime 8.0.34`), mas o `pywebview` falhou em `clr.AddReference('System.Windows.Forms')`: `Could not load file or assembly 'System.Windows.Forms'` — o pythonnet 3.2.1 não expõe o framework `Microsoft.WindowsDesktop.App` |
+| `pythonnet.load('coreclr', runtime_config=<dict>)` | `Failed to create a .NET runtime` (a API espera caminho de arquivo, não dict) |
+| `runtime_config` apontando para um `runtimeconfig.json` com `Microsoft.WindowsDesktop.App` | runtime carrega, mas `System.Windows.Forms` continua ausente |
+| `PySide6-Essentials` + `PySide6-Addons` 6.12 (backend Qt do pywebview) | pacote instalado (309 MB) **sem** `QtWebEngineWidgets`; QtWebEngine não vem nessa distribuição |
+
+Conclusão: no Windows, a janela nativa exige um ambiente .NET em que
+`System.Windows.Forms` resolva (instalador do **.NET Desktop Runtime** no sistema, e
+um `pythonnet`/`clr_loader` que carregue `Microsoft.WindowsDesktop.App`). Enquanto
+isso não existir, o **modo navegador é o caminho suportado** e é 100% funcional.

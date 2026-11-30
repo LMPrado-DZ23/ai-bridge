@@ -124,6 +124,15 @@ def main():
     # Start proxy before creating the window so the port is ready
     proxy.start()
 
+    # `--browser` força o modo navegador mesmo quando a janela nativa existe.
+    if '--browser' in sys.argv:
+        bridge = Bridge()
+        try:
+            bridge.recover_jobs()
+        except Exception:
+            pass
+        return _run_browser_fallback(bridge, 'pedido com --browser')
+
     try:
         import webview  # type: ignore[import]
     except Exception as exc:  # noqa: BLE001 - cai para o modo navegador

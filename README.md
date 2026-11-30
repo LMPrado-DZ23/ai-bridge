@@ -126,6 +126,12 @@ Mesma interface, mesmos métodos do backend, mesma política: nada executa sem
 política e aprovação. Diferença: os botões de janela (minimizar/fechar) viram
 no-op, porque quem manda ali é o navegador.
 
+Para forçar esse modo mesmo numa máquina com janela nativa disponível:
+
+```powershell
+.\.venv\Scripts\python.exe entry.py --browser
+```
+
 ## Rodar do código-fonte (qualquer SO com Python 3.10+)
 
 ```bash
