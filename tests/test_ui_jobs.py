@@ -333,3 +333,10 @@ def test_disabled_controls_explain_themselves():
     """Checkbox/campo desabilitado precisa dizer o que falta para habilitar."""
     assert 'aria-describedby="run-gate"' in HTML
     assert 'Crie a política de execução para liberar' in JS
+
+
+def test_home_warns_when_the_configured_port_is_busy():
+    """Porta ocupada muda a porta do proxy: o cliente precisa saber."""
+    assert 'id="port-warning"' in HTML
+    assert '_state.port_fallback' in JS
+    assert 'está ocupada' in JS

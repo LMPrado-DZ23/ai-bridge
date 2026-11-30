@@ -280,3 +280,16 @@ liberar o botão Executar") e `aria-describedby` apontando para o texto do gate.
 Método registrado porque o detector precisa ser honesto: truncamento com
 `text-overflow: ellipsis` é intencional e não conta como defeito — na primeira
 passagem ele gerou um falso positivo na tela de Agentes.
+
+## Modos de falha do ambiente (2026-11-30)
+
+| Cenário | Como foi provocado | Resultado |
+|---|---|---|
+| **Porta 38771 ocupada** | outro processo escutando em 38771 | app subiu; proxy foi para 56207; estado `proxy_running: true` |
+| Porta ocupada, aviso ao usuário | idem, depois da correção | tela inicial mostra "O proxy está em 64935 porque a porta 38771 está ocupada. Aponte o cliente para a porta exibida ou libere a original." |
+| **config.json corrompido** | arquivo truncado (`{ "providers": [ { "name": "quebrado",`) | app subiu com padrões (0 provedores), `ok: true`, e o arquivo foi preservado como `config.corrupt-<epoch>.json` |
+
+Correção: até esta rodada a troca de porta era **silenciosa** — o cliente apontado
+para 38771 simplesmente parava de responder. `state` passou a expor
+`configured_port` e `port_fallback`, e a home mostra um `role="alert"` com a porta
+efetiva e as duas saídas (apontar o cliente ou liberar a original).

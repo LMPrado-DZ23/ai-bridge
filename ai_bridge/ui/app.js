@@ -209,6 +209,18 @@ function renderSidebar() {
 // ── Render: Home ──────────────────────────────────────────────────────────────
 
 function renderHome() {
+  const warning = document.getElementById('port-warning');
+  const warningMsg = document.getElementById('port-warning-msg');
+  if (warning) {
+    const fallback = !!_state.port_fallback;
+    warning.hidden = !fallback;
+    if (fallback && warningMsg) {
+      warningMsg.textContent =
+        `O proxy está em ${_state.port} porque a porta ${_state.configured_port} ` +
+        'está ocupada. Aponte o cliente para a porta exibida ou libere a original.';
+    }
+  }
+
   const provCount = _state.providers ? _state.providers.length : 0;
   const badge = document.getElementById('home-provider-count');
   if (badge) badge.textContent = provCount > 0 ? provCount : '';

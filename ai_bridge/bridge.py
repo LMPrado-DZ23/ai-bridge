@@ -586,6 +586,10 @@ class Bridge:
                 # legacy fields for any callers that still check them
                 'connected': any_connected,
                 'port': connected_port,
+                'configured_port': cfg.get_port(),
+                # Porta pedida ocupada: o app subiu em outra e o cliente apontado
+                # para a porta original deixaria de funcionar em silêncio.
+                'port_fallback': bool(proxy.get_port() and proxy.get_port() != cfg.get_port()),
                 'proxy_running': proxy.is_running(),
             }
         except Exception as e:
