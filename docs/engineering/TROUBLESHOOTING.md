@@ -74,3 +74,51 @@ fora do venv, use `PYTHONPATH` apontando para `site-packages`:
 $env:PYTHONPATH=(Resolve-Path .\.venv\Lib\site-packages).Path
 python -m pytest tests -q
 ```
+
+## 5. Binário one-file falha com `Could not create temporary directory!`
+
+O `AI-Bridge.exe` e o `ai-bridge-cli.exe` são PyInstaller **one-file**: eles se
+extraem para `%TEMP%` antes de rodar. Se o `%TEMP%` do usuário não for gravável
+(política de grupo, perfil de serviço, disco cheio), o processo morre antes do
+Python iniciar:
+
+```
+[PYI-1234:ERROR] Could not create temporary directory!
+```
+
+Solução: aponte o temp para um diretório gravável na chamada.
+
+```powershell
+$env:TEMP = 'C:\temp\ai-bridge'; $env:TMP = $env:TEMP
+.\ai-bridge-cli.exe doctor --json
+```
+
+Foi exatamente o que aconteceu nesta máquina de desenvolvimento, onde o `%TEMP%`
+é bloqueado por ACL — o binário está correto, o ambiente não.
+
+## 6. Agente descoberto mas falha com `permission` ao executar
+
+Codex grava em `~/.codex`; quando esse diretório (ou o `%TEMP%` que ele usa) está
+bloqueado para o processo, a execução falha e a tela Tarefas mostra o rótulo
+`permission` — nunca a saída bruta. Verifique a ACL do diretório e do perfil:
+
+```powershell
+icacls "$env:USERPROFILE\.codex"
+```
+
+O mesmo vale para `claude` (`~/.claude`). Isso não é bug do AI Bridge: a
+descoberta (`--version`) consegue rodar, a execução completa não.
+
+## 7. `ai-bridge` não é reconhecido no terminal
+
+Duas instalações diferentes, dois caminhos:
+
+- pacote: `pip install dz23aibridge` cria o console script `ai-bridge`;
+- instalador: além do `AI-Bridge.exe` (GUI), instala o `ai-bridge-cli.exe` — use o
+  nome completo ou adicione a pasta à `PATH`.
+
+Confira qual está em uso:
+
+```powershell
+Get-Command ai-bridge, ai-bridge-cli -ErrorAction SilentlyContinue | Select-Object Name, Source
+```

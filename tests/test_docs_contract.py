@@ -102,3 +102,11 @@ def test_routing_gap_is_documented_not_hidden():
     conform = (ROOT / 'docs' / 'engineering' / 'V4-CONFORMANCE.md').read_text(encoding='utf-8')
     assert 'routing.py' in roadmap and 'não' in roadmap
     assert 'fallback' in conform.lower()
+
+
+def test_troubleshooting_covers_measured_environment_failures():
+    """Cada item aqui custou tempo real nesta sessão; não podem sumir."""
+    text = (ROOT / 'docs' / 'engineering' / 'TROUBLESHOOTING.md').read_text(encoding='utf-8')
+    assert 'Could not create temporary directory' in text      # binário one-file
+    assert 'icacls' in text                                     # ACL de ~/.codex
+    assert 'ai-bridge-cli.exe' in text                          # CLI via instalador

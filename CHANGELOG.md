@@ -17,8 +17,10 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - **Servidor MCP stdio** (`ai-bridge mcp serve`) com 8 ferramentas `bridge_*`,
   somente leitura por padrão e submissão bloqueada enquanto a execução está
   desligada. SDK oficial como extra opcional.
-- **CLI** `ai-bridge` com `doctor`, `agents list` e `jobs list/status/result/cancel`,
-  saída JSON/legível, exit codes fixos e UTF-8 forçado.
+- **CLI** `ai-bridge` com `doctor`, `agents list`, `jobs list/status/result/cancel/prune`,
+  `mcp serve`, `handoff export|validate`, `review check`, `consensus check`,
+  `workflow validate` e `workspaces list/add/remove`; saída JSON/legível, exit
+  codes fixos e UTF-8 forçado.
 - Tela **Agentes** (descoberta somente leitura): encontra Codex, Claude Code,
   Cursor, Copilot, Gemini e OpenCode, com caminho, versão e motivo quando o uso
   não é possível. Execução permanece desativada.
@@ -29,6 +31,32 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - `docs/engineering/` — baseline, arquitetura, auditoria, matriz de
   compatibilidade, roadmap, checklist de progresso e troubleshooting.
 - `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` (MIT) e `README.en.md`.
+- **Contexto portátil entre agentes** (`ai_bridge.handoff/v1`): objetivo, decisões,
+  base SHA, arquivos autorizados, diff, testes, pendências e referências — com
+  redaction de credenciais, hash SHA-256, limite de 256 KB e consentimento de
+  destino. CLI: `ai-bridge handoff export|validate`.
+- **Revisão estruturada** (`ai_bridge.review/v1`): findings com gravidade,
+  arquivo, linha, evidência, correção e confiança; normalização de sinônimos PT/EN,
+  deduplicação por impressão digital e verificação de linha que **nunca descarta**
+  um achado (marca `line_out_of_range`, `missing_file`, `escapes_workspace`).
+  CLI: `ai-bridge review check --workspace --fail-on`.
+- **Consenso adversarial** (`ai_bridge.consensus/v1`): opiniões independentes,
+  divergências nomeadas, reprovação por achado crítico mesmo com aprovação
+  unânime, e **sem auto-merge** — veredito dividido é `divergent` e exige decisão
+  humana. CLI: `ai-bridge consensus check`.
+- **Workflow DAG declarativo** (`ai_bridge.workflow/v1`): dependências, ondas
+  paralelizáveis, limites (50 tarefas, profundidade 8, 3 tentativas, concorrência
+  8), detecção de ciclo, retry só com idempotência declarada e stop-gate. Recusa
+  chaves como `command`/`shell`/`eval`: a especificação não carrega código.
+  CLI: `ai-bridge workflow validate`.
+- **Workspaces autorizados** (`ai_bridge.workspaces/v1`): cadastro validado (caminho
+  real, sem duplicata, limite 20), estado git somente leitura (branch, SHA, dirty,
+  worktrees) e `is_repo_root` explícito. CLI: `ai-bridge workspaces list/add/remove`;
+  seletor `datalist` nas telas Tarefas e Revisões.
+- **Telas Revisões, Workflows e MCP**, com painel de ferramentas e navegação por
+  orquestração. Nada nelas executa agente.
+- **Binário de CLI** (`ai-bridge-cli.exe`, `build_cli.spec`, `console=True`),
+  separado do `AI-Bridge.exe` (GUI). Instalador embarca a CLI quando construída.
 - Testes: contrato do registry, contrato de UI, hardening do runner, jobs,
   guarda de URL, empacotamento e contraste dos tokens.
 
@@ -40,6 +68,9 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
   `agents.py` permanece no repositório e nos testes, como histórico do F1.
 
 ### Corrigido
+
+- Cobertura: handlers do MCP deixaram de ser closures e passaram a funções de
+  módulo testáveis em processo (`mcp_server.py` 29% → 82%).
 
 - Tela Tarefas atualiza sozinha enquanto há tarefa ativa e para ao terminar.
 - Jobs presos em `running` por um crash anterior viram `interrupted` na abertura;
