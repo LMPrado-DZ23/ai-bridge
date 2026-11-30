@@ -401,3 +401,45 @@ def test_provider_from_session_refuses_without_a_session(monkeypatch, tmp_path):
     res = bridge.Bridge().create_provider_from_session('codex')
     assert res['ok'] is False and 'sessão' in res['error']
     assert config.get_providers() == []
+
+
+def test_provider_from_session_uses_the_cli_model_when_api_has_none(monkeypatch, tmp_path):
+    """ChatGPT nao expoe /models: usar o modelo que a CLI ja configura."""
+    from ai_bridge import bridge, cli_models, config, oauth
+
+    monkeypatch.setattr(config, 'CONFIG_FILE', tmp_path / 'config.json', raising=False)
+    monkeypatch.setattr(config, 'CONFIG_DIR', tmp_path, raising=False)
+    monkeypatch.setattr(cli_models, 'hint_for', lambda source: 'gpt-5.6-luna')
+
+    class FakeSource:
+        name = 'codex'
+        label = 'Codex / ChatGPT'
+        default_base_url = 'https://chatgpt.com/backend-api/codex'
+        default_protocol = 'responses'
+        login_hint = 'rode codex login'
+
+        def load(self):
+            class Token:
+                refresh_token = 'r'
+            return Token()
+
+    monkeypatch.setattr(oauth, 'SOURCES', {'codex': FakeSource()})
+    api = bridge.Bridge()
+    monkeypatch.setattr(api, 'fetch_models', lambda **kw: {'ok': False, 'error': 'sem /models'})
+
+    res = api.create_provider_from_session('codex')
+    assert res['ok'] is True
+    assert res['models'] == 1
+    assert res['model_source'] == 'cli-config'
+    modelos = config.get_provider('codex')['models']
+    assert modelos[0]['id'] == 'gpt-5.6-luna'
+
+
+def test_cli_models_reads_the_codex_config(tmp_path, monkeypatch):
+    from ai_bridge import cli_models
+
+    (tmp_path / 'config.toml').write_text('model = "gpt-teste-1"' + chr(10),
+                                            encoding='utf-8')
+    monkeypatch.setenv('CODEX_HOME', str(tmp_path))
+    assert cli_models.hint_for('codex') == 'gpt-teste-1'
+    assert cli_models.hint_for('desconhecido') == ''

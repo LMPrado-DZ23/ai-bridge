@@ -1224,10 +1224,28 @@ class Bridge:
 
         entry = cfg.get_provider(name) or {}
         total = len(entry.get('models') or [])
+
+        # Sem modelos o provedor não atende. O backend do ChatGPT não expõe
+        # /models, então usamos o modelo que a CLI do usuário já escolheu — um
+        # identificador real, em uso, em vez de um inventado.
+        model_source = 'api' if discovered['ok'] else ''
+        if not total:
+            from . import cli_models
+
+            hinted = cli_models.hint_for(source.name)
+            if hinted:
+                cfg.add_provider(name=name, base_url=source.default_base_url,
+                                 api_key='', models=[{'id': hinted, 'label': hinted}],
+                                 auth={'kind': 'oauth', 'source': source.name},
+                                 protocol=source.default_protocol)
+                total = 1
+                model_source = 'cli-config'
+                discovered['hint'] = f'usando o modelo da CLI: {hinted}'
+
         return {'ok': True, 'name': name, 'label': source.label,
                 'base_url': source.default_base_url,
                 'protocol': source.default_protocol, 'models': total,
-                'discovery': discovered}
+                'model_source': model_source, 'discovery': discovered}
 
     def execution_policy_status(self) -> dict:
         """Estado do gate, com o que falta para habilitar."""

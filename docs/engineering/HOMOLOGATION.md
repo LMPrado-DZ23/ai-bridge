@@ -314,3 +314,23 @@ título e os KPIs; foi movido para fora, com largura total (`.ab-card--wide`).
 
 Limite: nenhuma chamada real ao provedor foi feita com essas sessões (isso gastaria
 a cota do operador); a prova é a criação do provedor e a resolução de credencial.
+
+## Modelo herdado da CLI (2026-11-30)
+
+Provedor criado a partir de sessão OAuth nascia **sem modelos** quando o backend não
+expõe `/models` — inútil na prática. Em vez de inventar identificadores, o app lê o
+modelo que a própria CLI do usuário já escolheu:
+
+| Fonte | Onde lê | Nesta máquina |
+|---|---|---|
+| codex | `$CODEX_HOME/config.toml` (ou `~/.codex/config.toml`), chave `model` | **`gpt-5.6-luna`** |
+| claude | `~/.claude/settings.json` → `model` ou `env.ANTHROPIC_MODEL` | não configurado |
+| gemini | `~/.gemini/settings.json` → `model`/`selectedModel` | não configurado |
+
+Verificado ao vivo: `create_provider_from_session('codex')` devolve
+`models: 1`, `model_source: "cli-config"`, `hint: "usando o modelo da CLI:
+gpt-5.6-luna"`; a home mostra **1 provedor · 1 modelo** e o card de sessões some
+(provedor utilizável, sem pendência).
+
+Limite: o modelo vem da configuração da CLI; se o usuário trocar de modelo na CLI, o
+provedor não acompanha sozinho — é preciso editar ou usar Atualizar modelos.
