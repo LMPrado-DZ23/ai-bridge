@@ -1235,14 +1235,14 @@ class Bridge:
             known = cli_models.models_for(source.name)
             if known:
                 cfg.add_provider(name=name, base_url=source.default_base_url,
-                                 api_key='',
-                                 models=[{'id': item, 'label': item} for item in known],
+                                 api_key='', models=known,
                                  auth={'kind': 'oauth', 'source': source.name},
                                  protocol=source.default_protocol)
                 total = len(known)
                 model_source = 'cli-config'
-                discovered['hint'] = ('usando modelo(s) da CLI: ' + ', '.join(known[:3])
-                                      + ('…' if len(known) > 3 else ''))
+                slugs = [item['id'] for item in known]
+                discovered['hint'] = ('usando modelo(s) da CLI: ' + ', '.join(slugs[:3])
+                                      + ('…' if len(slugs) > 3 else ''))
 
         return {'ok': True, 'name': name, 'label': source.label,
                 'base_url': source.default_base_url,

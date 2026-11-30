@@ -410,6 +410,9 @@ def test_provider_from_session_uses_the_cli_model_when_api_has_none(monkeypatch,
     monkeypatch.setattr(config, 'CONFIG_FILE', tmp_path / 'config.json', raising=False)
     monkeypatch.setattr(config, 'CONFIG_DIR', tmp_path, raising=False)
     monkeypatch.setattr(cli_models, 'hint_for', lambda source: 'gpt-5.6-luna')
+    # Nao depender do cache real da maquina: fixa o catalogo.
+    monkeypatch.setattr(cli_models, 'models_for',
+                        lambda source: [{'id': 'gpt-5.6-luna', 'label': 'gpt-5.6-luna'}])
 
     class FakeSource:
         name = 'codex'
@@ -457,7 +460,7 @@ def test_claude_models_come_from_the_installed_cli(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_BRIDGE_CLAUDE_CLI', str(binary))
     monkeypatch.setattr(cli_models, '_CLAUDE_CACHE', None)
 
-    ids = cli_models.models_for('claude')
+    ids = [item['id'] for item in cli_models.models_for('claude')]
     assert 'claude-sonnet-4-5' in ids
     assert 'claude-opus-4-20250514' in ids
     assert 'claude-sonnet-4-5-20250929' in ids
@@ -470,3 +473,19 @@ def test_models_for_unknown_source_is_empty():
     from ai_bridge import cli_models
 
     assert cli_models.models_for('desconhecido') == []
+
+
+def test_codex_catalog_comes_from_the_cli_cache(tmp_path, monkeypatch):
+    """O cache do CLI traz o catalogo real do backend (slug + display_name)."""
+    from ai_bridge import cli_models
+
+    cache = tmp_path / 'models_cache.json'
+    cache.write_text(__import__('json').dumps({'models': [
+        {'slug': 'gpt-x', 'display_name': 'GPT-X', 'supported_in_api': True},
+        {'slug': 'interno', 'display_name': 'Interno', 'supported_in_api': False},
+        {'display_name': 'sem slug'},
+    ]}), encoding='utf-8')
+    monkeypatch.setenv('CODEX_HOME', str(tmp_path))
+    catalog = cli_models.codex_catalog()
+    assert [item['id'] for item in catalog] == ['gpt-x']
+    assert catalog[0]['label'] == 'GPT-X'

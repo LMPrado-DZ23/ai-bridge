@@ -409,3 +409,25 @@ capturado pelo upstream.
   como saber se são exigidos. Fica registrado como risco conhecido.
 * A sessão do Claude nesta máquina está expirada (`invalid_grant`), então o caminho
   Anthropic foi validado só no formato (ver seção anterior).
+
+## Catálogo real do Codex vindo do cache do CLI (2026-11-30)
+
+O `~/.codex/models_cache.json` guarda o catálogo que o backend do ChatGPT oferece,
+com `slug`, `display_name` e `supported_in_api`. O app passou a usá-lo para semear o
+provedor criado a partir da sessão:
+
+```
+12 modelos: gpt-5.6-luna (o do config.toml, primeiro), gpt-6.2-sol, gpt-6.2-astra,
+gpt-6.1-terra, gpt-reserve, gpt-6.1-sol, gpt-6-astra, gpt-6-sol, gpt-6-luna,
+gpt-5.6-sol, gpt-5.6-terra, codex-auto-review
+```
+
+Regras: só entram itens com `supported_in_api != false` e com `slug`; o rótulo é o
+`display_name` do CLI. O modelo do `config.toml` vai primeiro.
+
+Verificado ao vivo: `create_provider_from_session('codex')` devolve `models: 12`,
+`model_source: "cli-config"`, e a home mostra **1 provedor · 12 modelos**.
+
+Teste: o caso de sessão passou a fixar o catálogo com `monkeypatch` — antes ele lia o
+cache real da máquina e quebrava por ambiente, o mesmo tipo de dependência oculta que
+a política de execução já tinha exposto.

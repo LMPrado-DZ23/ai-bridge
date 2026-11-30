@@ -34,6 +34,33 @@ def _home(*parts: str) -> Path:
     return Path(os.path.expanduser('~')).joinpath(*parts)
 
 
+def codex_catalog() -> list[dict]:
+    """Modelos que o backend do ChatGPT oferece, segundo o cache do proprio CLI.
+
+    `models_cache.json` guarda o catalogo com `slug`, `display_name` e
+    `supported_in_api`. É a lista real: melhor do que herdar apenas o modelo do
+    config.toml.
+    """
+    root = Path(os.environ.get('CODEX_HOME') or _home('.codex'))
+    try:
+        data = json.loads((root / 'models_cache.json').read_text(
+            encoding='utf-8', errors='replace'))
+    except (OSError, ValueError):
+        return []
+    models = data.get('models') if isinstance(data, dict) else None
+    if not isinstance(models, list):
+        return []
+    found: list[dict] = []
+    for item in models:
+        if not isinstance(item, dict):
+            continue
+        slug = str(item.get('slug') or '').strip()
+        if not slug or item.get('supported_in_api') is False:
+            continue
+        found.append({'id': slug, 'label': str(item.get('display_name') or slug)})
+    return found
+
+
 def _codex() -> str:
     root = Path(os.environ.get('CODEX_HOME') or _home('.codex'))
     try:
@@ -138,14 +165,21 @@ def hint_for(source: str) -> str:
         return ''
 
 
-def models_for(source: str) -> list[str]:
-    """Lista de modelos conhecidos pela CLI (para semear um provedor)."""
+def models_for(source: str) -> list[dict]:
+    """Modelos conhecidos pela CLI, como `{id, label}`, para semear um provedor."""
     name = str(source or '').strip().lower()
+    if name == 'codex':
+        catalog = codex_catalog()
+        preferred = hint_for('codex')
+        if preferred:
+            catalog = ([{'id': preferred, 'label': preferred}]
+                       + [item for item in catalog if item['id'] != preferred])
+        return catalog
     if name == 'claude':
         ids = claude_models()
         preferred = _claude_settings()
         if preferred:
-            return [preferred] + [item for item in ids if item != preferred]
-        return ids
+            ids = [preferred] + [item for item in ids if item != preferred]
+        return [{'id': item, 'label': item} for item in ids]
     single = hint_for(name)
-    return [single] if single else []
+    return [{'id': single, 'label': single}] if single else []
