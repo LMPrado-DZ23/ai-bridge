@@ -381,3 +381,31 @@ Upstream local que **valida cabeçalhos e corpo** e devolve resposta Anthropic.
 
 Limite: nenhuma chamada à API real do Anthropic foi feita (a sessão está expirada e a
 cota é do operador); a validação é do **formato** do request.
+
+## Caminho do Codex (ChatGPT backend) validado com upstream local (2026-11-30)
+
+Provedor `codex` (protocolo `responses`) apontado para um upstream local e chamado
+pelo proxy:
+
+| Verificação | Resultado |
+|---|---|
+| Caminho chamado | `/backend-api/codex/responses` (o mesmo do CLI) |
+| Cabeçalhos | `authorization: Bearer …`, `chatgpt-account-id`, `originator: codex_cli_rs` |
+| Corpo (stream) | `{"model":"gpt-5.6-luna","input":"oi","stream":true,"store":false}` |
+| Corpo (non-stream) | idem com `store:false` e sem `stream` |
+| Streaming | 200 com `response.completed` |
+| Non-stream | 200 com `output_text = codex-ok` |
+| Catálogo | `GET /v1/models` devolve `{object, data:[{id, object, created, owned_by, display_name}]}` |
+
+`store: false` é injetado para `auth.source == 'codex'` (ou base_url com
+`chatgpt.com`) porque o backend recusa a requisição sem ele — confirmado no corpo
+capturado pelo upstream.
+
+### Limitações registradas
+
+* O CLI do Codex **também** envia `session_id` e `OpenAI-Beta`
+  (`responses_websockets=2026-02-06`, encontrados no binário). O app não envia nenhum
+  dos dois. Não adicionei por adivinhação: sem uma chamada real ao backend não há
+  como saber se são exigidos. Fica registrado como risco conhecido.
+* A sessão do Claude nesta máquina está expirada (`invalid_grant`), então o caminho
+  Anthropic foi validado só no formato (ver seção anterior).
