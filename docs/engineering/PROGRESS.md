@@ -979,3 +979,21 @@ $env:TEMP=(Resolve-Path .tmpdir).Path; $env:TMP=$env:TEMP; $env:TMPDIR=$env:TEMP
 Próxima fase: **ciclo B/F2** — Adapter SDK com contratos P0 e estratégia segura
 para wrappers do Windows. Aguarda seleção explícita do operador.
 
+
+## Encerramento da fase final (2026-11-30)
+
+Fase final concluída no que o ambiente permite. Estado no SHA `92839be`:
+
+| Item | Resultado |
+|---|---|
+| Suíte | 999 passed, 2 skipped |
+| CI | 8/8 jobs verdes |
+| Defeitos corrigidos no total | 28 (5 altos) |
+| Artefatos RC | wheel, sdist, portátil, SBOM, checksums |
+| Instalador | bloqueado (sem `makensis`) |
+| Publicação | bloqueada (autorização do proprietário; PyPI 404) |
+| Homologação ao vivo | não executada (ACL do host) |
+
+Decisão: **não abrir novas rodadas de auditoria**. As três pendências exigem
+terceiros (ferramenta, autorização, ambiente) e foram reportadas ao proprietário
+com o procedimento exato de cada uma.
