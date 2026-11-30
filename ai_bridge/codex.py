@@ -2,7 +2,6 @@
 import json
 import re
 import shutil
-import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -115,6 +114,25 @@ def _write_catalog_file():
     temp.replace(CODEX_CATALOG_FILE)
 
 
+def _write_state(state: dict) -> None:
+    """Grava o state de forma atômica: um crash no meio deixaria o backup
+    ilegível, e sem backup o `disconnect` se recusa a mexer no arquivo."""
+    temp = _STATE_FILE.with_name(_STATE_FILE.name + ".tmp")
+    temp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    temp.replace(_STATE_FILE)
+
+
+def _read_state():
+    """State legível ou `None`. Corrompido equivale a ausente (caminho seguro)."""
+    if not _STATE_FILE.exists():
+        return None
+    try:
+        value = json.loads(_STATE_FILE.read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def _write_config(port: Optional[int]):
     from . import config as cfg
 
@@ -124,10 +142,11 @@ def _write_config(port: Optional[int]):
     root, rest = _split_root(lines)
 
     if port is None:
-        if not _STATE_FILE.exists():
-            # Never remove a provider block we cannot prove AI Bridge owns.
+        state = _read_state()
+        if state is None:
+            # Nunca remover um bloco que não podemos provar que é nosso —
+            # inclusive quando o state está ilegível.
             return
-        state = json.loads(_STATE_FILE.read_text("utf-8"))
         rest_lines = []
         skip_bridge_block = False
         for line in rest:
@@ -193,7 +212,7 @@ def _write_config(port: Optional[int]):
             "original_catalog_existed": CODEX_CATALOG_FILE.exists(),
             "original_catalog_backup": str(catalog_backup) if catalog_backup else None,
         }
-        _STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        _write_state(state)
 
     _write_catalog_file()
 
@@ -252,35 +271,6 @@ def update_models():
     port = _read_port()
     if port is not None:
         _write_config(port)
-
-
-def _set_win_env(key: str, value: str):
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE) as reg:
-            winreg.SetValueEx(reg, key, 0, winreg.REG_EXPAND_SZ, value)
-        ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001A, 0, "Environment", 2, 5000, None)
-    except Exception:
-        pass
-
-
-def _del_win_env(key: str):
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE) as reg:
-            try:
-                winreg.DeleteValue(reg, key)
-            except FileNotFoundError:
-                pass
-        ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001A, 0, "Environment", 2, 5000, None)
-    except Exception:
-        pass
 
 
 def state() -> CodexState:

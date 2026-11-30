@@ -262,3 +262,27 @@ token válido em cache **não** dispara rede.
 Sem achado nesta rodada: escrita atômica dos tokens (0600 via `os.open`,
 `tempfile.mkstemp` + `replace`), migração de chaves legadas e mensagens de erro
 (nenhuma inclui o token; falha de refresh loga status + 200 caracteres do corpo).
+
+## Rodada 14 — escrita em configuração de terceiros (2026-11-30)
+
+Revisados os três módulos que **escrevem na configuração de outros programas**.
+
+O que já estava certo (verificado, não presumido):
+
+- `claude_desktop_gateway.configure` valida o id do entry com regex, guarda o
+  **primeiro** snapshot da configuração original, recusa JSON inválido sem tocar
+  no arquivo e grava por `temp` + `replace`.
+- `codex._write_config` cria **backup com carimbo de tempo** de `config.toml` e do
+  catálogo antes da primeira alteração, guarda os valores originais das chaves que
+  troca, e **recusa** mexer num `[model_providers.ai_bridge]` que não criou.
+- `_split_root` separa corretamente raiz e tabelas, então a remoção de chaves de
+  raiz nunca atinge `[profiles.*]`.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C9 | `_set_win_env`/`_del_win_env` mexiam em `HKEY_CURRENT_USER\\Environment` engolindo **toda** exceção e **nunca eram chamadas**: código morto que simulava uma integração inexistente e esconderia falha se fosse ligada | baixo (latente) | removidas |
+| C10 | `_STATE_FILE` era gravado com `write_text` direto: crash no meio deixava o backup ilegível | médio | gravação **atômica** (`temp` + `replace`) |
+| C11 | state ilegível (`json.loads` estourando) subia exceção no `disconnect` | médio | `_read_state()` trata corrompido como ausente e o caminho seguro é **não remover** o bloco que não podemos provar nosso |
+
+Evidência: config com bloco nosso + state truncado → `disconnect()` **não altera
+uma linha** do arquivo.

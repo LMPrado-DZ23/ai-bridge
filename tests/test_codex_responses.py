@@ -296,3 +296,46 @@ def test_image_input_raises_a_clear_error_instead_of_sending_garbage():
             'input': [{'type': 'message', 'role': 'user', 'content': [
                 {'type': 'input_image', 'image_url': 'data:...'}]}],
         }, 'modelo')
+
+
+# ─── state do Codex: atômico e tolerante a corrupção (round 14) ──────────
+
+@pytest.fixture
+def codex_home(tmp_path, monkeypatch):
+    from ai_bridge import codex
+
+    root = tmp_path / 'codex'
+    root.mkdir()
+    monkeypatch.setattr(codex, 'CODEX_DIR', root)
+    monkeypatch.setattr(codex, 'CODEX_CONFIG', root / 'config.toml')
+    monkeypatch.setattr(codex, 'CODEX_CATALOG_FILE', root / 'models.json')
+    monkeypatch.setattr(codex, '_STATE_FILE', root / 'state.json')
+    return root
+
+
+def test_corrupt_state_is_treated_as_absent_and_leaves_the_file_alone(codex_home):
+    """Sem state legível não dá para provar que o bloco é nosso: não remover."""
+    from ai_bridge import codex
+
+    original = 'model = "gpt-5"\n\n[model_providers.ai_bridge]\nbase_url = "http://127.0.0.1:1"\n'
+    codex.CODEX_CONFIG.write_text(original, encoding='utf-8')
+    codex._STATE_FILE.write_text('{ truncado', encoding='utf-8')
+
+    codex.disconnect()
+
+    assert codex.CODEX_CONFIG.read_text(encoding='utf-8') == original
+
+
+def test_state_is_written_atomically_without_leftover_temp(codex_home):
+    from ai_bridge import codex
+
+    codex._write_state({'backup': None, 'original_model': None})
+    assert codex._read_state() == {'backup': None, 'original_model': None}
+    assert not (codex_home / 'state.json.tmp').exists()
+
+
+def test_read_state_rejects_a_non_object(codex_home):
+    from ai_bridge import codex
+
+    codex._STATE_FILE.write_text('["lista"]', encoding='utf-8')
+    assert codex._read_state() is None

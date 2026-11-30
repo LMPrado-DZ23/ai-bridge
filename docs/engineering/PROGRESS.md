@@ -232,6 +232,19 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 14: configuração de terceiros (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C9: helpers de registro do Windows, mortos e engolindo exceção | removidos |
+| C10: state do Codex gravado sem atomicidade | `temp` + `replace` |
+| C11: state corrompido estourava no `disconnect` | tratado como ausente → **não remove** bloco alheio |
+
+Verificado correto: gateway valida id e guarda o primeiro snapshot; Codex faz backup
+com carimbo antes da primeira escrita e recusa bloco que não criou; `_split_root`
+não deixa a remoção atingir `[profiles.*]`.
+
 ## F9 — auditoria rodada 13: OAuth single-flight (2026-11-30)
 
 | Achado | Correção |
