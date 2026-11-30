@@ -143,13 +143,22 @@
               <h1 class="ab-page-title">Destinos</h1>
               <p class="ab-page-sub">Escolha onde usar o AI Bridge</p>
             </div>
-            <div id="port-warning" class="ab-callout ab-callout--warn" role="alert" hidden>
-          <strong>A porta configurada estava ocupada</strong>
-          <p id="port-warning-msg"></p>
-        </div>
-
-        <div class="ab-stat-row" id="home-stats"></div>
           </div>
+
+          <div id="port-warning" class="ab-callout ab-callout--warn" role="alert" hidden>
+            <strong>A porta configurada estava ocupada</strong>
+            <p id="port-warning-msg"></p>
+          </div>
+
+          <div id="session-card" class="ab-card ab-card--wide" hidden>
+            <h2 class="ab-label">Usar um login que já existe</h2>
+            <p class="ab-hint">Detectamos sessão de CLI neste computador. Isso cria um
+              provedor sem pedir chave — a credencial vem do seu login.</p>
+            <div id="session-options" class="ab-row"></div>
+            <p class="ab-hint" id="session-status" aria-live="polite"></p>
+          </div>
+
+          <div class="ab-stat-row" id="home-stats"></div>
           <div id="target-cards" class="ab-target-grid"></div>
         </section>
 

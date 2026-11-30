@@ -1156,6 +1156,79 @@ class Bridge:
             policy.reason or 'execução desativada: crie uma política de execução')
         return payload
 
+    def detected_sessions(self) -> dict:
+        """Sessões de CLI já existentes na máquina (sem ler nem expor tokens).
+
+        É o caminho mais curto para um provedor funcionando sem chave de API:
+        quem já rodou `codex login` ou `claude` tem sessão válida em disco.
+        """
+        from . import oauth
+
+        found = []
+        for name, source in sorted(oauth.SOURCES.items()):
+            try:
+                token = source.load()
+            except Exception:  # noqa: BLE001 - fonte ilegível não é erro fatal
+                continue
+            if token is None:
+                continue
+            found.append({
+                'source': name,
+                'label': source.label,
+                'base_url': source.default_base_url,
+                'protocol': source.default_protocol,
+                'has_refresh': bool(getattr(token, 'refresh_token', '')),
+            })
+        return {'ok': True, 'sessions': found}
+
+    def create_provider_from_session(self, source_name: str,
+                                     provider_name: str = '') -> dict:
+        """Cria (ou atualiza) um provedor a partir da sessão de CLI existente.
+
+        Não pede chave: a credencial vem de `oauth` em tempo de requisição. Recusa
+        quando não há sessão, para não criar um provedor que nunca vai autenticar.
+        """
+        from . import oauth
+
+        try:
+            source = oauth.get_source(source_name)
+        except oauth.DestinationError as exc:
+            return {'ok': False, 'error': str(exc)}
+        try:
+            token = source.load()
+        except Exception as exc:  # noqa: BLE001
+            return {'ok': False, 'error': f'não foi possível ler a sessão: {exc}'}
+        if token is None:
+            return {'ok': False,
+                    'error': f'sem sessão para {source.label}: {source.login_hint}'}
+
+        name = (provider_name or source_name).strip() or source_name
+        models = [{'id': m, 'label': m} for m in getattr(source, 'default_models', ()) or ()]
+        cfg.add_provider(name=name, base_url=source.default_base_url, api_key='',
+                         models=models, auth={'kind': 'oauth', 'source': source.name},
+                         protocol=source.default_protocol)
+
+        # Provedor sem modelo não serve para nada: tenta descobrir e, se a API não
+        # expõe /models (caso do backend do ChatGPT), devolve a orientação.
+        discovered = {'ok': False, 'models': 0, 'hint': ''}
+        try:
+            found = self.fetch_models(name=name)
+            if found.get('ok'):
+                discovered = {'ok': True, 'models': len(found.get('models') or []),
+                              'hint': ''}
+            else:
+                discovered = {'ok': False, 'models': 0,
+                              'hint': str(found.get('error') or '')[:200]}
+        except Exception as exc:  # noqa: BLE001 - descoberta é conveniência
+            discovered = {'ok': False, 'models': 0, 'hint': f'{type(exc).__name__}: {exc}'}
+
+        entry = cfg.get_provider(name) or {}
+        total = len(entry.get('models') or [])
+        return {'ok': True, 'name': name, 'label': source.label,
+                'base_url': source.default_base_url,
+                'protocol': source.default_protocol, 'models': total,
+                'discovery': discovered}
+
     def execution_policy_status(self) -> dict:
         """Estado do gate, com o que falta para habilitar."""
         from . import execution_policy, runtime

@@ -328,3 +328,76 @@ def test_state_never_returns_an_oauth_token(monkeypatch):
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError('nao usar')))
     rendered = json.dumps(Bridge().state(), default=str)
     assert token not in rendered
+
+
+# ── Provedor a partir de sessão de CLI (sem chave) ─────────────────────────
+
+def test_detected_sessions_never_expose_tokens(monkeypatch):
+    from ai_bridge import bridge, oauth
+
+    class FakeSource:
+        name = 'codex'
+        label = 'Codex / ChatGPT'
+        default_base_url = 'https://exemplo/backend'
+        default_protocol = 'responses'
+        login_hint = 'rode codex login'
+
+        def load(self):
+            class Token:
+                refresh_token = 'r'
+            return Token()
+
+    monkeypatch.setattr(oauth, 'SOURCES', {'codex': FakeSource()})
+    res = bridge.Bridge().detected_sessions()
+    assert res['ok'] and res['sessions'][0]['source'] == 'codex'
+    assert set(res['sessions'][0]) == {'source', 'label', 'base_url', 'protocol', 'has_refresh'}
+
+
+def test_provider_from_session_is_created_without_a_key(monkeypatch, tmp_path):
+    from ai_bridge import bridge, config, oauth
+
+    monkeypatch.setattr(config, 'CONFIG_FILE', tmp_path / 'config.json', raising=False)
+    monkeypatch.setattr(config, 'CONFIG_DIR', tmp_path, raising=False)
+
+    class FakeSource:
+        name = 'codex'
+        label = 'Codex / ChatGPT'
+        default_base_url = 'https://exemplo/backend'
+        default_protocol = 'responses'
+        login_hint = 'rode codex login'
+        default_models = ('gpt-x',)
+
+        def load(self):
+            class Token:
+                refresh_token = 'r'
+            return Token()
+
+    monkeypatch.setattr(oauth, 'SOURCES', {'codex': FakeSource()})
+    res = bridge.Bridge().create_provider_from_session('codex')
+    assert res['ok'] is True, res
+    providers = config.get_providers()
+    assert providers[0]['name'] == 'codex'
+    assert providers[0]['auth']['kind'] == 'oauth'
+    assert providers[0]['base_url'] == 'https://exemplo/backend'
+
+
+def test_provider_from_session_refuses_without_a_session(monkeypatch, tmp_path):
+    from ai_bridge import bridge, config, oauth
+
+    monkeypatch.setattr(config, 'CONFIG_FILE', tmp_path / 'config.json', raising=False)
+    monkeypatch.setattr(config, 'CONFIG_DIR', tmp_path, raising=False)
+
+    class FakeSource:
+        name = 'codex'
+        label = 'Codex / ChatGPT'
+        default_base_url = 'https://exemplo'
+        default_protocol = 'responses'
+        login_hint = 'rode codex login'
+
+        def load(self):
+            return None
+
+    monkeypatch.setattr(oauth, 'SOURCES', {'codex': FakeSource()})
+    res = bridge.Bridge().create_provider_from_session('codex')
+    assert res['ok'] is False and 'sessão' in res['error']
+    assert config.get_providers() == []

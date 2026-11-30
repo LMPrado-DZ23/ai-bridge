@@ -293,3 +293,24 @@ Correção: até esta rodada a troca de porta era **silenciosa** — o cliente a
 para 38771 simplesmente parava de responder. `state` passou a expor
 `configured_port` e `port_fallback`, e a home mostra um `role="alert"` com a porta
 efetiva e as duas saídas (apontar o cliente ou liberar a original).
+
+## Provedor a partir do login que já existe (2026-11-30)
+
+O caminho mais curto para o app funcionar sem chave de API: a máquina já tinha
+sessões válidas de **codex** (expira 2026-12-09) e **claude**, detectadas em modo
+leitura por `oauth.SOURCES[*].load()`.
+
+| Passo | Resultado |
+|---|---|
+| `detected_sessions` | `codex` e `claude`, com `base_url`, protocolo e `has_refresh` — **sem expor token** |
+| Home com 0 provedores | card "Usar um login que já existe" com um botão por sessão |
+| Clicar em "Usar Claude Code (Anthropic)" | provedor `claude` criado (`https://api.anthropic.com/v1`, protocolo `anthropic`, `auth: oauth`) |
+| Clicar em "Usar Codex / ChatGPT" | provedor `codex` criado (`https://chatgpt.com/backend-api/codex`, `responses`) |
+| Descoberta de modelos | Claude: tenta `/models`; Codex: o backend do ChatGPT **não expõe** `/models` e a UI mostra a orientação (informar a lista em Editar ou usar o preset) |
+| Provedor sem modelo | o card **permanece** na tela com a instrução, em vez de sumir |
+
+Layout: o card entrou dentro do `.ab-page-head` na primeira tentativa e espremeu o
+título e os KPIs; foi movido para fora, com largura total (`.ab-card--wide`).
+
+Limite: nenhuma chamada real ao provedor foi feita com essas sessões (isso gastaria
+a cota do operador); a prova é a criação do provedor e a resolução de credencial.

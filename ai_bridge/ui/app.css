@@ -551,3 +551,6 @@ select.ab-input option:checked {
   background-color: #2a3350;
   color: #ffffff;
 }
+
+/* Card de largura total na home (sessões detectadas / avisos). */
+.ab-card--wide { width: 100%; margin-bottom: 4px; }

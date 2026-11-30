@@ -208,7 +208,65 @@ function renderSidebar() {
 
 // ── Render: Home ──────────────────────────────────────────────────────────────
 
+async function renderSessionCard() {
+  const card = document.getElementById('session-card');
+  const box = document.getElementById('session-options');
+  const status = document.getElementById('session-status');
+  if (!card || !box) return;
+  const provCount = _state.providers ? _state.providers.length : 0;
+
+  const res = await api('detected_sessions');
+  const sessions = (res && res.sessions) || [];
+  const semModelos = (_state.providers || []).filter(p => !(p.models || []).length);
+  // O card fica enquanto faltar modelo: provedor sem modelo não atende e o
+  // usuário precisa da orientação na tela, não de um toast que some.
+  if ((provCount > 0 && semModelos.length === 0) || sessions.length === 0 && semModelos.length === 0) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  if (status && semModelos.length) {
+    status.textContent = `${semModelos.map(p => p.name).join(', ')} sem modelos: ` +
+      'abra Provedores > Editar e informe a lista, ou use Atualizar modelos.';
+  }
+  box.innerHTML = sessions.map(item => `
+    <button type="button" class="ab-btn ab-btn--primary ab-btn--sm" data-session="${escHtml(item.source)}">
+      Usar ${escHtml(item.label)}
+    </button>`).join(' ');
+  box.querySelectorAll('[data-session]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const created = await api('create_provider_from_session', btn.dataset.session);
+      if (created && created.ok) {
+        const semModelos = !created.models;
+        const dica = (created.discovery && created.discovery.hint) || '';
+        toast(semModelos
+          ? `Provedor ${created.name} criado, mas ainda sem modelos.`
+          : `Provedor ${created.name} criado com ${created.models} modelo(s).`,
+          semModelos ? 'info' : 'success');
+        // Sem modelo o provedor não atende: dizer o que fazer, não só "criado".
+        if (status) {
+          status.textContent = semModelos
+            ? `${created.label}: ${created.base_url} — sem modelos. ${dica}`
+            : `${created.label}: ${created.base_url}`;
+        }
+        await refresh();
+        await renderHome();
+      } else {
+        const msg = (created && (created.error || created.reason)) || 'Não foi possível criar o provedor.';
+        toast(msg, 'error');
+        if (status) status.textContent = msg;
+        btn.disabled = false;
+      }
+    });
+  });
+  if (status && !status.textContent) {
+    status.textContent = 'Nada é enviado a lugar nenhum até você usar um provedor.';
+  }
+}
+
 function renderHome() {
+  renderSessionCard();
   const warning = document.getElementById('port-warning');
   const warningMsg = document.getElementById('port-warning-msg');
   if (warning) {

@@ -340,3 +340,9 @@ def test_home_warns_when_the_configured_port_is_busy():
     assert 'id="port-warning"' in HTML
     assert '_state.port_fallback' in JS
     assert 'está ocupada' in JS
+
+
+def test_session_card_explains_a_provider_without_models():
+    """Provedor criado sem modelo não atende: a UI precisa dizer o próximo passo."""
+    assert 'ainda sem modelos' in JS
+    assert 'sem modelos. ${dica}' in JS
