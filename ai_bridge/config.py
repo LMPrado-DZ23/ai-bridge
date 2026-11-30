@@ -22,6 +22,19 @@ except ImportError as e:
 
 log = logging.getLogger(__name__)
 
+CONFIG_ENV = 'AI_BRIDGE_CONFIG'
+
+
+def _config_file() -> Path:
+    """Arquivo de configuração: `AI_BRIDGE_CONFIG` permite perfil alternativo.
+
+    Serve para testar o app com uma configuração descartável (e para quem quer
+    perfis separados) sem tocar no `~/.ai-bridge/config.json` real.
+    """
+    override = os.environ.get(CONFIG_ENV)
+    return Path(override).expanduser() if override else CONFIG_FILE
+
+
 CONFIG_DIR = Path.home() / '.ai-bridge'
 CONFIG_FILE = CONFIG_DIR / 'config.json'
 DEFAULT_PORT = 38771
@@ -64,16 +77,17 @@ SETTINGS_DEFAULTS = {
 
 
 def load() -> dict:
-    if not CONFIG_FILE.exists():
+    path = _config_file()
+    if not path.exists():
         return _default()
     try:
-        data = json.loads(CONFIG_FILE.read_text('utf-8'))
+        data = json.loads(path.read_text('utf-8'))
     except Exception:
         # Configuração corrompida: preserva o arquivo para diagnóstico em vez de
         # apagá-lo silenciosamente, e segue com os padrões.
         try:
-            backup = CONFIG_FILE.with_name(f'config.corrupt-{int(time.time())}.json')
-            CONFIG_FILE.replace(backup)
+            backup = path.with_name(f'config.corrupt-{int(time.time())}.json')
+            path.replace(backup)
             log.error('config: JSON inválido; arquivo preservado em %s', backup.name)
         except OSError:
             log.error('config: JSON inválido e não foi possível preservar o arquivo')
@@ -114,9 +128,10 @@ def save(data: dict):
     umask do processo o deixaria legível por outros usuários. O temporário vem
     de `mkstemp` (nome único, 0600), em vez de `.tmp-<pid>` previsível.
     """
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    target = _config_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, indent=2, ensure_ascii=False)
-    descriptor, tmp_name = tempfile.mkstemp(prefix='.tmp-', dir=str(CONFIG_DIR))
+    descriptor, tmp_name = tempfile.mkstemp(prefix='.tmp-', dir=str(target.parent))
     tmp = Path(tmp_name)
     try:
         with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
@@ -125,7 +140,7 @@ def save(data: dict):
             os.chmod(tmp, CREDENTIAL_MODE)
         except OSError:
             pass
-        tmp.replace(CONFIG_FILE)
+        tmp.replace(target)
     except BaseException:
         try:
             tmp.unlink(missing_ok=True)
@@ -216,10 +231,11 @@ def get_providers() -> list:
         providers = data.get('providers', [])
 
     if _migrate_escaped_model_lines(data):
-        if CONFIG_FILE.is_file():
-            backup = CONFIG_FILE.with_name('config.json.ai-bridge-models-backup.json')
+        current = _config_file()
+        if current.is_file():
+            backup = current.with_name('config.json.ai-bridge-models-backup.json')
             if not backup.exists():
-                shutil.copy2(CONFIG_FILE, backup)
+                shutil.copy2(current, backup)
         save(data)
         providers = data.get('providers', [])
 

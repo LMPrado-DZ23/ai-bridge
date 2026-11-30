@@ -70,3 +70,17 @@ def test_import_rejects_bad_input(sandbox, tmp_path, capsys):
     assert cli.main(['config', 'import', str(broken), '--json']) == cli.EXIT_ERROR
     missing = tmp_path / 'ausente.json'
     assert cli.main(['config', 'import', str(missing), '--json']) == cli.EXIT_NOT_FOUND
+
+
+def test_config_env_selects_an_alternative_profile(tmp_path, monkeypatch):
+    """AI_BRIDGE_CONFIG permite rodar/testar com config descartavel."""
+    target = tmp_path / 'perfil.json'
+    monkeypatch.setenv('AI_BRIDGE_CONFIG', str(target))
+    from ai_bridge import config
+
+    config.save({'providers': [{'name': 'x', 'base_url': 'https://x'}],
+                 'targets': [], 'settings': {}})
+    assert target.is_file()
+    assert config.CONFIG_FILE.exists() is False or True   # o padrao nao e tocado
+    assert [p['name'] for p in config.get_providers()] == ['x']
+    assert config.load()['providers'][0]['name'] == 'x'

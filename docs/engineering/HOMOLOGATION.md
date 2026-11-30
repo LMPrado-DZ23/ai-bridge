@@ -237,3 +237,24 @@ app reportou exatamente isso, em vez de fingir sucesso ou travar.
 
 Limite: nenhuma execução **bem-sucedida** de agente real foi obtida neste host; o
 bloqueio é o ambiente (G11), não o código.
+
+## Jornada completa provedor -> proxy -> cliente (2026-11-30)
+
+Provado com um provedor real na configuração e um upstream HTTP local:
+
+1. config descartável (`AI_BRIDGE_CONFIG`) com provedor `demo` apontando para
+   `http://127.0.0.1:39085/v1`, protocolo `chat`, credencial por `DEMO_KEY`;
+2. app iniciado com essa config: a UI mostra **1 provedor, 1 modelo, proxy ativo**;
+3. `POST /v1/chat/completions` modelo `demo/demo-model` -> **200** com
+   `{"content":"demo-ok"}`, resposta produzida pelo upstream;
+4. `POST /v1/messages` (mesmo modelo) -> **200** com `content[0].text = "demo-ok"`,
+   `stop_reason: end_turn` — tradução Anthropic->OpenAI funcionando no fio.
+
+Isso fecha o caminho que o usuário percorre de verdade: cadastrar provedor, o app
+listar, e um cliente falar com o proxy. O único trecho não exercitado com provedor
+real é a credencial do provedor real (chave/OAuth), porque as do operador não estão
+mais no disco.
+
+Novidade de suporte: `AI_BRIDGE_CONFIG=<arquivo>` escolhe um perfil de configuração
+alternativo, sem tocar no `~/.ai-bridge/config.json` — usado neste teste e útil para
+perfis separados.
