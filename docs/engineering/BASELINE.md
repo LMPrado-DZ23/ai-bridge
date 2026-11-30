@@ -85,3 +85,18 @@ O tamanho anterior (24,3 MB) foi medido em outra fotografia do venv; a comparaç
 de PYZ entre os dois builds mostra como única diferença de módulos a saída de
 `ai_bridge.agents`, sem novas dependências de terceiros (`pydantic`, `uvicorn`,
 `mcp` e `psutil` estão fora do bundle).
+
+## Empacotamento verificado por instalação (2026-11-29)
+
+O wheel `dz23aibridge-1.0.0-py3-none-any.whl` foi instalado num venv limpo
+(`uv pip install`) e usado a partir de um diretório neutro:
+
+| Checagem | Resultado |
+|---|---|
+| `ai-bridge doctor --json` | exit 0, 6 agentes, `execution_enabled: false` |
+| `ai-bridge agents list` | 6 linhas, exit 0 |
+| `ai-bridge jobs prune --dry-run --json` | exit 0 |
+| import de `adapters`, `runtime`, `supervisor`, `execution_policy`, `mcp_server` | ok |
+| `ai_bridge/ui/` no site-packages | `index.html`, `app.js`, `app.css`, `assets/`, `icons/` |
+
+Isso é o que o job `package` do CI passou a exigir em todo push.

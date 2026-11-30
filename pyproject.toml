@@ -50,7 +50,12 @@ Issues = "https://github.com/LMPrado-DZ23/ai-bridge/issues"
 # entry.py fica na raiz do repositório e é instalado como módulo para que o
 # console script `ai-bridge` funcione a partir do pacote instalado.
 py-modules = ["entry"]
-packages = ["ai_bridge"]
+
+# Descoberta automática: `packages = ["ai_bridge"]` deixava subpacotes novos
+# (`ai_bridge.adapters`) fora do wheel — a instalação limpa quebrava em
+# `import ai_bridge.agent_registry`.
+[tool.setuptools.packages.find]
+include = ["ai_bridge*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "ai_bridge.version.APP_VERSION" }

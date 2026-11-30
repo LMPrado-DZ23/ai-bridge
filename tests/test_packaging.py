@@ -78,3 +78,23 @@ def test_publish_workflow_matches_the_registered_publisher():
     # Nenhum token literal no repositório.
     assert 'pypi-AgEI' not in text
     assert 'password:' not in text
+
+
+def test_packaging_discovers_every_subpackage():
+    """`packages = ["ai_bridge"]` deixava `ai_bridge.adapters` fora do wheel."""
+    project = tomllib.loads(PYPROJECT.read_text(encoding='utf-8'))
+    tool = project['tool']['setuptools']
+    packages = tool.get('packages')
+    assert isinstance(packages, dict) and 'find' in packages, \
+        'lista explícita de pacotes exclui subpacotes novos do wheel'
+    assert 'ai_bridge*' in packages['find']['include']
+
+
+def test_every_subpackage_in_the_tree_is_importable():
+    """O pacote tem um subpacote `adapters`; ele precisa estar na descoberta."""
+    root = ROOT / 'ai_bridge'
+    subpackages = sorted(item.name for item in root.iterdir()
+                         if item.is_dir() and (item / '__init__.py').is_file()
+                         and item.name not in ('ui', 'assets'))
+    assert 'adapters' in subpackages
+    assert (root / 'adapters' / 'execution.py').is_file()

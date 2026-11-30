@@ -215,6 +215,17 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Oitava passada — instalação limpa do wheel (2026-11-29)
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 18 | `packages = ["ai_bridge"]` deixava `ai_bridge.adapters` fora do wheel: instalação limpa quebrava em `doctor`/`agents`/Tarefas/MCP | **alto** | descoberta automática `include = ["ai_bridge*"]` |
+
+Verificação real: wheel instalado num venv limpo e **usado** de um diretório
+neutro (`doctor --json` exit 0, `agents list`, `jobs prune`, import de todos os
+módulos novos). CI ganhou o passo de instalar e rodar; `test_packaging.py`
+bloqueia a volta da lista explícita.
+
 ## Revisão adversarial — sétima passada: Claude Desktop e DSH (2026-11-29)
 
 | # | Defeito | Sev. | Correção |

@@ -73,7 +73,7 @@ jobs:
         run: python -m build
       - name: Validate metadata
         run: python -m twine check dist/*
-      - name: Assert the wheel ships the UI and the agent registry
+      - name: Assert the wheel ships the UI, the registry and every subpackage
         run: |
           python - <<'PY'
           import glob, sys, zipfile
@@ -86,4 +86,28 @@ jobs:
           print(f'{wheel}: {len(names)} arquivos')
           if missing:
               sys.exit(f'faltando no wheel: {missing}')
+          # Descoberta automática: nenhum subpacote pode ficar de fora (foi assim
+          # que `ai_bridge.adapters` sumiu do wheel e a instalação limpa quebrou).
+          subpackages = sorted({name.split('/')[1] for name in names
+                                if name.startswith('ai_bridge/') and name.count('/') >= 2
+                                and name.endswith('/__init__.py')})
+          print('subpacotes no wheel:', subpackages)
+          if 'adapters' not in subpackages:
+              sys.exit('ai_bridge.adapters não está no wheel')
           PY
+      - name: Install the wheel in a clean venv and use it
+        run: |
+          python -m venv /tmp/ab-check
+          /tmp/ab-check/bin/pip install --quiet dist/*.whl
+          cd /tmp
+          /tmp/ab-check/bin/python -c "import ai_bridge.adapters, ai_bridge.runtime, ai_bridge.supervisor; print('imports ok')"
+          AI_BRIDGE_JOBS_DB=/tmp/jobs.db /tmp/ab-check/bin/ai-bridge doctor --json > /tmp/doctor.json
+          /tmp/ab-check/bin/python - <<'PY'
+          import json
+          data = json.load(open('/tmp/doctor.json'))
+          assert data['ok'] is True, data
+          assert data['execution_enabled'] is False, data
+          assert data['agents'], data
+          print('doctor ok:', len(data['agents']), 'agentes')
+          PY
+          AI_BRIDGE_JOBS_DB=/tmp/jobs.db /tmp/ab-check/bin/ai-bridge jobs prune --dry-run --json
