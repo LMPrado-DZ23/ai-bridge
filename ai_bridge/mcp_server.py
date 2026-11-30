@@ -23,6 +23,26 @@ from .adapters import execution  # noqa: F401  (contrato de execução)
 SCHEMA = 'ai_bridge.mcp/v1'
 DEFAULT_DB_ENV = 'AI_BRIDGE_JOBS_DB'
 
+# Fonte única para o painel da UI e para o contrato de ferramentas.
+TOOLS = (
+    {'name': 'bridge_health', 'kind': 'read',
+     'description': 'Saúde do AI Bridge (sem segredos).'},
+    {'name': 'bridge_list_agents', 'kind': 'read',
+     'description': 'Agentes de código descobertos nesta máquina.'},
+    {'name': 'bridge_agent_capabilities', 'kind': 'read',
+     'description': 'Lê o --help da CLI instalada e reporta flags observadas.'},
+    {'name': 'bridge_jobs_list', 'kind': 'read',
+     'description': 'Lista jobs da fila persistente.'},
+    {'name': 'bridge_job_status', 'kind': 'read',
+     'description': 'Estado de um job pelo id.'},
+    {'name': 'bridge_job_result', 'kind': 'read',
+     'description': 'Resultado do job; a saída não é persistida por política.'},
+    {'name': 'bridge_job_cancel', 'kind': 'mutate',
+     'description': 'Pede cancelamento de um job existente.'},
+    {'name': 'bridge_submit_job', 'kind': 'mutate',
+     'description': 'Submete um job; bloqueado enquanto a execução está desligada.'},
+)
+
 
 def jobs_db_path() -> Path:
     from .agent_jobs import default_db_path
@@ -42,6 +62,44 @@ def _enabled() -> bool:
 def _log(message: str) -> None:
     """Diagnóstico vai para stderr: stdout é do protocolo."""
     print(message, file=sys.stderr, flush=True)
+
+
+def sdk_status() -> dict:
+    """Presença e versão do SDK do MCP, sem importar o pacote."""
+    import importlib.util
+
+    try:
+        spec = importlib.util.find_spec('mcp')
+    except (ImportError, ValueError):
+        spec = None
+    if spec is None:
+        return {'available': False, 'version': ''}
+    version = ''
+    try:
+        from importlib.metadata import version as _version
+
+        version = _version('mcp')
+    except Exception:  # noqa: BLE001 - versão é informativa
+        version = ''
+    return {'available': True, 'version': version}
+
+
+def catalog() -> dict:
+    """Descrição do servidor embutido para a UI. Não abre transporte."""
+    from . import runtime
+
+    status = sdk_status()
+    return {
+        'ok': True,
+        'schema': SCHEMA,
+        'transport': 'stdio',
+        'command': 'ai-bridge mcp serve',
+        'install_hint': '' if status['available'] else 'pip install "dz23aibridge[mcp]"',
+        'sdk': status,
+        'execution_enabled': runtime.execution_enabled(),
+        'tools': [dict(tool) for tool in TOOLS],
+        'read_only_by_default': True,
+    }
 
 
 def build_server():

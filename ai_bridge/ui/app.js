@@ -68,6 +68,7 @@ function go(screen, extra) {
   else if (screen === 'jobs') renderJobs();
   else if (screen === 'reviews') renderReviews();
   else if (screen === 'workflows') renderWorkflows();
+  else if (screen === 'mcp') renderMcp();
   renderSidebar();
 }
 
@@ -122,6 +123,12 @@ function renderSidebar() {
     jobsBtn.classList.toggle('is-active', _currentScreen === 'jobs');
     if (_currentScreen === 'jobs') jobsBtn.setAttribute('aria-current', 'page');
     else jobsBtn.removeAttribute('aria-current');
+  }
+  const mcpBtn = document.getElementById('btn-mcp');
+  if (mcpBtn) {
+    mcpBtn.classList.toggle('is-active', _currentScreen === 'mcp');
+    if (_currentScreen === 'mcp') mcpBtn.setAttribute('aria-current', 'page');
+    else mcpBtn.removeAttribute('aria-current');
   }
   const workflowsBtn = document.getElementById('btn-workflows');
   if (workflowsBtn) {
@@ -787,6 +794,51 @@ async function planWorkflow() {
   toast(`${res.tasks ?? res.order.length} tarefa(s) em ${res.waves.length} onda(s) — não executado`, 'success');
 }
 
+// ── Render: MCP (F6) ──────────────────────────────────────────────────────
+
+const MCP_KIND_LABEL = { read: 'leitura', mutate: 'mutação' };
+
+async function renderMcp() {
+  const summary = document.getElementById('mcp-summary');
+  const command = document.getElementById('mcp-command');
+  const install = document.getElementById('mcp-install');
+  const list = document.getElementById('mcp-tools');
+  const dot = document.getElementById('mcp-navdot');
+  if (!list) return;
+
+  list.setAttribute('aria-busy', 'true');
+  const res = await api('get_mcp_status');
+  list.setAttribute('aria-busy', 'false');
+
+  if (!res || res.ok !== true) {
+    if (summary) summary.textContent = `Erro: ${(res && res.error) || 'falha ao ler o servidor MCP'}`;
+    list.innerHTML = '';
+    return;
+  }
+
+  const sdk = res.sdk || {};
+  if (summary) {
+    summary.textContent = sdk.available
+      ? `Servidor pronto · transporte ${res.transport} · SDK ${sdk.version || 'instalado'}`
+      : `SDK do MCP não instalado · transporte ${res.transport}`;
+  }
+  if (command) command.textContent = `comando: ${res.command}`;
+  if (install) install.textContent = res.install_hint ? `instalar: ${res.install_hint}` : '';
+  if (dot) dot.className = `ab-navdot ab-navdot--${sdk.available ? 'on' : 'idle'}`;
+
+  list.innerHTML = (res.tools || []).map(tool => `
+    <div class="ab-provider-item">
+      <div class="ab-provider-item__icon">${escHtml((tool.kind === 'mutate' ? 'M' : 'R'))}</div>
+      <div class="ab-provider-item__info">
+        <div class="ab-provider-item__name">${escHtml(tool.name)}</div>
+        <div class="ab-provider-item__sub">${escHtml(tool.description || '')}</div>
+      </div>
+      <div class="ab-provider-item__actions">
+        <span class="ab-badge ${tool.kind === 'mutate' ? 'ab-badge--off' : 'ab-badge--ok'}">${escHtml(MCP_KIND_LABEL[tool.kind] || tool.kind)}</span>
+      </div>
+    </div>`).join('');
+}
+
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
 async function pollOauth(name, tries = 90) {
   for (let i = 0; i < tries; i++) {
@@ -1292,6 +1344,8 @@ function wireControls() {
   document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); });
   document.getElementById('btn-reviews')?.addEventListener('click', () => go('reviews'));
   document.getElementById('btn-workflows')?.addEventListener('click', () => go('workflows'));
+  document.getElementById('btn-mcp')?.addEventListener('click', () => go('mcp'));
+  document.getElementById('btn-refresh-mcp')?.addEventListener('click', () => renderMcp());
   document.getElementById('btn-plan-workflow')?.addEventListener('click', () => planWorkflow());
   document.getElementById('btn-analyze-review')?.addEventListener('click', () => analyzeReview());
   document.getElementById('btn-consensus')?.addEventListener('click', () => synthesizeConsensus());

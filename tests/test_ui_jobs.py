@@ -198,3 +198,37 @@ def test_workflows_output_uses_textcontent():
 def test_workflows_screen_states_that_input_is_data_only():
     assert 'command' in HTML and 'shell' in HTML and 'eval' in HTML
     assert 'pending' in HTML
+
+
+# ─── painel MCP (F6) ─────────────────────────────────────────────────────
+
+def test_mcp_screen_exists_and_is_reachable():
+    assert 'data-screen="mcp"' in HTML
+    assert re.search(r'<button id="btn-mcp"', HTML)
+    assert 'id="mcp-tools"' in HTML
+
+
+def test_mcp_ids_are_unique():
+    for element_id in ('btn-mcp', 'mcp-tools', 'mcp-summary', 'mcp-command',
+                       'mcp-install', 'btn-refresh-mcp', 'mcp-navdot'):
+        assert HTML.count(f'id="{element_id}"') == 1, element_id
+
+
+def test_mcp_calls_the_backend_and_escapes_tool_data():
+    assert "api('get_mcp_status'" in JS
+    body = _body('renderMcp')
+    for expr in re.findall(r'\$\{([^}]*?tool\.[^}]*?)\}', body):
+        value = expr.strip()
+        if 'ab-badge--' in value:
+            continue          # ternário de classe fixa, não dado do tool
+        assert value.startswith(('escHtml(', 'MCP_KIND_LABEL')), f'sem escape: {value}'
+
+
+def test_mcp_screen_says_external_servers_are_not_started():
+    assert 'não executa MCPs externos' in HTML
+
+
+def test_mcp_shows_install_hint_when_the_sdk_is_missing():
+    body = _body('renderMcp')
+    assert 'res.install_hint' in body
+    assert 'não instalado' in body

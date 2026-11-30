@@ -1245,6 +1245,15 @@ class Bridge:
             pass
         return {'ok': True, 'path': str(target), 'summary': cx.summary(payload)}
 
+    def get_mcp_status(self) -> dict:
+        """Estado do servidor MCP embutido — não abre transporte nem executa nada."""
+        from . import mcp_server
+
+        try:
+            return mcp_server.catalog()
+        except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
+            return {'ok': False, 'error': str(exc)}
+
     # ── Presets ──────────────────────────────────────────────────────────────
 
     def get_presets(self) -> dict:

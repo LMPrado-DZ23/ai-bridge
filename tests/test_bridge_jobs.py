@@ -240,3 +240,41 @@ def test_export_handoff_writes_a_restricted_file(tmp_path, monkeypatch):
 def test_export_handoff_rejects_missing_workspace(tmp_path):
     result = Bridge().export_handoff('x', str(tmp_path / 'nao-existe'))
     assert result['ok'] is False
+
+
+# ─── F6 backend: painel MCP ───────────────────────────────────────────────
+
+def test_mcp_status_lists_tools_without_executing():
+    result = Bridge().get_mcp_status()
+    assert result['ok'] is True
+    assert result['transport'] == 'stdio'
+    assert len(result['tools']) == 8
+    assert all(tool['name'].startswith('bridge_') for tool in result['tools'])
+    assert {tool['kind'] for tool in result['tools']} == {'read', 'mutate'}
+
+
+def test_mcp_status_reports_sdk_availability():
+    from ai_bridge import mcp_server
+
+    status = mcp_server.sdk_status()
+    assert isinstance(status['available'], bool)
+    if status['available']:
+        assert status['version']
+
+
+def test_mcp_status_never_enables_execution():
+    from ai_bridge import mcp_server
+
+    assert mcp_server.catalog()['execution_enabled'] is False
+
+
+def test_mcp_tool_catalog_matches_the_registered_tools():
+    """A lista da UI precisa ser a mesma que o servidor registra."""
+    import re
+    from pathlib import Path
+
+    from ai_bridge import mcp_server
+
+    source = Path(mcp_server.__file__).read_text(encoding='utf-8')
+    registered = set(re.findall(r"name='(bridge_[a-z_]+)'", source))
+    assert registered == {tool['name'] for tool in mcp_server.TOOLS}

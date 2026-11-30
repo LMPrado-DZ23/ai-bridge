@@ -223,6 +223,21 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F6 — fatia 3: painel MCP (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| `mcp_server.TOOLS` como fonte única + `catalog()` (transporte, comando, SDK, execução, ferramentas) | `tests/test_bridge_jobs.py` (+4) |
+| Contrato: a lista da UI é a mesma que o servidor registra (regex nos decorators) | `test_mcp_tool_catalog_matches_the_registered_tools` |
+| `sdk_status()` sem importar o pacote (`find_spec` + metadata) | `test_mcp_status_reports_sdk_availability` |
+| Painel MCP: status, comando, cartões por ferramenta com selo leitura/mutação, dica de instalação quando falta o SDK | `tests/test_ui_jobs.py` (+5) e DOM real |
+| Texto explícito: **não** executa MCPs externos automaticamente | `test_mcp_screen_says_external_servers_are_not_started` |
+
+DOM real (760×1000): `Servidor pronto · transporte stdio · SDK 2.3.0`,
+`comando: ai-bridge mcp serve`, 2 cartões de exemplo com selos `leitura` e
+`mutação`, ponto de navegação verde, sem overflow.
+
 ## Ciclo C/F6 — fatia 2: tela Workflows (2026-11-30)
 
 | Entrega | Evidência |
