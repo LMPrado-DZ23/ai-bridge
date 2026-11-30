@@ -209,3 +209,24 @@ def test_builder_reports_the_cli_artifact():
     source = SCRIPT.read_text(encoding='utf-8')
     assert 'ai-bridge-cli.exe' in source
     assert 'build_cli.spec' in source
+
+
+def test_portable_build_refuses_a_stray_executable(tmp_path):
+    """Debug/console build em dist/ nao pode entrar no pacote (aconteceu uma vez)."""
+    import importlib.util
+
+    script = ROOT / 'scripts' / 'build_release_candidate.py'
+    spec = importlib.util.spec_from_file_location('brc_guard', script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    dist = tmp_path / 'dist'
+    dist.mkdir()
+    (dist / 'AI-Bridge.exe').write_bytes(b'x')
+    (dist / 'ai-bridge-cli.exe').write_bytes(b'x')
+    (dist / 'AI-Bridge-debug.exe').write_bytes(b'x')
+
+    import pytest
+    with pytest.raises(SystemExit) as excinfo:
+        module.build_portable(tmp_path, tmp_path / 'release', '1.0.0')
+    assert 'inesperado' in str(excinfo.value)

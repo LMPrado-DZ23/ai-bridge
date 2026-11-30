@@ -67,6 +67,14 @@ def build_portable(root: Path, out: Path, version: str) -> Path:
     if missing:
         raise SystemExit(f'binários ausentes em dist/: {missing} — rode os pyinstaller antes')
 
+    # Build de diagnóstico (console) já foi parar na mão do usuário uma vez: o
+    # pacote não pode ser montado com executável extra em dist/.
+    extra = sorted(item.name for item in dist.iterdir()
+                   if item.is_file() and item.suffix.lower() == '.exe'
+                   and item.name not in required)
+    if extra:
+        raise SystemExit(f'executável inesperado em dist/: {extra} — remova antes de empacotar')
+
     folder = out / f'ai-bridge-{version}-portable-win64'
     if folder.exists():
         shutil.rmtree(folder)

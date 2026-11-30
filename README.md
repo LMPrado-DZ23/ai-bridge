@@ -110,6 +110,17 @@ Binários gerados pelo GitHub Actions a cada push na `main` (release `latest`):
   `sudo apt install libwebkit2gtk-4.1-0` (Ubuntu/Debian) ou o equivalente da sua distro.
 - **Outras arquiteturas** (Windows ARM, Linux ARM): rode do código-fonte.
 
+## Qual arquivo executar
+
+| Arquivo | O que abre | Use quando |
+|---|---|---|
+| `AI-Bridge.exe` | **nada de console**; a interface abre no navegador (ou janela nativa, se o .NET permitir) | é este o aplicativo |
+| `ai-bridge-cli.exe` | console | scripts, `doctor`, `handoff`, `mcp serve` |
+
+Se aparecer uma janela de terminal preta ao abrir, o arquivo está errado: binário de
+diagnóstico (`AI-Bridge-debug.exe`) não faz parte da entrega e é recusado pelo
+empacotador. Rode `AI-Bridge.exe`.
+
 ## Modo navegador (quando a janela nativa não abre)
 
 `pywebview` precisa do runtime .NET que o `pythonnet` carrega. Em máquina onde ele
