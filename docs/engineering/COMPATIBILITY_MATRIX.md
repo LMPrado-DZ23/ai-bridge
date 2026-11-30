@@ -157,3 +157,20 @@ Antes: `SPECS == COMMANDS` (todo agente descoberto tinha adaptador). Com agentes
 apenas-descoberta, a regra correta é `COMMANDS ⊆ SPECS`: o runner continua proibido de
 oferecer agente desconhecido, mas descobrir não obriga a executar. Sem adaptador, a
 execução falha com `agente sem adaptador de execução` — mensagem já existente.
+
+### Segunda varredura: Qwen Code e REA Agents (2026-11-30)
+
+Varredura por nome em todos os diretórios de instalação (npm global, `~/.local/bin`,
+`Programs`, `WindowsApps`, cargo, bun) encontrou dois agentes que faltavam:
+
+| Agente | Versão | Estado |
+|---|---|---|
+| **Qwen Code** (`qwen`) | 0.29.1 | instalado, descoberta |
+| **REA Agents** (`rea-agents`) | 6.10.1 | instalado, descoberta |
+
+Resultado final nesta máquina: **8 encontrados** de 14 no catálogo — codex, claude,
+copilot, gemini, opencode, aider, qwen, rea-agents.
+
+Também há `chatgpt-desktop.exe` instalado. **Não** foi adicionado como destino: o app
+do ChatGPT para desktop não aceita endpoint próprio, então prometer integração ali
+seria promessa falsa. Fica registrado como observação, não como pendência.

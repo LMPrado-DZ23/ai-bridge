@@ -328,7 +328,8 @@ def test_working_cli_stays_discovered():
 def test_catalog_covers_the_clis_people_actually_install():
     """Aider, Qoder, Windsurf, Amp, Cline e Continue precisam estar no catálogo."""
     ids = {spec.id for spec in agent_registry.SPECS}
-    for expected in ('aider', 'qoder', 'windsurf', 'amp', 'cline', 'continue'):
+    for expected in ('aider', 'qoder', 'windsurf', 'amp', 'cline', 'continue', 'qwen',
+                     'rea-agents'):
         assert expected in ids, expected
 
 

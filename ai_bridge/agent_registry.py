@@ -161,6 +161,20 @@ SPECS: tuple[AgentSpec, ...] = (
         binaries=('cn', 'continue'),
         docs='https://continue.dev',
     ),
+    AgentSpec(
+        id='qwen',
+        label='Qwen Code',
+        description='CLI do Qwen Code para trabalho em repositório.',
+        binaries=('qwen',),
+        docs='https://github.com/QwenLM/qwen-code',
+    ),
+    AgentSpec(
+        id='rea-agents',
+        label='REA Agents',
+        description='CLI de agentes de engenharia reversa (REA).',
+        binaries=('rea-agents',),
+        docs='https://github.com/LMPrado-DZ23',
+    ),
 )
 
 # Discovery results are cached briefly: the UI re-renders on every navigation.
