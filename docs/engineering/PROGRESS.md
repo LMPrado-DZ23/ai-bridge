@@ -215,6 +215,13 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Revisão adversarial — quarta passada: config e tradução (2026-11-29)
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 11 | `config.save()` gravava `client_secret` com o umask e temporário `.tmp-<pid>` previsível | **alto** | `mkstemp` + 0600 + replace atômico |
+| 12 | tradução descartava `is_error`, imagens em `tool_result` e quebrava sem `tool_use_id` | médio | prefixo `Erro:`, marcador de omissão, nota textual |
+
 ## Revisão adversarial — terceira passada: credenciais e PKCE (2026-11-29)
 
 | # | Defeito | Sev. | Correção |

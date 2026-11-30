@@ -172,3 +172,12 @@ agentes, então não existe caminho de execução no artefato distribuído.
 | arquivo permissivo de versão anterior é apertado | idem | corrige instalações já existentes |
 | callback de OAuth só em loopback | `oauth_login.LOOPBACK_HOSTS` | não expõe o receptor de código na rede |
 | `state` single-use e com TTL | `complete()` / `_prune()` | sem replay de código |
+
+## Configuração (revisão de 2026-11-29)
+
+| Controle | Onde | Efeito |
+|---|---|---|
+| `config.json` com modo 0600 | `config.save` | `client_secret` não fica legível por outros usuários |
+| temporário único via `mkstemp` | idem | não segue symlink plantado (`.tmp-<pid>` antigo) |
+| `api_key` legada migrada para keyring e removida do arquivo | `_migrate_legacy_keys` | sem credencial em texto puro no disco |
+| config corrompido preservado como `config.corrupt-<ts>.json` | `config.load` | diagnóstico sem perder dados |

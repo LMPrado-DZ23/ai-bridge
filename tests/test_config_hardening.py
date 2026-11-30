@@ -1,0 +1,108 @@
+"""Configuração (revisão adversarial): permissão, atomicidade e migração de chaves."""
+import json
+import stat
+import sys
+
+import pytest
+
+from ai_bridge import config
+
+
+@pytest.fixture
+def isolated(tmp_path, monkeypatch):
+    cfg_file = tmp_path / 'config.json'
+    cfg_dir = tmp_path
+    monkeypatch.setattr(config, 'CONFIG_FILE', cfg_file)
+    monkeypatch.setattr(config, 'CONFIG_DIR', cfg_dir)
+    return tmp_path
+
+
+def test_saved_config_is_not_world_readable(isolated):
+    config.save({'providers': [], 'settings': {}})
+    target = isolated / 'config.json'
+    assert target.is_file()
+    if sys.platform != 'win32':
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+def test_save_roundtrips_and_leaves_no_temp_files(isolated):
+    payload = {'providers': [{'name': 'X', 'models': []}], 'settings': {'a': True}}
+    config.save(payload)
+    assert json.loads((isolated / 'config.json').read_text(encoding='utf-8')) == payload
+    leftovers = [item.name for item in isolated.iterdir() if item.name.startswith('.tmp-')]
+    assert leftovers == []
+
+
+def test_two_saves_do_not_collide(isolated):
+    config.save({'n': 1})
+    config.save({'n': 2})
+    assert json.loads((isolated / 'config.json').read_text(encoding='utf-8')) == {'n': 2}
+
+
+def test_save_does_not_follow_a_pre_created_temp_symlink(isolated):
+    """Nome previsível permitiria a um atacante local desviar a escrita."""
+    target = isolated / 'config.json'
+    config.save({'ok': True})
+    # um `.tmp-<pid>` preparado por outro processo não deve ser usado
+    planted = isolated / f'.tmp-{__import__("os").getpid()}'
+    planted.write_text('armadilha', encoding='utf-8')
+    config.save({'ok': 'depois'})
+    assert json.loads(target.read_text(encoding='utf-8')) == {'ok': 'depois'}
+    assert planted.read_text(encoding='utf-8') == 'armadilha'
+
+
+# ─── migração de chave em texto puro para o keyring ────────────────────────
+
+def test_legacy_plaintext_key_moves_to_keyring_and_leaves_the_file(isolated, monkeypatch):
+    stored = {}
+
+    monkeypatch.setattr(config, '_KEYRING_AVAILABLE', True)
+    monkeypatch.setattr(config, '_set_key', lambda name, key: stored.__setitem__(name, key))
+    config.save({'providers': [
+        {'name': 'OpenAI', 'api_key': 'sk-segredo', 'models': []},
+        {'name': 'Claude', 'models': []},
+    ]})
+
+    providers = config.get_providers()
+
+    # a chave sai do arquivo; a UI recebe o campo vazio como placeholder
+    assert providers[0]['api_key'] == ''
+    assert stored == {'OpenAI': 'sk-segredo'}
+    raw = json.loads((isolated / 'config.json').read_text(encoding='utf-8'))
+    assert 'sk-segredo' not in json.dumps(raw)
+
+
+def test_config_without_keys_is_untouched(isolated, monkeypatch):
+    calls = []
+    monkeypatch.setattr(config, '_set_key', lambda *a: calls.append(a))
+    config.save({'providers': [{'name': 'Claude', 'models': []}]})
+    before = (isolated / 'config.json').read_text(encoding='utf-8')
+    config.get_providers()
+    after = (isolated / 'config.json').read_text(encoding='utf-8')
+    assert before == after
+    assert calls == []
+
+
+# ─── resiliência a arquivo corrompido ──────────────────────────────────────
+
+def test_corrupt_config_is_preserved_not_deleted(isolated):
+    target = isolated / 'config.json'
+    target.write_text('{nao é json', encoding='utf-8')
+    data = config.load()
+    assert isinstance(data, dict)
+    assert target.exists() is False                      # renomeado, não apagado
+    backups = [item.name for item in isolated.iterdir() if item.name.startswith('config.corrupt-')]
+    assert len(backups) == 1
+    assert (isolated / backups[0]).read_text(encoding='utf-8') == '{nao é json'
+
+
+def test_non_dict_config_falls_back_to_defaults(isolated):
+    (isolated / 'config.json').write_text('[1, 2]', encoding='utf-8')
+    assert isinstance(config.load(), dict)
+
+
+def test_settings_merge_ignores_unknown_keys(isolated):
+    config.save({'settings': {'unknown': 'x', 'start_with_windows': True}})
+    settings = config.get_settings()
+    assert 'unknown' not in settings
+    assert settings['start_with_windows'] is True

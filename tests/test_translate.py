@@ -8,6 +8,7 @@ import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
+from ai_bridge import translate
 from ai_bridge.translate import (
     to_openai_request,
     to_anthropic_response,
@@ -388,3 +389,58 @@ def test_sse_format():
     assert result.endswith('\n\n')
     data = json.loads(result.split('data: ')[1])
     assert data == {'type': 'ping'}
+
+
+# ─── conversão de resultado de ferramenta (revisão adversarial) ────────────
+
+def _request_with_tool_result(block):
+    return translate.to_openai_request({
+        'model': 'x', 'max_tokens': 64,
+        'messages': [{'role': 'user', 'content': [block]}],
+    }, 'modelo')
+
+
+def test_tool_error_signal_is_preserved_in_the_text():
+    """O wire da OpenAI não tem `is_error`; sem o prefixo o modelo lê falha como sucesso."""
+    payload = _request_with_tool_result({
+        'type': 'tool_result', 'tool_use_id': 'toolu_1',
+        'is_error': True, 'content': 'arquivo não existe',
+    })
+    message = payload['messages'][-1]
+    assert message['role'] == 'tool'
+    assert message['tool_call_id'] == 'toolu_1'
+    assert message['content'].startswith('Erro:')
+    assert 'arquivo não existe' in message['content']
+
+
+def test_tool_result_without_error_is_untouched():
+    payload = _request_with_tool_result({
+        'type': 'tool_result', 'tool_use_id': 'toolu_2', 'content': 'ok',
+    })
+    assert payload['messages'][-1]['content'] == 'ok'
+
+
+def test_tool_error_with_empty_content_still_signals_failure():
+    payload = _request_with_tool_result({
+        'type': 'tool_result', 'tool_use_id': 'toolu_3', 'is_error': True, 'content': '',
+    })
+    assert payload['messages'][-1]['content'].startswith('Erro')
+
+
+def test_tool_result_image_is_reported_not_silently_dropped():
+    payload = _request_with_tool_result({
+        'type': 'tool_result', 'tool_use_id': 'toolu_4',
+        'content': [{'type': 'text', 'text': 'segue o print'},
+                    {'type': 'image', 'source': {'type': 'base64',
+                                                 'media_type': 'image/png', 'data': 'AA'}}],
+    })
+    content = payload['messages'][-1]['content']
+    assert 'segue o print' in content
+    assert 'omitida' in content
+
+
+def test_tool_result_without_id_is_skipped_instead_of_raising():
+    payload = _request_with_tool_result({
+        'type': 'tool_result', 'content': 'sem id',
+    })
+    assert [m['role'] for m in payload['messages']] == ['user']

@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import tempfile
 import time
 import shutil
 from pathlib import Path
@@ -79,11 +80,34 @@ def update_settings(**changes) -> dict:
     return settings
 
 
+CREDENTIAL_MODE = 0o600
+
+
 def save(data: dict):
+    """Grava a configuração de forma atômica e restrita.
+
+    O arquivo pode carregar `client_secret` de provider OAuth: nascer com o
+    umask do processo o deixaria legível por outros usuários. O temporário vem
+    de `mkstemp` (nome único, 0600), em vez de `.tmp-<pid>` previsível.
+    """
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CONFIG_DIR / f'.tmp-{os.getpid()}'
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), 'utf-8')
-    tmp.replace(CONFIG_FILE)
+    payload = json.dumps(data, indent=2, ensure_ascii=False)
+    descriptor, tmp_name = tempfile.mkstemp(prefix='.tmp-', dir=str(CONFIG_DIR))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(payload)
+        try:
+            os.chmod(tmp, CREDENTIAL_MODE)
+        except OSError:
+            pass
+        tmp.replace(CONFIG_FILE)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 # ─── Keyring helpers ────────────────────────────────────────────────────────

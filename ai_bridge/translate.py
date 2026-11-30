@@ -87,17 +87,39 @@ def _convert_message(role: str, content) -> list:
         other_blocks = []
         for block in content:
             if block.get('type') == 'tool_result':
-                tool_results.append(block)
+                if str(block.get('tool_use_id') or ''):
+                    tool_results.append(block)
+                else:
+                    # Sem id o provedor não casa a chamada; registrar em texto
+                    # evita descartar o turno inteiro em silêncio.
+                    other_blocks.append({
+                        'type': 'text',
+                        'text': '[resultado de ferramenta sem id omitido]'})
             else:
                 other_blocks.append(block)
 
         msgs = []
 
         for r in tool_results:
+            tool_use_id = str(r.get('tool_use_id') or '')
+            if not tool_use_id:
+                continue          # sem id não há como o provedor casar a chamada
             rc = r.get('content', '')
             if isinstance(rc, list):
-                rc = '\n'.join(b.get('text', '') for b in rc if b.get('type') == 'text')
-            msgs.append({'role': 'tool', 'tool_call_id': r['tool_use_id'], 'content': rc})
+                pieces = []
+                for block in rc:
+                    if block.get('type') == 'text':
+                        pieces.append(block.get('text', ''))
+                    elif block.get('type') == 'image':
+                        # OpenAI não aceita imagem em mensagem de ferramenta;
+                        # registra a omissão em vez de sumir em silêncio.
+                        pieces.append('[imagem do resultado da ferramenta omitida]')
+                rc = '\n'.join(pieces)
+            if r.get('is_error'):
+                # O wire da OpenAI não tem `is_error`: o sinal vai no texto para
+                # o modelo não tratar falha de ferramenta como sucesso.
+                rc = f'Erro: {rc}' if rc else 'Erro na execução da ferramenta'
+            msgs.append({'role': 'tool', 'tool_call_id': tool_use_id, 'content': rc})
 
         if other_blocks:
             parts = []
