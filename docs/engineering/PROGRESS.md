@@ -243,6 +243,16 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 24: contrato de streaming (2026-11-30)
+
+Depois de três achados da mesma família, escrevi o contrato em vez da correção
+pontual: **toda resposta SSE termina em sinal terminal**, verificado nas três rotas.
+
+| Achado | Correção |
+|---|---|
+| C24: `/v1/responses` com `stream: true` devolvia JSON na falha | `_sse_failure()` com `error` + `response.failed` |
+
 ## F9 — auditoria rodada 23: stream interrompido (2026-11-30)
 
 | Achado | Correção |

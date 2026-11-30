@@ -487,3 +487,24 @@ depois: corpo contém `event: error` e o cliente sabe que a resposta falhou.
 
 Os outros dois streams do proxy (`chat_completions` e `_upstream_stream`) **já**
 capturavam `Exception` — verificado, não presumido.
+
+## Rodada 24 — contrato de streaming nas três rotas (2026-11-30)
+
+Depois de três achados da mesma família (C17, C18, C23), parei de corrigir
+instância e escrevi o **contrato**: *toda resposta SSE termina num sinal
+terminal*. Um arquivo de teste percorre as três rotas.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C24 | `/v1/responses` com `stream: true` e falha do destino devolvia **JSON** (`application/json`), não SSE. Cliente que só entende eventos não vê começo nem fim: fica pendurado ou descarta em silêncio | médio | `_sse_failure()` emite `event: error` + `event: response.failed` para quem pediu stream; JSON continua para quem não pediu |
+
+Resultado do contrato em `tests/test_proxy_streaming_contract.py`:
+
+| Rota | Destino cai no meio | Veredito |
+|---|---|---|
+| `/v1/messages` | `event: error` | **passa** |
+| `/v1/chat/completions` | `data: [DONE]` | **passa** |
+| `/v1/responses` (falha antes de começar) | `event: error` + `response.failed` | **passa** (era C24) |
+
+Família completa agora coberta: C17 (status), C18 (nome do evento final), C23
+(exceção que escapava), C24 (formato errado para quem pediu stream).

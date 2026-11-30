@@ -319,6 +319,23 @@ def _post_json_resilient(provider: dict, auth: oauth.ResolvedAuth, endpoint: str
 MAX_STREAM_BYTES = 64 * 1024 * 1024
 
 
+
+def _sse_failure(message: str, *, status: int = 500):
+    """Erro para quem pediu stream: SSE com evento terminal, nunca JSON cru."""
+    def generate():
+        error = {'type': 'server_error', 'message': message}
+        yield 'event: error\ndata: ' + json.dumps(
+            {'type': 'error', 'error': error}) + '\n\n'
+        yield 'event: response.failed\ndata: ' + json.dumps({
+            'type': 'response.failed',
+            'response': {'id': 'resp_error', 'object': 'response',
+                         'status': 'failed', 'error': error, 'output': []},
+        }) + '\n\n'
+
+    return Response(generate(), status=status, content_type='text/event-stream',
+                    headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
 def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_event: str):
     """Pass SSE chunks through unchanged (Anthropic or Responses wire format).
 
@@ -641,6 +658,8 @@ def responses():
         # Upstream inference completes first because the current translator is non-streaming.
         resp = _post_json_resilient(provider, auth, '/chat/completions', chat_request)
         if resp.status_code != 200:
+            if data.get('stream'):
+                return _sse_failure(resp.text[:500], status=resp.status_code)
             return jsonify({
                 'error': {'message': resp.text[:500], 'type': 'upstream_error'}
             }), resp.status_code
@@ -648,6 +667,8 @@ def responses():
             upstream_json = resp.json()
         except ValueError:
             # 200 com HTML (portal de captura, proxy corporativo) não é resposta.
+            if data.get('stream'):
+                return _sse_failure('destino respondeu 200 sem JSON', status=502)
             return jsonify({'error': {'type': 'upstream_error',
                                       'message': 'destino respondeu 200 sem JSON'}}), 502
         response_data = responses_api.from_chat_response(upstream_json, model)
@@ -659,8 +680,12 @@ def responses():
             )
         return jsonify(response_data)
     except httpx.TimeoutException:
+        if data.get('stream'):
+            return _sse_failure('Request timed out', status=529)
         return jsonify({'error': {'message': 'Request timed out', 'type': 'server_error'}}), 529
     except httpx.ConnectError:
+        if data.get('stream'):
+            return _sse_failure('Connection failed to provider', status=502)
         return jsonify({'error': {'message': 'Connection failed to provider', 'type': 'server_error'}}), 502
     except Exception as exc:
         log.exception('Unexpected error (Responses API)')
