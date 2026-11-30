@@ -15,3 +15,5 @@ pip-unpack-*/
 
 # artefatos de Release Candidate (gerados por scripts/build_release_candidate.py)
 release/
+# Restos de mkdtemp criados por scripts de depuracao
+tmp[0-9a-z][0-9a-z][0-9a-z][0-9a-z][0-9a-z][0-9a-z][0-9a-z][0-9a-z]/
