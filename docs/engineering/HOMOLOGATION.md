@@ -334,3 +334,25 @@ gpt-5.6-luna"`; a home mostra **1 provedor · 1 modelo** e o card de sessões so
 
 Limite: o modelo vem da configuração da CLI; se o usuário trocar de modelo na CLI, o
 provedor não acompanha sozinho — é preciso editar ou usar Atualizar modelos.
+
+### Modelos do Claude vindos do binário instalado
+
+Para o Claude não há `model` no `settings.json` desta máquina, mas o próprio binário
+do Claude Code conhece os IDs que aceita. O app lê o executável em blocos de 8 MB e
+extrai IDs no formato real `claude-<família>-<major>[-<minor>][-<data>]`:
+
+```
+25 modelos encontrados: claude-sonnet-4-5, claude-sonnet-4-5-20250929,
+claude-opus-4-20250514, claude-opus-4-1-20250805, claude-haiku-4-5, ...
+```
+
+Filtros aplicados: só as famílias `opus`/`sonnet`/`haiku` (o binário também contém
+codinomes internos, que a API não aceita) e minor de um dígito (evita fragmentos
+como `claude-sonnet-4-20`).
+
+Verificado ao vivo: `create_provider_from_session('claude')` devolve `models: 25`,
+`model_source: "cli-config"` e o provedor fica `anthropic` /
+`https://api.anthropic.com/v1` com os 25 modelos.
+
+Limite: a lista é o que a CLI instalada conhece; não consulta a API e não ordena por
+preferência.

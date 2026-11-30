@@ -443,3 +443,30 @@ def test_cli_models_reads_the_codex_config(tmp_path, monkeypatch):
     monkeypatch.setenv('CODEX_HOME', str(tmp_path))
     assert cli_models.hint_for('codex') == 'gpt-teste-1'
     assert cli_models.hint_for('desconhecido') == ''
+
+
+def test_claude_models_come_from_the_installed_cli(tmp_path, monkeypatch):
+    """Sem /models na API, os IDs vêm do proprio binario do Claude Code."""
+    from ai_bridge import cli_models
+
+    blob = (b'... claude-sonnet-4-5 ... claude-opus-4-20250514 ... '
+            b'claude-sonnet-4-5-20250929 ... claude-fable-5-1 ... '
+            b'claude-sonnet-4-20 ...')
+    binary = tmp_path / 'claude.exe'
+    binary.write_bytes(blob)
+    monkeypatch.setenv('AI_BRIDGE_CLAUDE_CLI', str(binary))
+    monkeypatch.setattr(cli_models, '_CLAUDE_CACHE', None)
+
+    ids = cli_models.models_for('claude')
+    assert 'claude-sonnet-4-5' in ids
+    assert 'claude-opus-4-20250514' in ids
+    assert 'claude-sonnet-4-5-20250929' in ids
+    # codinome interno e fragmento nao entram
+    assert 'claude-fable-5-1' not in ids
+    assert 'claude-sonnet-4-20' not in ids
+
+
+def test_models_for_unknown_source_is_empty():
+    from ai_bridge import cli_models
+
+    assert cli_models.models_for('desconhecido') == []
