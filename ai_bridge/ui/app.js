@@ -1460,6 +1460,9 @@ function wireControls() {
     else if (api?.quit) api.quit();
   });
 
+  // Marca da sidebar volta para o início (não havia caminho de volta).
+  document.getElementById('btn-home')?.addEventListener('click', () => go('home'));
+
   // Home: providers button
   document.getElementById('btn-providers')?.addEventListener('click', () => go('providers'));
 

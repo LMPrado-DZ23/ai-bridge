@@ -319,3 +319,11 @@ def test_native_controls_use_dark_scheme():
     """Popup do <select> saía branco com texto claro (ilegível)."""
     assert 'color-scheme: dark' in CSS
     assert 'select.ab-input option' in CSS
+
+
+def test_sidebar_brand_returns_home():
+    """Não havia caminho de volta para o início: a marca é o botão de home."""
+    assert 'id="btn-home"' in HTML
+    assert 'aria-label="Ir para o início (Destinos)"' in HTML
+    assert "document.getElementById('btn-home')" in JS
+    assert "go('home')" in JS

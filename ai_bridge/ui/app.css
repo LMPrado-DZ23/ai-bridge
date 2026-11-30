@@ -70,7 +70,13 @@ button { font-family: inherit; }
   padding: 16px 12px 12px; background: linear-gradient(180deg, #0d1017, #0b0e15);
   border-right: 1px solid var(--line);
 }
-.ab-sidebar__brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 4px; }
+.ab-sidebar__brand {
+      display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px;
+      background: transparent; border: 0; border-radius: 10px; width: 100%;
+      text-align: left; color: inherit; font: inherit; cursor: pointer;
+    }
+    .ab-sidebar__brand:hover { background: rgba(255, 255, 255, 0.04); }
+    .ab-sidebar__brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ab-sidebar__mark { width: 34px; height: 34px; border-radius: 10px; background: rgba(124, 140, 255, 0.12); padding: 4px; }
 .ab-sidebar__brandtext { display: flex; flex-direction: column; min-width: 0; }
 .ab-sidebar__brandtext strong { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
