@@ -101,3 +101,93 @@ def test_upstream_error_status_is_forwarded(monkeypatch):
     with proxy.app.test_request_context('/'):
         response = proxy._passthrough(_auth(), 'https://exemplo/v1', {}, stream=False)
     assert response[1] == 429
+
+
+# ─── destino e teto de stream (round 12) ─────────────────────────────────
+
+@pytest.mark.parametrize('bad', ['file:///etc/passwd', 'ftp://x/y', 'javascript:1',
+                                 'https://user:pass@x/y', 'https://', ''])
+def test_invalid_destination_is_refused(bad):
+    from ai_bridge import oauth
+
+    with pytest.raises(oauth.DestinationError):
+        oauth.safe_base_url(bad)
+
+
+@pytest.mark.parametrize('good', ['https://api.anthropic.com', 'http://127.0.0.1:1234/v1',
+                                  'https://x/y/'])
+def test_valid_destination_is_normalized(good):
+    from ai_bridge import oauth
+
+    assert not oauth.safe_base_url(good).endswith('/')
+
+
+def test_resolve_refuses_a_non_http_destination():
+    from ai_bridge import oauth
+
+    with pytest.raises(oauth.DestinationError):
+        oauth.resolve({'base_url': 'file:///etc/passwd', 'api_key': 'k',
+                       'protocol': 'anthropic'})
+
+
+def test_proxy_answers_400_instead_of_500_for_a_bad_destination(monkeypatch):
+    """Destino inválido é erro de configuração: JSON 400, não 500 do Flask."""
+    from ai_bridge import oauth, proxy
+
+    def boom(*_args, **_kwargs):
+        raise oauth.DestinationError('destino precisa começar com http://')
+
+    provider = {'name': 'x', 'base_url': 'file:///etc/passwd', 'protocol': 'anthropic'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', boom)
+    proxy.app.config['TESTING'] = True
+    response = proxy.app.test_client().post(
+        '/v1/messages', data=json.dumps({'model': 'm', 'messages': []}),
+        content_type='application/json')
+    assert response.status_code == 400
+    payload = response.get_json()
+    assert payload['error']['type'] == 'invalid_request_error'
+
+
+def test_stream_stops_above_the_byte_cap():
+    from ai_bridge import oauth, proxy
+
+    class FakeResponse:
+        status_code = 200
+
+        def iter_bytes(self):
+            for _ in range(4):
+                yield b'x' * (proxy.MAX_STREAM_BYTES // 2)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b''
+
+    class FakeStream:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return FakeResponse()
+
+        def __exit__(self, *exc):
+            return False
+
+    original = proxy.httpx.stream
+    proxy.httpx.stream = lambda *a, **k: FakeStream()
+    try:
+        auth = oauth.ResolvedAuth(headers={}, base_url='https://x', protocol='anthropic')
+        response = proxy._upstream_stream('https://x/messages', {}, auth, 'error')
+        parts = [part if isinstance(part, bytes) else part.encode('utf-8')
+                 for part in response.response]
+        body = b''.join(parts).decode('utf-8', 'replace')
+    finally:
+        proxy.httpx.stream = original
+    assert 'event: error' in body
+    assert 'limite de 64 MiB' in body
+    assert len(body) < proxy.MAX_STREAM_BYTES * 2

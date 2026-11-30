@@ -230,6 +230,19 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 12: superfície HTTP (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C5: `base_url` sem validação de esquema (`file://`, `ftp://`, credencial na URL) | `oauth.safe_base_url()` + exceção tipada `DestinationError` |
+| C6: destino inválido devolvia 500 HTML | agora **400 JSON** `invalid_request_error` |
+| C7: stream SSE sem teto de bytes | teto de **64 MiB** com evento de erro |
+
+Confirmado correto: o proxy **não repassa cabeçalhos do cliente** (sem injeção de
+cabeçalho nem sequestro de `Authorization`), host de entrada restrito a loopback e
+POST com `Origin` externo recusado.
+
 ## F9 — auditoria rodada 11: injeção no terminal (2026-11-30)
 
 | Achado | Correção |

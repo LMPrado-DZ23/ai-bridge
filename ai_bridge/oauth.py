@@ -102,6 +102,37 @@ class ResolvedAuth:
 
 # ─── Helpers ───────────────────────────────────────────────────────────────────
 
+class DestinationError(ValueError):
+    """Destino inválido (esquema, host ou credencial embutida)."""
+
+
+ALLOWED_SCHEMES = ('http://', 'https://')
+
+
+def safe_base_url(value) -> str:
+    """Normaliza e valida o destino: só http/https, sem credencial embutida.
+
+    `httpx` aceita qualquer esquema até tentar conectar, então um `file://` ou
+    `ftp://` salvo por engano só falharia na hora do pedido, com erro genérico.
+    Recusar aqui dá mensagem clara e evita destinos que não são HTTP.
+    """
+    text = str(value or '').strip().rstrip('/')
+    if not text:
+        raise DestinationError('destino vazio')
+    lowered = text.lower()
+    if not lowered.startswith(ALLOWED_SCHEMES):
+        raise DestinationError(
+            f'destino precisa começar com http:// ou https://: {text[:60]}')
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(text)
+    if parts.username or parts.password:
+        raise DestinationError('destino não pode conter usuário/senha na URL')
+    if not parts.hostname:
+        raise DestinationError(f'destino sem host: {text[:60]}')
+    return text
+
+
 def _jwt_exp(token: str) -> float:
     """Read ``exp`` from a JWT without verifying it (we only need scheduling)."""
     try:
@@ -845,7 +876,7 @@ def resolve(provider: dict, *, protocol: str = '', force_refresh: bool = False) 
             headers[header_name] = cookie
         return ResolvedAuth(
             headers=headers,
-            base_url=str(provider.get('base_url', '')).rstrip('/'),
+            base_url=safe_base_url(provider.get('base_url')),
             protocol=protocol or str(provider.get('protocol', '') or 'chat'),
             source='cookie',
         )
@@ -862,7 +893,7 @@ def resolve(provider: dict, *, protocol: str = '', force_refresh: bool = False) 
             headers['Authorization'] = f'Bearer {key.strip()}'
         return ResolvedAuth(
             headers=headers,
-            base_url=str(provider.get('base_url', '')).rstrip('/'),
+            base_url=safe_base_url(provider.get('base_url')),
             protocol=protocol or str(provider.get('protocol', '') or 'chat'),
         )
 
@@ -882,7 +913,7 @@ def resolve(provider: dict, *, protocol: str = '', force_refresh: bool = False) 
         )
     return ResolvedAuth(
         headers=headers,
-        base_url=base_url,
+        base_url=safe_base_url(base_url),
         protocol=protocol or str(provider.get('protocol', '') or source.default_protocol),
         source=source.name,
         account_id=token.account_id,

@@ -217,3 +217,25 @@ internas duplicadas (`""`).
 Varredura de padrões em todo o pacote: **0** ocorrências de `shell=True`,
 `os.system`, `eval`, `exec`, `pickle` e `yaml.load`; os 6 `chmod` e os 4 usos de
 `tempfile` foram conferidos um a um.
+
+## Rodada 12 — superfície HTTP (2026-11-30)
+
+O ponto que mais importava já estava correto: **o proxy não repassa cabeçalhos do
+cliente**. Cada pedido leva apenas os cabeçalhos que montamos (`Content-Type`,
+`User-Agent`, credencial do provedor), então não há injeção de cabeçalho, CRLF nem
+sequestro de `Authorization`. O host de entrada é validado contra loopback (defesa
+contra DNS rebinding) e POST com `Origin` de fora é recusado.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C5 | `base_url` sem validação de esquema: `file://`, `ftp://` ou `javascript:` só falhavam na hora do pedido, com erro genérico, e `https://user:pass@host` carregava credencial na URL | médio | `oauth.safe_base_url()` aceita **http/https**, recusa credencial embutida e host vazio; erro tipado `DestinationError` |
+| C6 | destino inválido caía em `except MissingCredentials` (não cobria) → **500 HTML** do Flask | baixo | `DestinationError` é tratado: **400 JSON** `invalid_request_error` |
+| C7 | stream SSE sem teto de bytes: um upstream quebrado transmite sem parar e o `read` timeout não dispara enquanto chegam bytes | médio | teto de **64 MiB** por resposta, encerrando com evento de erro em vez de segurar thread/memória |
+
+Evidência: `resolve({'base_url': 'file:///etc/passwd'})` → `DestinationError`;
+POST com destino `file://` → **400** `invalid_request_error`; stream de 128 MiB
+gera `event: error` com `limite de 64 MiB` e encerra.
+
+**Residual conhecido**: o proxy local não exige token (qualquer processo do mesmo
+usuário alcança `127.0.0.1`). Já registrado como risco; mitigação passa por token
+de sessão na UI, fora do escopo desta rodada.

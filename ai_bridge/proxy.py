@@ -158,7 +158,14 @@ def reset_metrics():
 
 # ─── Upstream helpers ──────────────────────────────────────────────────────────
 
-def _auth_error(exc: oauth.MissingCredentials):
+def _auth_error(exc):
+    """Credencial ausente é 401; destino mal configurado é 400 (erro do pedido)."""
+    if isinstance(exc, oauth.DestinationError):
+        return jsonify({
+            'type': 'error',
+            'error': {'type': 'invalid_request_error', 'message': str(exc)},
+            'error_msg': str(exc),
+        }), 400
     return jsonify({
         'type': 'error',
         'error': {'type': 'authentication_error', 'message': str(exc)},
@@ -232,7 +239,7 @@ def _post_json(provider: dict, auth: oauth.ResolvedAuth, url: str, payload: dict
     if resp.status_code == 401 and oauth.is_oauth(provider):
         try:
             retried = _resolve(provider, force_refresh=True)
-        except oauth.MissingCredentials:
+        except (oauth.MissingCredentials, oauth.DestinationError):
             return resp
         resp = httpx.post(url, json=payload, headers=retried.headers, timeout=timeout)
     return resp
@@ -268,7 +275,7 @@ def _fallback_candidates(provider: dict, endpoint: str, auth: oauth.ResolvedAuth
     for candidate in order[:limit]:
         try:
             candidate_auth = auth if candidate is provider else _resolve(candidate)
-        except oauth.MissingCredentials:
+        except (oauth.MissingCredentials, oauth.DestinationError):
             continue
         attempts.append((candidate, candidate_auth,
                          candidate_auth.base_url.rstrip('/') + endpoint))
@@ -299,8 +306,16 @@ def _post_json_resilient(provider: dict, auth: oauth.ResolvedAuth, endpoint: str
     return last
 
 
+MAX_STREAM_BYTES = 64 * 1024 * 1024
+
+
 def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_event: str):
-    """Pass SSE chunks through unchanged (Anthropic or Responses wire format)."""
+    """Pass SSE chunks through unchanged (Anthropic or Responses wire format).
+
+    Tem teto: um upstream quebrado pode transmitir sem parar, e o `read` timeout
+    não dispara enquanto chegam bytes. Acima de `MAX_STREAM_BYTES` a conexão é
+    encerrada com evento de erro em vez de segurar a thread e a memória.
+    """
     def generate():
         try:
             with httpx.stream('POST', url, json=payload, headers=auth.headers,
@@ -311,9 +326,19 @@ def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_ev
                                       'error': {'type': 'api_error', 'message': body[:800]}})
                     yield f'event: {error_event}\ndata: {err}\n\n'
                     return
+                sent = 0
                 for chunk in r.iter_bytes():
-                    if chunk:
-                        yield chunk
+                    if not chunk:
+                        continue
+                    sent += len(chunk)
+                    if sent > MAX_STREAM_BYTES:
+                        err = json.dumps({
+                            'type': 'error',
+                            'error': {'type': 'api_error',
+                                      'message': 'resposta do destino excedeu o limite de 64 MiB'}})
+                        yield f'event: {error_event}\ndata: {err}\n\n'
+                        return
+                    yield chunk
         except httpx.TimeoutException:
             err = json.dumps({'type': 'error',
                               'error': {'type': 'overloaded_error', 'message': 'Request timed out'}})
@@ -407,7 +432,7 @@ def messages():
 
     try:
         auth = _resolve(provider)
-    except oauth.MissingCredentials as exc:
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
         return _auth_error(exc)
 
     actual_model = _actual_model
@@ -566,7 +591,7 @@ def responses():
 
     try:
         auth = _resolve(provider)
-    except oauth.MissingCredentials as exc:
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
         return _auth_error(exc)
 
     # Provider speaks the Responses API natively (Codex/ChatGPT OAuth, DeepSeek):
@@ -636,7 +661,7 @@ def chat_completions():
 
     try:
         auth = _resolve(provider)
-    except oauth.MissingCredentials as exc:
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
         return _auth_error(exc)
 
     if auth.protocol == 'responses':
