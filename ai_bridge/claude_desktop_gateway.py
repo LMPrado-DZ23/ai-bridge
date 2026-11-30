@@ -5,6 +5,7 @@ Changes are reversible and do not modify Claude account/session data.
 """
 import json
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -44,7 +45,18 @@ def _active_id(meta: dict) -> str:
 
 
 def _entry_path(config_id: str) -> Path:
-    return _CONFIG_LIBRARY / f"{config_id}.json"
+    """Caminho do entry, validando o id vindo do backup.
+
+    O id é lido do nosso arquivo de backup; se ele estiver corrompido ou for
+    editado, um valor como `../../x` ou um caminho absoluto faria o AI Bridge
+    gravar ou apagar arquivo fora da configLibrary. Aqui é o ponto único de uso.
+    """
+    text = str(config_id or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", text):
+        raise RuntimeError(
+            "identificador de configuração inválido no backup do AI Bridge; "
+            "nenhuma alteração foi feita.")
+    return _CONFIG_LIBRARY / f"{text}.json"
 
 
 def _load_state():

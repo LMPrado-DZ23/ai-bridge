@@ -215,6 +215,16 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Revisão adversarial — sétima passada: Claude Desktop e DSH (2026-11-29)
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 17 | `config_id` lido do backup era interpolado em caminho: `../../x` ou absoluto permitia gravar/apagar fora da configLibrary | **alto** | validação `[A-Za-z0-9_-]{1,64}` no ponto único |
+
+`dsh_import` verificado: somente leitura, `yaml.safe_load`, sem segredo. O fluxo
+de backup do Claude Desktop (snapshot único, sem sobrescrever o original) está
+correto e coberto por teste.
+
 ## Revisão adversarial — sexta passada: launchers e discovery (2026-11-29)
 
 | # | Defeito | Sev. | Correção |

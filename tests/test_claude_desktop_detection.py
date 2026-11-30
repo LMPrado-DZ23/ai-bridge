@@ -202,3 +202,54 @@ def test_gateway_detection_rejects_applied_id_not_registered_in_entries(tmp_path
     meta_file.write_text(json.dumps({"appliedId": "orphan", "entries": []}), encoding="utf-8")
 
     assert not claude_desktop_gateway.is_configured(38771)
+
+
+# ─── id vindo do backup (revisão adversarial) ──────────────────────────────
+
+def test_entry_path_rejects_traversal_in_backup_id():
+    """config_id é lido do backup; `..` faria gravar/apagar fora da biblioteca."""
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('../../../evil')
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('..')
+
+
+def test_entry_path_rejects_absolute_path():
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('/etc/passwd')
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('C:\\Windows\\System32\\x')
+
+
+def test_entry_path_rejects_empty_or_separator():
+    for bad in ('', '   ', 'a/b', 'a\\b', 'id.json', 'a' * 65):
+        with pytest.raises(RuntimeError, match='identificador'):
+            claude_desktop_gateway._entry_path(bad)
+
+
+def test_entry_path_accepts_a_generated_uuid(tmp_path, monkeypatch):
+    import uuid
+
+    monkeypatch.setattr(claude_desktop_gateway, '_CONFIG_LIBRARY', tmp_path)
+    config_id = str(uuid.uuid4())
+    assert claude_desktop_gateway._entry_path(config_id) == tmp_path / f'{config_id}.json'
+
+
+def test_tampered_backup_blocks_configure_instead_of_writing_outside(tmp_path, monkeypatch):
+    """O caminho inválido precisa interromper antes de qualquer escrita."""
+    library = tmp_path / 'library'
+    library.mkdir()
+    backup_dir = tmp_path / 'backups'
+    backup_dir.mkdir()
+    backup = backup_dir / 'state.json'
+    backup.write_text(json.dumps({'config_id': '../../evil'}), encoding='utf-8')
+
+    monkeypatch.setattr(claude_desktop_gateway, '_CONFIG_LIBRARY', library)
+    monkeypatch.setattr(claude_desktop_gateway, '_META_FILE', library / '_meta.json')
+    monkeypatch.setattr(claude_desktop_gateway, '_APP_CONFIG', tmp_path / 'app.json')
+    monkeypatch.setattr(claude_desktop_gateway, '_BACKUP_FILE', backup)
+    monkeypatch.setattr(claude_desktop_gateway.sys, 'platform', 'win32')
+
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway.configure(38771, [{'name': 'claude-sonnet'}])
+    assert not (tmp_path.parent / 'evil.json').exists()
