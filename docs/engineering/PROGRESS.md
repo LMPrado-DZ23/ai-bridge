@@ -246,6 +246,20 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Fase final — homologação e Release Candidate (2026-11-30)
+
+| Item | Resultado |
+|---|---|
+| Streaming (C23 complemento) | C25, C26, C27 corrigidos; contrato em 3 rotas; matriz por protocolo |
+| Paridade `codex-plugin-cc` | matriz com 9 PASS/PARCIAL/AUSENTE por comando + 7 propriedades |
+| Desktop | 10 telas + 2 sub-telas, 0 erros de console, estados de erro/vazio/carregando |
+| Skips | 5 → 2 (POSIX); matriz cruzada com CI documentada |
+| RC | wheel, sdist, portátil 60,7 MB, SBOM 102 componentes, SHA256SUMS |
+| Instalador | **BLOQUEADO** (sem `makensis`; download portátil devolveu HTML) |
+| Upgrade | 0.9.0 → 1.0.0 com config preservada (venv limpo, cwd neutro) |
+| Novo défice achado e corrigido | C28: launcher sem CLI aparecia como agente disponível |
+
 ## Fase final — streaming auditado e skips reduzidos (2026-11-30)
 
 | Achado | Correção |

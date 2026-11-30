@@ -158,3 +158,39 @@ closures e passaram a funções de módulo testáveis em processo.
 
 Nada disso é código pendente no escopo autorizado; são pré-requisitos externos e
 fases de um ciclo que o próprio V4 reserva para nova invocação.
+
+
+## Fase final — matriz de gates (2026-11-30)
+
+| Gate | Estado | Evidência |
+|---|---|---|
+| G1 regressão | **PASS** | `999 passed, 2 skipped`; 8/8 jobs de CI em 3 sistemas × 2 versões |
+| G2 segurança | **PASS** | 28 achados corrigidos em 26 rodadas (2 altos); superfícies verificadas sem achado listadas em `SECURITY_AUDIT.md` |
+| G3 execução gateada | **PASS** | política fail-closed com 3 testes de regressão; execução desligada por padrão |
+| G4 MCP | **PASS** | servidor stdio, 8 ferramentas, interop com SDK real, painel na UI |
+| G5 orquestração | **PASS** | handoff, revisão, consenso, DAG e workspaces com testes; nenhum auto-merge |
+| G6 UX | **PASS (DOM)** / **BLOCKED_BY_EXTERNAL** (janela nativa) | 10 telas + 2 sub-telas navegadas no Chromium; 0 erros de console; `aria-current` único; sem overflow |
+| G7 distribuição | **PASS parcial** | wheel/sdist/portátil/SBOM/checksums construídos e validados; **instalador NSIS BLOQUEADO** |
+| G8 documentação | **PASS** | baseline, arquitetura, auditoria, paridade, RC, skips, troubleshooting |
+| G9 GitHub | **PASS** | 85 commits, PR #2 atualizado, CI verde em todos os pushes |
+| G10 publicação | **BLOCKED_BY_EXTERNAL** | PyPI 404 confirmado; exige autorização do proprietário |
+| G11 homologação ao vivo | **NOT_RUN** | agente real não executado neste host (ACL de `%TEMP%`/home) |
+
+### Paridade com `codex-plugin-cc`
+
+| Item | Estado |
+|---|---|
+| review · status · cancel · background jobs · MCP · delegação · isolamento de workspace | **PASS** |
+| adversarial review · rescue · transfer · result · setup · session lifecycle · comandos | **PARCIAL** (mecanismo equivalente, escopo diferente) |
+| hooks de host · slash commands · marketplace | **AUSENTE** (fora do escopo: app, não plugin de host) |
+
+Detalhe com evidência por linha: `docs/engineering/PARITY_CODEX_PLUGIN_CC.md`.
+
+### Por agente
+
+| Agente | Descoberta | Execução | Homologação ao vivo |
+|---|---|---|---|
+| Codex | **sim** (`codex-cli 0.171.0`, node-shim) | **sim** (`delegate`, `review`) | **não executada** |
+| Claude Code | **sim** (`2.1.332`) | **sim** (`delegate`) | **não executada** |
+| Cursor · Gemini · OpenCode | **não instalados** | sem adaptador | não aplicável |
+| GitHub Copilot | **não** — comando sai 127 (C28) | sem adaptador | não aplicável |
