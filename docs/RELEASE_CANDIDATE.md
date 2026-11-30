@@ -15,19 +15,21 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 984 KB | `b5354cd6…5b1d` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 048 KB | `06c542bf…7fd7` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `fcd46706…2100` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 984 KB | `d43a6537…3a60` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 048 KB | `7ddff5d8…ff2c` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `d88d0029…3edd` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-11-30 10:16 com o modo navegador, a instância única, o fix de
-`print` em build de janela e o diálogo só na instância primária.
+Rebuild de 2026-11-30 11:35 no commit `f4c0cf2`, já com: modo navegador,
+instância única, fix de `print` em build de janela, diálogo só na instância
+primária, `aria-current` em todas as telas, `message_stop` só em stream íntegro e
+validação de entrada nas três rotas.
 
 Exercitado no **binário**, não no código:
 
 ```text
-dist\AI-Bridge.exe (janela)      -> sem caixa de erro; /healthz {"ok":true,"pid":31364}
+dist\AI-Bridge.exe (janela)      -> sem caixa de erro; /healthz {"ok":true,"pid":36420}
 duas execuções do exe            -> mesma porta 50931, mesmo pid, 2 processos (nenhum órfão)
 portátil extraído do zip         -> /healthz {"ok":true,"pid":26140} e UI renderizando
 ai-bridge-cli.exe doctor         -> exit 0
