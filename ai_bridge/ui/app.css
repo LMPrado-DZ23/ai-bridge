@@ -1,5 +1,8 @@
 /* AI Bridge — design system (dark, sidebar layout inspired by DeepSeek Harness) */
 :root {
+      /* Controles nativos (popup do <select>, scrollbars) seguem o tema. Sem isto
+         o popup saía branco com texto claro: ilegível. */
+      color-scheme: dark;
   --bg: #0a0b10;
   --panel: #0f1219;
   --panel-2: #12151f;
@@ -85,7 +88,12 @@ button { font-family: inherit; }
       background: rgba(255, 255, 255, 0.16); border-radius: 999px;
     }
     .ab-nav::-webkit-scrollbar-track { background: transparent; }
-.ab-nav__group { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.ab-nav__group {
+      display: flex; flex-direction: column; gap: 4px; min-height: 0;
+      /* Sem encolher: em janela baixa os grupos eram comprimidos até os rótulos se
+         tocarem (medido na tela de Agentes a 550 px de altura). O .ab-nav rola. */
+      flex-shrink: 0;
+    }
 .ab-nav__group--grow { flex: 1; overflow-y: auto; padding-right: 2px; }
 .ab-nav__title {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -526,3 +534,14 @@ select.ab-input { appearance: none; background-image: linear-gradient(45deg, tra
 .ab-browser .ab-winbtn,
 .ab-browser #ab-resize-grip { display: none !important; }
 .ab-browser .ab-titlebar { cursor: default; }
+
+/* Popup do <select>: fundo e texto explícitos, porque o nativo ignorava o tema. */
+select.ab-input option,
+select.ab-input optgroup {
+  background-color: #0f131c;
+  color: #e6e8ef;
+}
+select.ab-input option:checked {
+  background-color: #2a3350;
+  color: #ffffff;
+}

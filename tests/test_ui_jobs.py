@@ -306,3 +306,16 @@ def test_every_nav_item_marks_the_current_page():
     assert sweep, 'varredura de aria-current ausente'
     assert "setAttribute('aria-current', 'page')" in sweep.group(0)
     assert "removeAttribute('aria-current')" in sweep.group(0)
+
+
+def test_nav_groups_do_not_shrink_and_collide():
+    """Em janela baixa os grupos encolhiam e os rótulos se tocavam."""
+    rule = re.search(r'\.ab-nav__group \{[^}]+\}', CSS, re.S)
+    assert rule, 'regra .ab-nav__group ausente'
+    assert 'flex-shrink: 0' in rule.group(0)
+
+
+def test_native_controls_use_dark_scheme():
+    """Popup do <select> saía branco com texto claro (ilegível)."""
+    assert 'color-scheme: dark' in CSS
+    assert 'select.ab-input option' in CSS

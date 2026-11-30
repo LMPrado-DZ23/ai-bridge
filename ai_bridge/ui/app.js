@@ -440,7 +440,8 @@ const AGENT_STATE_BADGE = {
   discovered: '<span class="ab-badge ab-badge--ok">instalado</span>',
   wrapper_rejected: '<span class="ab-badge ab-badge--off">wrapper bloqueado</span>',
   unsupported_platform: '<span class="ab-badge ab-badge--off">plataforma não suportada</span>',
-  unavailable: '<span class="ab-badge ab-badge--off">não encontrado</span>',
+  unavailable: '<span class="ab-badge ab-badge--off">indisponível</span>',
+  not_found: '<span class="ab-badge ab-badge--off">não instalado</span>',
 };
 
 function agentVersionLabel(agent) {

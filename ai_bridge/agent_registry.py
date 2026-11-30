@@ -230,6 +230,8 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version) -> d
             break
 
     if not path:
+        # Distinto de "existe mas não roda": aqui o binário realmente não está no PATH.
+        entry['state'] = 'not_found'
         entry['reason'] = 'não encontrado no PATH (' + ', '.join(spec.binaries) + ')'
         return entry
 
@@ -266,10 +268,14 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version) -> d
         # O comando existe mas não executa: launcher avisando que a CLI não está
         # instalada (caso real do `copilot`, que sai com 127 e escreve em stderr).
         # Dizer "discovered" faria a tela oferecer um agente que não roda.
-        entry['installed'] = False
+        # O binário EXISTE (fica em `path`): o que falta é a CLI por trás dele. Dizer
+        # "não encontrado" aqui fazia o usuário achar que o app não procurou direito.
+        entry['installed'] = True
         entry['state'] = 'unavailable'
         entry['version'] = None
         entry['version_detail'] = result['detail'] or 'o comando existe, mas não executa'
+        entry['reason'] = ('o comando existe em ' + str(path) +
+                           ', mas não executa (a CLI por trás dele não está instalada)')
     return entry
 
 
@@ -286,7 +292,10 @@ def discover(*, force: bool = False, which=shutil.which,
     counts = {
         'total': len(agents),
         'discovered': sum(1 for a in agents if a['state'] == 'discovered'),
-        'unavailable': sum(1 for a in agents if a['state'] == 'unavailable'),
+        # "Indisponíveis" inclui quem nem foi encontrado: a tela tem que mostrar que
+        # existe agente ausente, não sumir com ele da contagem.
+        'unavailable': sum(1 for a in agents
+                           if a['state'] in ('unavailable', 'not_found')),
         'executable': 0,  # always 0: execution is gated off in this version
     }
     payload = {

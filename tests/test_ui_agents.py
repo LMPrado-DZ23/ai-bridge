@@ -63,7 +63,8 @@ def test_installed_authenticated_connected_tested_are_not_collapsed():
     assert 'conectado:' in JS
     assert 'não testado' in JS
     # Distinct badges per discovery state instead of one generic "ok".
-    for label in ('instalado', 'não encontrado', 'wrapper bloqueado', 'plataforma não suportada'):
+    for label in ('instalado', 'indisponível', 'não instalado',
+                  'wrapper bloqueado', 'plataforma não suportada'):
         assert label in JS, f'missing state badge: {label}'
 
 

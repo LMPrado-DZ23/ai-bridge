@@ -54,10 +54,12 @@ def test_payload_contract():
         assert set(entry) == AGENT_KEYS
 
 
-def test_missing_binary_is_unavailable_and_explains_where_it_looked():
+def test_missing_binary_is_not_found_and_explains_where_it_looked():
+    """Sem binário é `not_found`; `unavailable` fica para binário que não executa."""
     payload = agent_registry.discover(which=_fake_which({}), probe=_no_probe)
     codex = next(a for a in payload['agents'] if a['id'] == 'codex')
-    assert codex['state'] == 'unavailable'
+    assert codex['state'] == 'not_found'
+    assert payload['counts']['unavailable'] >= 1   # ausente conta como indisponível
     assert codex['installed'] is False
     assert codex['path'] is None
     assert 'PATH' in codex['reason']
@@ -274,8 +276,13 @@ def test_hostile_reason_cannot_promote_an_agent_to_executable():
     assert payload['counts']['executable'] == 0
 
 
-def test_launcher_stub_is_not_reported_as_installed():
-    """`copilot --version` avisa que a CLI não existe: não pode virar discovered."""
+def test_launcher_stub_is_reported_as_present_but_unavailable():
+    """`copilot --version` avisa que a CLI não existe.
+
+    O binário existe (fica em `path`), então `installed` é True; mas o estado é
+    `unavailable` para a tela não oferecer um agente que não roda, e o motivo diz
+    que a CLI por trás do comando não está instalada.
+    """
     from ai_bridge import agent_registry
 
     spec = next(s for s in agent_registry.SPECS if s.id == 'copilot')
@@ -289,8 +296,13 @@ def test_launcher_stub_is_not_reported_as_installed():
 
     entry = agent_registry._describe(spec, which=fake_which, probe=fake_probe)
     assert entry['state'] == 'unavailable'
-    assert entry['installed'] is False
+    # O binário existe; o que falta é a CLI por trás dele. `installed` descreve o
+    # binário, e por isso é True — antes era False e a tela dizia "não encontrado",
+    # o que fazia o usuário achar que o app não procurou.
+    assert entry['installed'] is True
+    assert entry['path'] == '/usr/local/bin/copilot'
     assert 'not found' in entry['version_detail']
+    assert 'não está instalada' in entry['reason']
 
 
 def test_working_cli_stays_discovered():
