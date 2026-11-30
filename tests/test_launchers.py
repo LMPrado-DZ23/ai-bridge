@@ -131,29 +131,30 @@ def _capture(monkeypatch, *, wt_path=None, exe=r'C:\Tools\codex.exe'):
     monkeypatch.setattr(launchers.shutil, 'which',
                         lambda name: wt_path if wt_path and 'wt' in name else None)
     monkeypatch.setattr(launchers.subprocess, 'Popen',
-                        lambda argv, **kwargs: captured.append((list(argv), kwargs)))
+                        lambda argv, **kwargs: captured.append(
+                            (argv if isinstance(argv, str) else list(argv), kwargs)))
     result = launchers._launch_cli('codex', 'Codex')
     return captured, result
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='cmd.exe só existe no Windows')
-def test_cmd_receives_the_executable_unquoted(monkeypatch):
-    """Citar aqui faria o Popen escapar as aspas e quebrar o comando."""
+def test_cmd_receives_a_plain_path_when_no_quoting_is_needed(monkeypatch):
+    """Sem `wt`, a linha é nossa: caminho simples vai sem aspas."""
     captured, result = _capture(monkeypatch)
     assert result == {'launched': True, 'restarted': False}
-    argv, _kwargs = captured[0]
-    assert argv == ['cmd.exe', '/k', r'C:\Tools\codex.exe']
-    assert '\\"' not in subprocess.list2cmdline(argv)
+    command, _kwargs = captured[0]
+    assert command == r'cmd.exe /k C:\Tools\codex.exe'
+    assert '\\"' not in command
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='cmd.exe só existe no Windows')
 def test_path_with_spaces_is_quoted_exactly_once(monkeypatch):
     exe = r'C:\Users\Joao Silva\AppData\Local\OpenAI\Codex\bin\x\codex.exe'
     captured, _ = _capture(monkeypatch, exe=exe)
-    argv, _kwargs = captured[0]
-    line = subprocess.list2cmdline(argv)
-    assert line == f'cmd.exe /k "{exe}"'
-    assert '\\"' not in line
+    command, _kwargs = captured[0]
+    assert command == f'cmd.exe /k "{exe}"'
+    assert '\\"' not in command
+    assert command.count('"') == 2
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='cmd.exe só existe no Windows')
@@ -191,3 +192,33 @@ def test_launchers_never_uses_a_shell():
 
     source = Path(launchers.__file__).read_text(encoding='utf-8')
     assert 'shell=True' not in source
+
+
+# ─── citação para o cmd.exe (injeção de metacaractere) ────────────────────
+
+@pytest.mark.parametrize('path,expected', [
+    (r'C:\Users\ana\codex.exe', r'C:\Users\ana\codex.exe'),
+    (r'C:\Program Files\Codex\codex.exe', r'"C:\Program Files\Codex\codex.exe"'),
+    (r'C:\Users\a&b\codex.exe', r'"C:\Users\a&b\codex.exe"'),
+    (r'C:\x\a|b\codex.exe', r'"C:\x\a|b\codex.exe"'),
+    (r'C:\x\a^b\codex.exe', r'"C:\x\a^b\codex.exe"'),
+    (r'C:\x\100%\codex.exe', r'"C:\x\100%\codex.exe"'),
+])
+def test_console_executable_quotes_for_cmd(path, expected):
+    """Popen cita para o CreateProcess; o cmd /k reanalisa com regras próprias."""
+    assert launchers._console_executable(path) == expected
+
+
+def test_console_executable_never_leaves_a_metacharacter_unquoted():
+    import string
+
+    for character in string.printable:
+        if not character.strip():
+            continue
+        rendered = launchers._console_executable(f'C:\\x{character}y\\e.exe')
+        if character in launchers._CMD_METACHARS:
+            assert rendered.startswith('"') and rendered.endswith('"'), character
+
+
+def test_console_executable_doubles_embedded_quotes():
+    assert launchers._console_executable('C:\\a"b\\e.exe') == '"C:\\a""b\\e.exe"'

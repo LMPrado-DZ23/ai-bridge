@@ -199,3 +199,21 @@ symlink); `consensus` e `workflow` não tocam disco nem executam código.
 
 Evidência: `pytest` 906 passed; prova direta do limite —
 `prepare_request('codex', 'x'*65537)` → `prompt acima de 64 KiB`.
+
+## Rodada 11 — injeção de metacaractere no terminal (2026-11-30)
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C4 | `Popen(["cmd.exe", "/k", executable])` cita pensando no `CreateProcess`, mas o `cmd.exe` **reanalisa** a linha com as próprias regras. Um caminho sem espaços e com `&` (ex.: usuário `a&b`, ou `%VAR%`) não era citado e o cmd executaria o resto como outro comando | médio | `_console_executable()` cita conforme as regras do cmd e devolve o caminho **sem espaços a mais**; o branch direto do `cmd` passou a usar a linha montada por nós |
+
+O branch do Windows Terminal **continua** passando o caminho cru: ali quem monta a
+linha é o `list2cmdline` do `Popen`, e pré-citar reintroduziria o bug de aspas
+escapadas (`\"`) que impedia o terminal de abrir. Está comentado no código.
+
+Cobertura: 6 casos parametrizados, varredura de **todos** os caracteres
+imprimíveis garantindo que nenhum metacaractere fica sem aspas, e teste de aspas
+internas duplicadas (`""`).
+
+Varredura de padrões em todo o pacote: **0** ocorrências de `shell=True`,
+`os.system`, `eval`, `exec`, `pickle` e `yaml.load`; os 6 `chmod` e os 4 usos de
+`tempfile` foram conferidos um a um.

@@ -229,6 +229,21 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 11: injeção no terminal (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C4: `cmd.exe /k <caminho>` sem citar para as regras do cmd — `&`/`%` no caminho viravam sintaxe do shell | `_console_executable()`; branch direto monta a linha, branch `wt` fica com `list2cmdline` |
+
+Varredura de padrões: 0 `shell=True`, 0 `os.system`, 0 `eval`/`exec`, 0 `pickle`,
+0 `yaml.load`. Provas: `C:\Users\a&b\codex.exe` → `"C:\Users\a&b\codex.exe"`,
+caminho simples continua sem aspas.
+
+Três testes antigos foram atualizados ao contrato novo (a propriedade "citado
+exatamente uma vez" continua testada) e o helper `_capture` deixou de coagir
+argv para lista.
+
 ## F9 — auditoria dos módulos do ciclo C (2026-11-30)
 
 Revisei os módulos que recebem entrada externa. Três achados reais, corrigidos:
