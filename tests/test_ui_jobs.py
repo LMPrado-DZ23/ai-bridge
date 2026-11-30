@@ -131,3 +131,38 @@ def test_navigation_away_stops_the_refresh():
 
 def test_active_states_are_declared_once():
     assert "const ACTIVE_JOB_STATES = ['queued', 'running', 'cancel_requested']" in JS
+
+
+# ─── tela Revisões (F6) ───────────────────────────────────────────────────
+
+def test_reviews_screen_exists_and_is_reachable():
+    assert 'data-screen="reviews"' in HTML
+    assert re.search(r'<button id="btn-reviews"', HTML)
+    assert 'id="review-output"' in HTML
+
+
+def test_reviews_screen_is_accessible():
+    assert re.search(r'id="review-output"[^>]*aria-live="polite"', HTML)
+    assert "reviewsBtn.setAttribute('aria-current', 'page')" in JS
+
+
+def test_reviews_calls_the_backend_contract():
+    assert "api('analyze_review'" in JS
+    assert "api('synthesize_consensus'" in JS
+
+
+def test_reviews_output_never_uses_innerhtml():
+    """O relatório vem de conteúdo de agente: só textContent."""
+    body = re.search(r'function _reviewOutput\(.*?\n\}', JS, re.S).group(0)
+    assert 'textContent' in body
+    assert 'innerHTML' not in body
+
+
+def test_consensus_toast_says_human_decision():
+    body = re.search(r'async function synthesizeConsensus\(.*?\n\}', JS, re.S).group(0)
+    assert 'decisão humana' in body
+
+
+def test_reviews_requires_input_before_calling():
+    body = re.search(r'async function analyzeReview\(.*?\n\}', JS, re.S).group(0)
+    assert 'if (!raw.trim())' in body

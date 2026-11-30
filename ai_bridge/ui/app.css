@@ -237,6 +237,12 @@ button { font-family: inherit; }
   border-radius: 8px; padding: 7px 9px;
 }
 .ab-field textarea { resize: vertical; min-height: 56px; }
+.ab-review-out {
+  white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px;
+  margin: 0; max-height: 420px; overflow: auto;
+}
 .ab-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ab-check { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .ab-run-form #run-preview { white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; }

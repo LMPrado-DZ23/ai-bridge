@@ -1161,6 +1161,90 @@ class Bridge:
         return runtime.submit(agent, mode, workspace, prompt, approved=approved,
                               timeout=timeout, max_output=max_output)
 
+    # ── Revisão, consenso, workflow e handoff (F6 backend) ──────────────────
+
+    @staticmethod
+    def _items(payload, key: str):
+        """Aceita string JSON ou lista já decodificada."""
+        if isinstance(payload, str):
+            import json
+
+            payload = json.loads(payload)
+        if isinstance(payload, dict):
+            payload = payload.get(key)
+        if not isinstance(payload, list):
+            raise ValueError(f'lista de {key} esperada')
+        return payload
+
+    def analyze_review(self, findings, workspace: str = ''):
+        """Deduplica, verifica linhas e devolve o relatório de revisão."""
+        from . import review
+
+        try:
+            items = self._items(findings, 'findings')
+            result = review.analyze(items, workspace or None)
+        except (ValueError, TypeError) as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, **result, 'markdown': review.render(result)}
+
+    def synthesize_consensus(self, opinions, workspace: str = ''):
+        """Sintetiza opiniões independentes; nunca aprova por maioria."""
+        from . import consensus
+
+        try:
+            items = self._items(opinions, 'opinions')
+            result = consensus.synthesize(items, workspace=workspace or None)
+            consensus.validate_result(result)
+        except (ValueError, TypeError) as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, **result, 'markdown': consensus.render(result)}
+
+    def plan_workflow(self, spec):
+        """Valida o DAG e devolve ondas; nunca executa."""
+        from . import workflow
+
+        try:
+            if isinstance(spec, str):
+                import json
+
+                spec = json.loads(spec)
+            normalized = workflow.normalize(spec)
+            plan = workflow.plan(normalized)
+        except (ValueError, TypeError) as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, **plan, 'markdown': workflow.render(plan)}
+
+    def export_handoff(self, objective: str, workspace: str, decisions=None,
+                       pending=None, tests=None, references=None,
+                       allowed_files=None):
+        """Monta e grava um handoff redigido em `~/.ai-bridge/handoffs`."""
+        import os
+        import time
+        from pathlib import Path
+
+        from . import context_exchange as cx
+
+        root = Path(workspace or '.')
+        if not root.is_dir():
+            return {'ok': False, 'error': f'workspace inválido: {workspace}'}
+        try:
+            payload = cx.build(objective, root,
+                               decisions=decisions or (), pending=pending or (),
+                               tests=tests or (), references=references or (),
+                               allowed_files=allowed_files or ())
+        except ValueError as exc:
+            return {'ok': False, 'error': str(exc)}
+
+        folder = cx.handoff_path()
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f'handoff-{int(time.time())}.json'
+        target.write_text(cx.to_json(payload), encoding='utf-8')
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
+        return {'ok': True, 'path': str(target), 'summary': cx.summary(payload)}
+
     # ── Presets ──────────────────────────────────────────────────────────────
 
     def get_presets(self) -> dict:

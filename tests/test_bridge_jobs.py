@@ -3,6 +3,9 @@
 Nada aqui executa um agente: a prévia monta o plano e a submissão está
 bloqueada por política.
 """
+import json
+from pathlib import Path
+
 import pytest
 
 from ai_bridge import agent_registry
@@ -153,3 +156,87 @@ def test_entry_recovers_jobs_before_showing_the_window():
     source = (Path(__file__).resolve().parents[1] / 'entry.py').read_text(encoding='utf-8')
     assert 'bridge.recover_jobs()' in source
     assert source.index('recover_jobs') < source.index('webview.start')
+
+
+# ─── F6 backend: revisão, consenso, workflow e handoff ────────────────────
+
+def _finding(**overrides):
+    base = {'severity': 'high', 'file': 'app.py', 'line': 1,
+            'evidence': 'return a - b', 'remediation': 'usar +', 'confidence': 0.8}
+    base.update(overrides)
+    return base
+
+
+def test_analyze_review_dedupes_and_renders(tmp_path):
+    (tmp_path / 'app.py').write_text('a\nb\n', encoding='utf-8')
+    result = Bridge().analyze_review([_finding(), _finding()], str(tmp_path))
+    assert result['ok'] is True
+    assert result['total'] == 1
+    assert result['findings'][0]['line_status'] == 'verified'
+    assert '## Revisão' in result['markdown']
+
+
+def test_analyze_review_accepts_json_string(tmp_path):
+    (tmp_path / 'app.py').write_text('a\n', encoding='utf-8')
+    result = Bridge().analyze_review(json.dumps([_finding()]), str(tmp_path))
+    assert result['ok'] is True
+
+
+def test_analyze_review_reports_invalid_input():
+    result = Bridge().analyze_review([{'severity': 'high'}], '')
+    assert result['ok'] is False
+    assert result['error']                      # mensagem clara, sem exceção na UI
+
+
+def test_synthesize_consensus_marks_human_approval(tmp_path):
+    opinions = [{'reviewer': 'a', 'verdict': 'approve', 'confidence': 0.9},
+                {'reviewer': 'b', 'verdict': 'reject', 'confidence': 0.9}]
+    result = Bridge().synthesize_consensus(opinions, str(tmp_path))
+    assert result['ok'] is True
+    assert result['decision'] == 'divergent'
+    assert result['auto_merge'] is False
+    assert '### Divergências' in result['markdown']
+
+
+def test_synthesize_consensus_rejects_single_reviewer(tmp_path):
+    result = Bridge().synthesize_consensus([{'reviewer': 'a', 'verdict': 'approve'}],
+                                           str(tmp_path))
+    assert result['decision'] == 'insufficient'
+
+
+def test_plan_workflow_never_executes():
+    result = Bridge().plan_workflow({'tasks': [
+        {'id': 'a', 'objective': 'x'},
+        {'id': 'b', 'objective': 'y', 'depends_on': ['a']}]})
+    assert result['ok'] is True
+    assert result['waves'] == [['a'], ['b']]
+    assert result['executed'] is False
+
+
+def test_plan_workflow_refuses_executable_key():
+    result = Bridge().plan_workflow({'tasks': [
+        {'id': 'a', 'objective': 'x', 'command': 'rm -rf /'}]})
+    assert result['ok'] is False
+    assert 'command' in result['error']
+
+
+def test_export_handoff_writes_a_restricted_file(tmp_path, monkeypatch):
+    import stat
+    import sys
+
+    from ai_bridge import context_exchange as cx
+
+    monkeypatch.setattr(cx, 'handoff_path', lambda: tmp_path / 'handoffs')
+    (tmp_path / 'app.py').write_text('a\n', encoding='utf-8')
+    result = Bridge().export_handoff('revisar', str(tmp_path), decisions=['x'])
+    assert result['ok'] is True
+    target = Path(result['path'])
+    assert target.is_file()
+    if sys.platform != 'win32':
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert json.loads(target.read_text(encoding='utf-8'))['schema'] == cx.SCHEMA
+
+
+def test_export_handoff_rejects_missing_workspace(tmp_path):
+    result = Bridge().export_handoff('x', str(tmp_path / 'nao-existe'))
+    assert result['ok'] is False

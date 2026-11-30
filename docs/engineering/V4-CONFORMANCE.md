@@ -79,9 +79,9 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 4 | Agentes | **PASS** (ciclo A) |
 | 5 | Tarefas | **PASS** (UX1): fila, estados, cancelamento, auto-refresh |
 | 6 | Delegar/orquestrar | **PASS** parcial: prévia + aprovação; execução depende de política/host |
-| 7 | Revisões | **PASS parcial** (F5, sem UI ainda): findings estruturados, dedup e verificação de linha via `ai-bridge review check` |
+| 7 | Revisões | **PASS**: tela com análise de findings (dedup + verificação de linha) e consenso, mais CLI equivalente |
 | 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
-| 9 | Workflows/consenso | **PASS parcial**: consenso e DAG validados por CLI; falta a UI (F6) |
+| 9 | Workflows/consenso | **PASS parcial**: consenso na UI e DAG validado por CLI; acompanhamento de execução na UI fica para o supervisor visual |
 | 10 | MCP (painel) | **NOT_IN_SCOPE**: servidor existe; painel de servidores é F6 |
 | 11 | Workspaces | **NOT_IN_SCOPE** (F5/F7) |
 | 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |

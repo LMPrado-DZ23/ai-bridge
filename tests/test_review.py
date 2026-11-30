@@ -216,3 +216,11 @@ def test_validate_result_rejects_invalid_finding(workspace):
     result['findings'][0]['line'] = 0
     with pytest.raises(review.ReviewError):
         review.validate_result(result)
+
+
+def test_render_redacts_credentials_in_evidence(workspace):
+    """Relatório vai para log/CI/tela: credencial colada pelo agente não pode vazar."""
+    result = review.analyze([raw(evidence='API_KEY=abcdef1234567890')], workspace)
+    text = review.render(result)
+    assert 'abcdef1234567890' not in text
+    assert 'REDACTED' in text

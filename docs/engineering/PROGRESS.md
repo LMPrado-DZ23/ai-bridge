@@ -221,6 +221,21 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F6 — fatia 1: tela Revisões e backend (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| `Bridge.analyze_review / synthesize_consensus / plan_workflow / export_handoff` | `tests/test_bridge_jobs.py` (+11) |
+| Tela **Revisões**: workspace, JSON de findings, JSON de opiniões, resultado e aviso "a decisão final é humana" | `tests/test_ui_jobs.py` (+6) e DOM real |
+| Relatório só por `textContent` (conteúdo de agente nunca vira HTML) | `test_reviews_output_never_uses_innerhtml` |
+| Redaction no relatório de revisão antes de ir para tela/log/CI | `test_render_redacts_credentials_in_evidence` |
+| Handoff exportado pela UI vai para `~/.ai-bridge/handoffs` com modo 0600 | `test_export_handoff_writes_a_restricted_file` |
+
+DOM real (760×1000): estado inicial "Nada analisado ainda.", análise renderiza o
+markdown do backend, consenso mostra `divergent` com a divergência, sem overflow
+horizontal e com os três controles acessíveis.
+
 ## Ciclo C/F5 — fatia 4: workflow DAG declarativo (2026-11-30)
 
 | Entrega | Evidência |

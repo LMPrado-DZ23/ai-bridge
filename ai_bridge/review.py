@@ -238,8 +238,19 @@ def counts(findings) -> dict:
             'unverified': sum(value for key, value in by_status.items() if key != 'verified')}
 
 
+def _safe(text) -> str:
+    """Redige credenciais no que vai para tela/log/relatório."""
+    from .context_exchange import redact
+
+    return redact(str(text or ''))
+
+
 def render(result: dict, *, heading: bool = True) -> str:
-    """Markdown legível, com o estado da verificação por linha."""
+    """Markdown legível, com o estado da verificação por linha.
+
+    O texto livre passa por redaction: relatório vai para log de CI e para a UI,
+    e um agente pode ter colado uma credencial na evidência.
+    """
     lines = [f"## Revisão — {result.get('total', 0)} achado(s)", ''] if heading else ['']
     for finding in result.get('findings', []):
         label = SEVERITY_LABEL.get(finding['severity'], finding['severity'])
@@ -247,12 +258,12 @@ def render(result: dict, *, heading: bool = True) -> str:
         marker = '' if status == 'verified' else f" _(linha {status})_"
         head = f"- **[{label}]** `{finding['file']}:{finding['line']}`{marker}"
         if finding.get('message'):
-            head += f" — {finding['message']}"
+            head += f" — {_safe(finding['message'])}"
         lines.append(head)
         if finding.get('evidence'):
-            lines.append(f"  - evidência: {finding['evidence']}")
+            lines.append(f"  - evidência: {_safe(finding['evidence'])}")
         if finding.get('remediation'):
-            lines.append(f"  - correção: {finding['remediation']}")
+            lines.append(f"  - correção: {_safe(finding['remediation'])}")
         if finding.get('confidence'):
             lines.append(f"  - confiança: {finding['confidence']}")
         if finding.get('merged_from'):

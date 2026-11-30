@@ -66,6 +66,7 @@ function go(screen, extra) {
   else if (screen === 'logs') renderLogs();
   else if (screen === 'agents') renderAgents();
   else if (screen === 'jobs') renderJobs();
+  else if (screen === 'reviews') renderReviews();
   renderSidebar();
 }
 
@@ -120,6 +121,12 @@ function renderSidebar() {
     jobsBtn.classList.toggle('is-active', _currentScreen === 'jobs');
     if (_currentScreen === 'jobs') jobsBtn.setAttribute('aria-current', 'page');
     else jobsBtn.removeAttribute('aria-current');
+  }
+  const reviewsBtn = document.getElementById('btn-reviews');
+  if (reviewsBtn) {
+    reviewsBtn.classList.toggle('is-active', _currentScreen === 'reviews');
+    if (_currentScreen === 'reviews') reviewsBtn.setAttribute('aria-current', 'page');
+    else reviewsBtn.removeAttribute('aria-current');
   }
   const agentsBtn = document.getElementById('btn-agents');
   if (agentsBtn) {
@@ -686,6 +693,62 @@ async function populateRunAgents() {
     : '<option value="">nenhum agente lançável</option>';
 }
 
+// ── Render: Revisões (F6) ───────────────────────────────────────────────────
+
+function _reviewWorkspace() {
+  return document.getElementById('review-workspace')?.value?.trim() || '';
+}
+
+function _reviewOutput(text) {
+  const out = document.getElementById('review-output');
+  if (out) out.textContent = text;
+}
+
+async function renderReviews() {
+  const out = document.getElementById('review-output');
+  if (out && !out.textContent.trim()) out.textContent = 'Nada analisado ainda.';
+}
+
+async function analyzeReview() {
+  const button = document.getElementById('btn-analyze-review');
+  const raw = document.getElementById('review-input')?.value || '';
+  if (!raw.trim()) {
+    toast('Cole a lista de findings em JSON.', 'error');
+    return;
+  }
+  if (button) button.disabled = true;
+  _reviewOutput('Analisando…');
+  const res = await api('analyze_review', raw, _reviewWorkspace());
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    _reviewOutput(`Erro: ${(res && res.error) || 'falha ao analisar'}`);
+    return;
+  }
+  _reviewOutput(res.markdown || '');
+  toast(`${res.total} achado(s) · ${res.counts.unverified} sem linha confirmada`, 'success');
+}
+
+async function synthesizeConsensus() {
+  const button = document.getElementById('btn-consensus');
+  const raw = document.getElementById('consensus-input')?.value || '';
+  if (!raw.trim()) {
+    toast('Cole a lista de opiniões em JSON.', 'error');
+    return;
+  }
+  if (button) button.disabled = true;
+  _reviewOutput('Sintetizando…');
+  const res = await api('synthesize_consensus', raw, _reviewWorkspace());
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    _reviewOutput(`Erro: ${(res && res.error) || 'falha ao sintetizar'}`);
+    return;
+  }
+  _reviewOutput(res.markdown || '');
+  const label = { approved: 'aprovado', rejected: 'reprovado',
+                  divergent: 'divergente', insufficient: 'insuficiente' }[res.decision] || res.decision;
+  toast(`Consenso: ${label} — decisão humana`, res.decision === 'approved' ? 'success' : 'error');
+}
+
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
 async function pollOauth(name, tries = 90) {
   for (let i = 0; i < tries; i++) {
@@ -1189,6 +1252,9 @@ function wireControls() {
   document.getElementById('btn-logs')?.addEventListener('click', () => go('logs'));
   document.getElementById('btn-agents')?.addEventListener('click', () => go('agents'));
   document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); });
+  document.getElementById('btn-reviews')?.addEventListener('click', () => go('reviews'));
+  document.getElementById('btn-analyze-review')?.addEventListener('click', () => analyzeReview());
+  document.getElementById('btn-consensus')?.addEventListener('click', () => synthesizeConsensus());
   document.getElementById('btn-refresh-jobs')?.addEventListener('click', () => renderJobs());
   document.getElementById('btn-preview-run')?.addEventListener('click', () => renderRunPreview());
   document.getElementById('btn-execute-run')?.addEventListener('click', () => submitRun());
