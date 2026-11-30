@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
 
 from ai_bridge.adapters import execution, process_runner
 from ai_bridge.supervisor import Supervisor
@@ -199,3 +200,12 @@ def test_supervisor_labels_unconfirmed_cancel(tmp_path):
     row = store.get(job)
     assert row['state'] == 'failed'
     assert row['failure_kind'] == 'cancel_unconfirmed'
+
+
+def test_oversized_prompt_is_refused_before_spawn():
+    """No claude o prompt vai em argv: acima de 32k o spawn estoura no Windows."""
+    from ai_bridge.adapters import execution
+
+    huge = 'x' * (execution.MAX_PROMPT_BYTES + 1)
+    with pytest.raises(ValueError, match='KiB'):
+        execution.prepare_request('codex', huge, '.', mode='delegate')

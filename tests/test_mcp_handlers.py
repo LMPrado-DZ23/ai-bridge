@@ -97,3 +97,15 @@ def test_build_server_registers_every_catalogued_tool():
         else server.list_tools()
     names = {tool.name for tool in tools}
     assert names == {tool['name'] for tool in mcp_server.TOOLS}
+
+
+@pytest.mark.parametrize('bad', ['muitos', None, ''])
+def test_jobs_list_rejects_non_numeric_limit(bad):
+    """Entrada vinda de modelo: erro claro em vez de exceção no servidor."""
+    payload = mcp_server.bridge_jobs_list(limit=bad)
+    assert payload['ok'] is False
+    assert 'limite' in payload['error']
+
+
+def test_jobs_list_clamps_large_limit():
+    assert mcp_server.bridge_jobs_list(limit=10_000)['ok'] is True

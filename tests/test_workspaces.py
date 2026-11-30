@@ -220,3 +220,11 @@ def test_wrong_shape_degrades_to_empty(store):
 def test_entries_without_path_are_ignored(store):
     store.write_text('{"workspaces": [{"label": "sem path"}]}', encoding='utf-8')
     assert workspaces.listing() == []
+
+
+def test_store_directory_is_private(store, repo):
+    """O arquivo é 0600; o diretório também não deve ser legível por outros."""
+    workspaces.add(repo)
+    if sys.platform == 'win32':
+        pytest.skip('permissão POSIX não se aplica no Windows')
+    assert stat.S_IMODE(store.parent.stat().st_mode) == 0o700

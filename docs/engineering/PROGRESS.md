@@ -228,6 +228,23 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria dos módulos do ciclo C (2026-11-30)
+
+Revisei os módulos que recebem entrada externa. Três achados reais, corrigidos:
+
+| # | Achado | Correção |
+|---|---|---|
+| C1 | prompt sem limite; no `claude` vai em `argv` e estoura a linha de comando do Windows | limite de 64 KiB em `prepare_request` |
+| C2 | `~/.ai-bridge` criado 0755 com arquivo 0600 — caminhos legíveis por outros usuários | diretório **0700** |
+| C3 | `bridge_jobs_list(limit='x')` levantava exceção dentro do servidor MCP | erro claro `limite inválido` |
+
+Sem achado: `probe_capabilities` valida contra a lista de specs; `context_exchange`
+só lê `git`; `review` recusa caminho que escapa (inclusive symlink); `consensus` e
+`workflow` não tocam disco.
+
+Prova: `prepare_request('codex', 'x'*65537)` → `prompt acima de 64 KiB`, exit 0.
+
 ## F9 — auditoria de cobertura e testes em processo (2026-11-30)
 
 | Entrega | Evidência |

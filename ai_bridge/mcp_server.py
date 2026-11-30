@@ -146,7 +146,11 @@ def bridge_agent_capabilities(agent_id: str) -> dict:
 
 
 def bridge_jobs_list(state: str | None = None, limit: int = 50) -> dict:
-    jobs = _store().list(state=state, limit=max(1, min(int(limit), 200)))
+    try:
+        wanted = int(limit)
+    except (TypeError, ValueError):
+        return {'ok': False, 'error': f'limite inválido: {limit!r}'}
+    jobs = _store().list(state=state, limit=max(1, min(wanted, 200)))
     return {'ok': True, 'count': len(jobs), 'execution_enabled': False, 'jobs': jobs}
 
 

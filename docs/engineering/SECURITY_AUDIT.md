@@ -181,3 +181,21 @@ agentes, então não existe caminho de execução no artefato distribuído.
 | temporário único via `mkstemp` | idem | não segue symlink plantado (`.tmp-<pid>` antigo) |
 | `api_key` legada migrada para keyring e removida do arquivo | `_migrate_legacy_keys` | sem credencial em texto puro no disco |
 | config corrompido preservado como `config.corrupt-<ts>.json` | `config.load` | diagnóstico sem perder dados |
+
+## Rodada 10 — auditoria dos módulos do ciclo C (2026-11-30)
+
+Revisão dirigida aos módulos que recebem entrada externa (UI, CLI, MCP, arquivos):
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C1 | `prepare_request` aceitava prompt de qualquer tamanho; no `claude` o prompt vai em `argv` (`-p`), então acima de ~32k o spawn estoura com `OSError 206` no Windows | alto | limite de **64 KiB** com mensagem clara, antes de montar o comando |
+| C2 | `~/.ai-bridge` era criado com permissão padrão (0755) enquanto o arquivo é 0600 — os caminhos de projeto ficavam legíveis por outros usuários | médio | diretório criado e corrigido para **0700** |
+| C3 | `bridge_jobs_list(limit=...)` fazia `int()` sem proteção: entrada não numérica levantava exceção dentro do servidor MCP | médio | devolve `{'ok': False, 'error': 'limite inválido'}` |
+
+Verificado e **sem achado**: `probe_capabilities` valida `agent_id` contra a lista de
+specs (não monta caminho com entrada); `context_exchange` só lê saída de `git`, nunca
+arquivo arbitrário; `review` resolve caminho e recusa escapar do workspace (inclusive
+symlink); `consensus` e `workflow` não tocam disco nem executam código.
+
+Evidência: `pytest` 906 passed; prova direta do limite —
+`prepare_request('codex', 'x'*65537)` → `prompt acima de 64 KiB`.

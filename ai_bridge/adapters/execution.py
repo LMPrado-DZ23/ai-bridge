@@ -25,6 +25,7 @@ from .contract import LaunchPlan
 
 SCHEMA = 'ai_bridge.run/v1'
 
+MAX_PROMPT_BYTES = 64 * 1024
 MODES = ('review', 'delegate')
 
 DEFAULT_TIMEOUT_SECONDS = 300
@@ -127,6 +128,11 @@ def prepare_request(agent: str, prompt: str, workspace, *, mode: str,
     """Valida tudo menos o consentimento — usado para pré-visualizar."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError('prompt vazio')
+    # No claude o prompt vai em `argv` (`-p`): acima do limite de linha de comando
+    # do Windows (32k) o spawn falha com OSError 206. Recusar cedo é mais claro.
+    if len(prompt.encode('utf-8', 'replace')) > MAX_PROMPT_BYTES:
+        raise ValueError(
+            f'prompt acima de {MAX_PROMPT_BYTES // 1024} KiB; resuma ou use arquivos')
     if mode not in MODES:
         raise ValueError(f'modo inválido: {mode!r}')
 

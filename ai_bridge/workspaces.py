@@ -51,7 +51,12 @@ def _load(path: Path) -> list[dict]:
 
 
 def _save(path: Path, entries: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # O arquivo é 0600; o diretório também não deve ser legível por outros.
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(path.parent, 0o700)
+    except OSError:
+        pass
     payload = json.dumps({'schema': SCHEMA, 'workspaces': entries}, indent=2,
                          ensure_ascii=False)
     tmp = path.with_name(path.name + '.tmp')
