@@ -53,16 +53,29 @@ USER_AGENT = 'ai-bridge/1.0.0'
 
 
 class MissingCredentials(RuntimeError):
-    """Raised when an OAuth provider has no usable session."""
+    """Raised when an OAuth provider has no usable session.
 
-    def __init__(self, provider_name: str, source: str, hint: str = ''):
+    `reason` separa os dois casos que o usuário precisa distinguir: não há sessão
+    (`missing`) e a sessão existe mas não pôde ser renovada (`expired`). Antes os
+    dois diziam "não encontrada", o que manda procurar o problema no lugar errado.
+    """
+
+    def __init__(self, provider_name: str, source: str, hint: str = '',
+                 reason: str = 'missing'):
         self.provider_name = provider_name
         self.source = source
         self.hint = hint
-        message = (
-            f'Sessão OAuth não encontrada para o provedor "{provider_name}" '
-            f'(fonte: {source}).'
-        )
+        self.reason = reason
+        if reason == 'expired':
+            message = (
+                f'A sessão OAuth do provedor "{provider_name}" (fonte: {source}) '
+                'expirou e não foi possível renová-la.'
+            )
+        else:
+            message = (
+                f'Sessão OAuth não encontrada para o provedor "{provider_name}" '
+                f'(fonte: {source}).'
+            )
         if hint:
             message += f' {hint}'
         super().__init__(message)
@@ -871,7 +884,8 @@ def _load_or_refresh_locked(provider: dict, source, name: str, auth: dict, *,
             token_url=str(auth.get('token_url', '') or ''),
         )
         if refreshed is None:
-            raise MissingCredentials(name, source.name, source.login_hint)
+            raise MissingCredentials(name, source.name, source.login_hint,
+                                     reason='expired')
         try:
             source.save(refreshed)
         except OSError as exc:  # token válido em memória mesmo sem escrever no disco

@@ -178,6 +178,27 @@ def _bad_request(exc) -> tuple:
     }), 400
 
 
+
+def _upstream_error_response(resp):
+    """Repassa o erro do destino no formato que o cliente espera.
+
+    Antes o corpo do upstream virava uma *string* dentro de `error.message`
+    (`{"error":{"message":"{\"type\":\"error\",...}"}}`): duplamente codificado,
+    ilegível na tela e nos logs do cliente. Se o destino já respondeu um erro
+    estruturado, ele é devolvido íntegro com o mesmo status.
+    """
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and ('error' in payload or payload.get('type') == 'error'):
+        return jsonify(payload), resp.status_code
+    return jsonify({
+        'type': 'error',
+        'error': {'type': 'api_error', 'message': (resp.text or '')[:500]},
+    }), resp.status_code
+
+
 def _auth_error(exc):
     """Credencial ausente é 401; destino mal configurado é 400 (erro do pedido)."""
     if isinstance(exc, oauth.DestinationError):
@@ -405,8 +426,7 @@ def _passthrough(auth: oauth.ResolvedAuth, url: str, payload: dict, stream: bool
         resp = httpx.post(url, json=payload, headers=auth.headers,
                           timeout=httpx.Timeout(30.0, read=600.0))
     if resp.status_code != 200:
-        return jsonify({'type': 'error',
-                        'error': {'type': 'api_error', 'message': resp.text[:800]}}), resp.status_code
+        return _upstream_error_response(resp)
     try:
         return jsonify(resp.json())
     except ValueError:
@@ -570,10 +590,7 @@ def messages():
         else:
             resp = _post_json_resilient(provider, auth, '/chat/completions', oai_req)
             if resp.status_code != 200:
-                return jsonify({
-                    'type': 'error',
-                    'error': {'type': 'api_error', 'message': resp.text[:500]},
-                }), resp.status_code
+                return _upstream_error_response(resp)
             return jsonify(translate.to_anthropic_response(resp.json(), model))
 
     except httpx.TimeoutException:
@@ -708,9 +725,7 @@ def responses():
         if resp.status_code != 200:
             if data.get('stream'):
                 return _sse_failure(resp.text[:500], status=resp.status_code)
-            return jsonify({
-                'error': {'message': resp.text[:500], 'type': 'upstream_error'}
-            }), resp.status_code
+            return _upstream_error_response(resp)
         try:
             upstream_json = resp.json()
         except ValueError:
@@ -835,7 +850,7 @@ def chat_completions():
 
         resp = _post_json_resilient(provider, auth, '/chat/completions', req)
         if resp.status_code != 200:
-            return jsonify({'error': {'message': resp.text[:500]}}), resp.status_code
+            return _upstream_error_response(resp)
         return jsonify(resp.json())
 
     except httpx.TimeoutException:

@@ -414,3 +414,30 @@ def test_responses_requires_input(client):
     response = client.post('/v1/responses', json={'model': 'x'})
     assert response.status_code == 400
     assert 'input' in response.get_json()['error']['message']
+
+
+def test_upstream_error_body_is_not_double_encoded(client, monkeypatch):
+    """Erro do destino vinha como string dentro de error.message (duplo encode)."""
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+
+    class Resp:
+        status_code = 401
+        text = '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}'
+
+        def json(self):
+            import json as _json
+            return _json.loads(self.text)
+
+    monkeypatch.setattr(proxy, '_post_json_resilient', lambda *a, **k: Resp())
+    response = client.post('/v1/messages', json={
+        'model': 'm', 'max_tokens': 8, 'messages': [{'role': 'user', 'content': 'oi'}]})
+    assert response.status_code == 401
+    body = response.get_json()
+    assert body['error']['type'] == 'authentication_error'
+    assert body['error']['message'] == 'invalid x-api-key'
+    assert '{' not in body['error']['message']

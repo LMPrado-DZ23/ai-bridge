@@ -356,3 +356,28 @@ Verificado ao vivo: `create_provider_from_session('claude')` devolve `models: 25
 
 Limite: a lista é o que a CLI instalada conhece; não consulta a API e não ordena por
 preferência.
+
+## Request ao Anthropic validado sem gastar cota (2026-11-30)
+
+Upstream local que **valida cabeçalhos e corpo** e devolve resposta Anthropic.
+
+| Verificação | Resultado |
+|---|---|
+| Cabeçalhos recebidos | `authorization: Bearer sk-ant-…`, `anthropic-version: 2023-06-01`, `anthropic-beta: oauth-2025-04-20`, `content-type: application/json` |
+| Corpo enviado | `{"model":"claude-sonnet-4-5","max_tokens":32,"stream":true,"messages":[…]} — prefixo do provedor removido` |
+| Non-stream | 200 com o texto do upstream |
+| Stream | 200 com `message_stop` |
+| Upstream 401 | 401 com o corpo de erro **íntegro** |
+
+### Dois defeitos encontrados
+
+1. **Sessão do Claude expirada.** O refresh devolveu `invalid_grant` e o app dizia
+   "Sessão OAuth não encontrada" — mensagem que manda procurar no lugar errado. Agora
+   `MissingCredentials.reason` separa `missing` de `expired`, com o texto "a sessão
+   expirou e não foi possível renová-la" + a dica de login.
+2. **Erro do upstream duplamente codificado**: o corpo do destino virava *string*
+   dentro de `error.message`. Agora `_upstream_error_response` repassa o erro
+   estruturado com o status original; texto cru só quando o destino não devolve JSON.
+
+Limite: nenhuma chamada à API real do Anthropic foi feita (a sessão está expirada e a
+cota é do operador); a validação é do **formato** do request.
