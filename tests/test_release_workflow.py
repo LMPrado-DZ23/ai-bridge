@@ -4,8 +4,12 @@ Publicar é irreversível: o workflow precisa provar a suíte verde, o wheel
 completo e a instalação antes de enviar ao PyPI. Estes testes travam isso.
 """
 import re
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 import pytest
 import yaml
