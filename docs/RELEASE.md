@@ -109,3 +109,18 @@ Sem NSIS o script sai com código 4 e a instrução de instalação; nunca gera
 artefato pela metade. Verificação manual depois de construir: instalar, abrir
 pelo Menu Iniciar, conferir autostart opcional, desinstalar e confirmar que
 `~/.ai-bridge` foi preservado.
+
+## Recuperar configuração perdida ou migrar de máquina
+
+```powershell
+ai-bridge config path                       # onde fica o config.json
+ai-bridge config export --out backup.json   # provedores, destinos e preferências
+ai-bridge config import backup.json         # mescla; não sobrescreve sem --force
+ai-bridge config import backup.json --force # sobrescreve provedor de mesmo nome
+```
+
+O export **não contém chaves**: elas vivem no keyring do sistema. Depois de importar,
+recadastre as chaves que faltarem — o app mostra quais provedores estão sem credencial.
+
+O import faz backup do `config.json` atual antes de gravar e ignora entradas sem
+`name`/`base_url`. Exit codes: `0` ok · `1` JSON inválido · `3` arquivo ausente.

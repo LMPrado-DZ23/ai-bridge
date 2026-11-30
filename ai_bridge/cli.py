@@ -546,6 +546,21 @@ def build_parser() -> argparse.ArgumentParser:
     wsp_rm.add_argument('--json', action='store_true')
     wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
+    cfg_parser = sub.add_parser('config', help='exportar e importar configuracao')
+    cfg_sub = cfg_parser.add_subparsers(dest='config_command', required=True)
+    cfg_path = cfg_sub.add_parser('path', help='onde fica o config.json')
+    cfg_path.add_argument('--json', action='store_true')
+    cfg_path.set_defaults(func=cmd_config_path)
+    cfg_export = cfg_sub.add_parser('export', help='exporta provedores e preferencias')
+    cfg_export.add_argument('--out', default=None, help='arquivo de saida (padrao: stdout)')
+    cfg_export.set_defaults(func=cmd_config_export)
+    cfg_import = cfg_sub.add_parser('import', help='importa um arquivo exportado')
+    cfg_import.add_argument('file')
+    cfg_import.add_argument('--force', action='store_true',
+                            help='sobrescreve provedor com o mesmo nome')
+    cfg_import.add_argument('--json', action='store_true')
+    cfg_import.set_defaults(func=cmd_config_import)
+
     mcp = sub.add_parser('mcp', help='servidor MCP')
     mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)
     serve = mcp_sub.add_parser(
@@ -554,6 +569,115 @@ def build_parser() -> argparse.ArgumentParser:
     serve.set_defaults(func=cmd_mcp_serve)
 
     return parser
+
+
+
+# ── Configuração: exportar / importar (recuperação e migração) ──────────────
+
+
+def cmd_config_path(args) -> int:
+    from . import config
+
+    payload = {'ok': True, 'path': str(config.CONFIG_FILE),
+               'exists': config.CONFIG_FILE.is_file()}
+    _emit(payload, getattr(args, 'json', False),
+          ['caminho: ' + str(config.CONFIG_FILE),
+           'existe: ' + ('sim' if config.CONFIG_FILE.is_file() else 'não')])
+    return EXIT_OK
+
+
+def cmd_config_export(args) -> int:
+    """Exporta provedores, destinos e preferências (sem segredos: chaves no keyring)."""
+    import json as _json
+
+    from . import config
+
+    data = config.load()
+    payload = {
+        'schema': 'ai_bridge.config/v1',
+        'exported_at': __import__('datetime').datetime.now(
+            __import__('datetime').timezone.utc).isoformat().replace('+00:00', 'Z'),
+        'providers': data.get('providers') or [],
+        'targets': data.get('targets') or [],
+        'settings': data.get('settings') or {},
+    }
+    text = _json.dumps(payload, indent=2, ensure_ascii=False)
+    if args.out:
+        Path(args.out).expanduser().write_text(text, encoding='utf-8')
+        _emit({'ok': True, 'path': args.out, 'providers': len(payload['providers'])},
+              False, [f"{len(payload['providers'])} provedor(es) exportado(s) para {args.out}"])
+    else:
+        print(text)
+    return EXIT_OK
+
+
+def cmd_config_import(args) -> int:
+    """Importa sem sobrescrever nada sem `--force`, com backup do arquivo atual."""
+    import json as _json
+    import shutil
+    import time
+
+    from . import config
+
+    source = Path(args.file).expanduser()
+    if not source.is_file():
+        _emit({'ok': False, 'error': f'arquivo não encontrado: {source}'}, args.json, [])
+        return EXIT_NOT_FOUND
+    try:
+        incoming = _json.loads(source.read_text('utf-8'))
+    except Exception as exc:  # noqa: BLE001
+        _emit({'ok': False, 'error': f'JSON inválido: {exc}'}, args.json, [])
+        return EXIT_ERROR
+    if not isinstance(incoming, dict):
+        _emit({'ok': False, 'error': 'o arquivo precisa conter um objeto JSON'}, args.json, [])
+        return EXIT_ERROR
+
+    providers = incoming.get('providers') or []
+    if not isinstance(providers, list):
+        _emit({'ok': False, 'error': 'providers deve ser uma lista'}, args.json, [])
+        return EXIT_ERROR
+
+    current = config.load()
+    backup = ''
+    if config.CONFIG_FILE.is_file():
+        backup = str(config.CONFIG_FILE.with_name(
+            f"config.backup-{int(time.time())}.json"))
+        shutil.copy2(config.CONFIG_FILE, backup)
+
+    existing = {item.get('name') for item in (current.get('providers') or [])}
+    kept, added, skipped = list(current.get('providers') or []), [], []
+    for item in providers:
+        if not isinstance(item, dict) or not item.get('name') or not item.get('base_url'):
+            skipped.append(str(item)[:40])
+            continue
+        if item['name'] in existing and not args.force:
+            skipped.append(item['name'])
+            continue
+        kept.append(item)
+        added.append(item['name'])
+
+    current['providers'] = kept
+    if incoming.get('settings') and isinstance(incoming['settings'], dict):
+        merged = dict(current.get('settings') or {})
+        merged.update(incoming['settings'])
+        current['settings'] = merged
+    if incoming.get('targets') and isinstance(incoming['targets'], list):
+        current['targets'] = incoming['targets']
+    config.save(current)
+
+    payload = {'ok': True, 'added': added, 'skipped': skipped, 'backup': backup,
+               'total': len(kept)}
+    lines = [f"importados: {', '.join(added) or 'nenhum'}",
+             f"ignorados: {', '.join(skipped) or 'nenhum'}"]
+    if backup:
+        lines.append('backup: ' + backup)
+    lines.append('chaves de API continuam no keyring: recadastre as que faltarem')
+    _emit(payload, args.json, lines)
+    return EXIT_OK
+
+
+
+# ── Configuração: exportar / importar (recuperação e migração) ──────────────
 
 
 def main(argv=None) -> int:

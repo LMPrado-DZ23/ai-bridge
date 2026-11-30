@@ -461,3 +461,16 @@ def test_policy_written_enables_execution_and_expires(tmp_path, monkeypatch):
     assert policy.enabled and policy.allows()
     assert policy.agents == ('codex',)
     assert policy.max_timeout_seconds == 120
+
+
+def test_suite_does_not_see_the_host_policy():
+    """Guarda contra a suíte depender da política real da máquina."""
+    import os
+    from pathlib import Path
+
+    from ai_bridge import execution_policy, runtime
+
+    override = os.environ.get(execution_policy.POLICY_ENV)
+    assert override, 'conftest deve definir AI_BRIDGE_POLICY_FILE'
+    assert Path(override) != execution_policy.DEFAULT_POLICY_PATH
+    assert runtime.current_policy().allows() is False
