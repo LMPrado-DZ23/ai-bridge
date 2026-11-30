@@ -165,10 +165,14 @@ def test_spec_does_not_bundle_the_cli_or_a_console_window():
     assert 'console=False' in spec
 
 
-def test_release_documents_that_the_exe_is_gui_only():
+def test_release_documents_both_binaries():
+    """GUI sem console e CLI em binário próprio: o documento precisa dizer os dois."""
     text = (ROOT / 'docs' / 'RELEASE.md').read_text(encoding='utf-8')
-    assert 'não tem CLI' in text
-    assert 'console=False' in text
+    assert 'Dois executáveis' in text
+    assert 'ai-bridge-cli.exe' in text
+    assert 'build_cli.spec' in text
+    assert 'GUI' in text                     # binário sem console
+    assert 'console de verdade' in text      # binário da CLI
     assert 'pip install dz23aibridge' in text
 
 
