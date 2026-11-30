@@ -600,3 +600,30 @@ def test_done_without_finish_reason_is_still_a_normal_end():
     events = _parse(list(translate.stream_to_anthropic(iter(lines), 'm')))
     assert not any(name == 'error' for name, _ in events)
     assert events[-1][0] == 'message_stop'
+
+
+def test_truncated_stream_does_not_end_with_message_stop():
+    """Depois do `error`, `message_stop` faria o cliente ler o corte como sucesso.
+
+    Encontrado no teste ponta a ponta (proxy real + upstream HTTP real): o stream
+    truncado emitia error e message_stop, nessa ordem.
+    """
+    lines = ['data: ' + json.dumps({'choices': [{'delta': {'content': 'parcial'}}]})]
+    out = ''.join(stream_to_anthropic(iter(lines), 'm'))
+    assert 'event: error' in out
+    assert 'message_stop' not in out
+    assert 'end_turn' not in out
+
+
+def test_complete_stream_always_ends_with_message_stop():
+    """O inverso: stream íntegro fecha com message_stop, e só com ele."""
+    lines = [
+        'data: ' + json.dumps({'choices': [{'delta': {'content': 'ok'}}]}),
+        'data: ' + json.dumps({'choices': [{'delta': {}, 'finish_reason': 'stop'}]}),
+        'data: [DONE]',
+    ]
+    out = ''.join(stream_to_anthropic(iter(lines), 'm'))
+    assert 'event: error' not in out
+    # 'message_stop' aparece 2x no mesmo frame (evento e type): contar o evento.
+    assert out.count('event: message_stop') == 1
+    assert out.rstrip().endswith('{"type":"message_stop"}')

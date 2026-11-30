@@ -384,5 +384,7 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
             },
             'usage': {'output_tokens': output_tokens},
         })
-
-    yield _sse('message_stop', {'type': 'message_stop'})
+        # `message_stop` só existe em stream íntegro: emiti-lo depois do erro faria
+        # o cliente ler um corte como fim normal (regressão da correção C25,
+        # encontrada no teste ponta a ponta com upstream real).
+        yield _sse('message_stop', {'type': 'message_stop'})

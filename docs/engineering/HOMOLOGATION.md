@@ -114,3 +114,29 @@ expõe exatamente 1 `aria-current`, com o rótulo correto.
 Limite desta auditoria: heurística própria em Chromium, não axe-core nem leitor de
 tela real. Contraste foi calculado sobre a cor computada herdada; gradientes e
 imagens de fundo não entram na conta.
+
+## Proxy ponta a ponta com upstream HTTP real (2026-11-30)
+
+Harness local: servidor HTTP falso nas três APIs + `proxy.start()` de verdade
+(werkzeug em loopback) + `requests` consumindo os streams. Sem mock de `requests`:
+o socket é real dos dois lados.
+
+| Caso | Rota | Resultado |
+|---|---|---|
+| Anthropic → OpenAI traduzido (stream) | `POST /v1/messages` | 200 · `message_stop` presente |
+| Anthropic non-stream | `POST /v1/messages` | 200 · `content[0].text` correto |
+| OpenAI passthrough (stream) | `POST /v1/chat/completions` | 200 · `data: [DONE]` |
+| OpenAI non-stream | `POST /v1/chat/completions` | 200 · `choices[0].message.content` correto |
+| Responses API traduzida (stream) | `POST /v1/responses` | 200 · `response.completed` |
+| Anthropic passthrough (provider anthropic) | `POST /v1/messages` | 200 · SSE repassado sem retradução |
+| **Upstream truncado** | `POST /v1/messages` | 200 · **`event: error`** e **sem `message_stop`** |
+
+**Defeito encontrado e corrigido**: no truncamento o proxy emitia `event: error` e
+depois `event: message_stop`. Como `message_stop` significa "mensagem completa" para
+o cliente Anthropic, o corte podia ser lido como sucesso — a correção C25 existia,
+mas enfraquecida. Agora `message_stop` só sai em stream íntegro. Dois testes de
+regressão em `tests/test_translate.py` (`test_truncated_stream_does_not_end_with_message_stop`
+e `test_complete_stream_always_ends_with_message_stop`).
+
+Limite: o upstream é falso (sem TLS, sem rate-limit, sem erros reais do provedor);
+isto valida o contrato do proxy, não a compatibilidade com cada provedor.
