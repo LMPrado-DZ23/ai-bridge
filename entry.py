@@ -85,6 +85,8 @@ def _apply_brand_icon(window):
 
 
 def main():
+    # O executável é GUI (console=False): sem stdout confiável. A CLI vive no
+    # pacote pip (`ai-bridge ...`), não neste binário — ver docs/RELEASE.md.
     from ai_bridge import proxy
     from ai_bridge.bridge import Bridge
 

@@ -149,3 +149,24 @@ def test_builder_never_uses_a_shell():
     assert 'shell=True' not in source
     if sys.platform == 'win32':
         assert 'makensis' in source
+
+
+def test_entry_has_no_cli_dispatch():
+    """O binário é GUI: CLI dentro dele travava por falta de stdout (medido)."""
+    source = (ROOT / 'entry.py').read_text(encoding='utf-8')
+    assert 'CLI_COMMANDS' not in source
+    assert 'from ai_bridge.cli import' not in source
+    assert 'def main():' in source
+
+
+def test_spec_does_not_bundle_the_cli_or_a_console_window():
+    spec = (ROOT / 'build.spec').read_text(encoding='utf-8')
+    assert "'ai_bridge.cli'" not in spec
+    assert 'console=False' in spec
+
+
+def test_release_documents_that_the_exe_is_gui_only():
+    text = (ROOT / 'docs' / 'RELEASE.md').read_text(encoding='utf-8')
+    assert 'não tem CLI' in text
+    assert 'console=False' in text
+    assert 'pip install dz23aibridge' in text

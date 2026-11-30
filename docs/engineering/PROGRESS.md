@@ -225,6 +225,27 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F8 — binário revalidado com o ciclo C (2026-11-30)
+
+| Checagem | Resultado |
+|---|---|
+| módulos `ai_bridge.*` no PYZ | **37** (eram 30) — inclui `context_exchange`, `review`, `consensus`, `workflow`, `workspaces`, `mcp_server` |
+| `ai_bridge.cli` no PYZ | **ausente por decisão** (ver abaixo) |
+| artefato | 35,2 MB · SHA-256 `5A23AF27…597F` |
+
+### Experimento que falhou (e o que ele ensinou)
+
+Tentei dar CLI ao `.exe` (despacho em `entry.py` + hiddenimport). Em fonte
+funcionou (`python entry.py doctor --json` → exit 0). No **binário** travou:
+`AI-Bridge.exe doctor --json` ficou >5 min com `exit=-1` e **0 bytes** em
+stdout/stderr — `console=False` significa que o processo GUI não tem `stdout`
+confiável.
+
+Revertido: `entry.py` sem despacho, spec sem `ai_bridge.cli`, e três testes
+travam a decisão (entry sem CLI, spec com `console=False`, RELEASE documentando).
+A CLI continua no pacote pip, onde stdout existe.
+
 ## Ciclo C/F6 — fatia 4: workspaces autorizados (2026-11-30)
 
 | Entrega | Evidência |

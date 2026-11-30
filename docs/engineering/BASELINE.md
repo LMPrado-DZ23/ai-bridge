@@ -75,10 +75,10 @@ backend — ver `PROGRESS.md`.
 | Item | Valor |
 |---|---|
 | arquivo | `dist/AI-Bridge.exe` (one-file) |
-| tamanho | 29,7 MB |
-| SHA-256 | `C248E43B1E4150D84C80E19C882729924B93815F24E43C404AC3578E7B4D14A1` |
-| módulos `ai_bridge.*` no PYZ | 30 |
-| presentes | `runtime`, `execution_policy`, `supervisor`, `adapters.*`, `agent_jobs`, `agent_registry` |
+| tamanho | 35,2 MB |
+| SHA-256 | `5A23AF27BC0F1AA39A40AA8F292458B1939DFAC37DE0557233CE2929B2BE597F` |
+| módulos `ai_bridge.*` no PYZ | 37 |
+| presentes | `runtime`, `execution_policy`, `supervisor`, `adapters.*`, `agent_jobs`, `agent_registry`, `context_exchange`, `review`, `consensus`, `workflow`, `workspaces`, `mcp_server` |
 | ausentes por desenho | `ai_bridge.cli` (roda do pacote), `ai_bridge.mcp_server` (extra opcional), `ai_bridge.agents` (runner legado, removido do caminho) |
 
 O tamanho anterior (24,3 MB) foi medido em outra fotografia do venv; a comparação
@@ -100,3 +100,12 @@ O wheel `dz23aibridge-1.0.0-py3-none-any.whl` foi instalado num venv limpo
 | `ai_bridge/ui/` no site-packages | `index.html`, `app.js`, `app.css`, `assets/`, `icons/` |
 
 Isso é o que o job `package` do CI passou a exigir em todo push.
+
+### O `.exe` é GUI, não CLI
+
+`build.spec` usa `console=False`. Um despacho de CLI dentro deste binário foi
+tentado e **descartado**: sem console, `sys.stdout` não é confiável e o processo
+travou (`exit=-1`, 0 bytes em stdout/stderr) ao rodar `AI-Bridge.exe doctor --json`.
+
+Decisão: o executável é a interface gráfica; a CLI é o console script do pacote
+(`pip install dz23aibridge` → `ai-bridge ...`). Documentado em `docs/RELEASE.md`.

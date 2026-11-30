@@ -14,6 +14,12 @@ a = Analysis(
         ('ai_bridge/ui', 'ai_bridge/ui'),
     ],
     hiddenimports=[
+        # ciclo C: CLI, orquestração e contexto (importados sob demanda)
+        'ai_bridge.context_exchange',
+        'ai_bridge.review',
+        'ai_bridge.consensus',
+        'ai_bridge.workflow',
+        'ai_bridge.workspaces',
         'flask',
         'werkzeug',
         'werkzeug.serving',

@@ -68,6 +68,23 @@ cd .tmpdir; .\venv-pypi\Scripts\ai-bridge.exe doctor --json
 | pacote publicado com defeito | publicar `1.0.1` com a correção — **não** é possível reutilizar 1.0.0 |
 | instalador com defeito | não é versionado no PyPI; republicar o artefato e o release do GitHub |
 
+## O `.exe` não tem CLI
+
+`AI-Bridge.exe` é uma aplicação **GUI** (`console=False` no `build.spec`): sem
+console não há `stdout` confiável. O despacho de CLI nesse binário foi testado e
+**descartado** — travava com `AI-Bridge.exe doctor --json` (exit -1, zero bytes).
+
+A CLI vive no pacote instalável:
+
+```powershell
+pip install dz23aibridge
+ai-bridge doctor --json
+```
+
+Se um dia for necessário CLI a partir de executável, o caminho é um **segundo
+binário** com `console=True` (não o mesmo), e o instalador passa a distribuir os
+dois.
+
 ## Instalador (separado do PyPI)
 
 Requer NSIS 3 (`winget install NSIS.NSIS`):
