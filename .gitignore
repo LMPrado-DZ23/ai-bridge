@@ -12,3 +12,6 @@ pip-metadata-*/
 pip-unpack-*/
 *.egg-info/
 *.egg-info
+
+# artefatos de Release Candidate (gerados por scripts/build_release_candidate.py)
+release/

@@ -1,9 +1,10 @@
 # Agent orchestration preview
 
-> Estado após B/F2–F4 e UX1: descoberta, adapter SDK, contrato de execução,
-> supervisor durável e MCP existem. **Execução continua desligada por padrão** —
-> ligar exige uma política criada pelo humano e aprovação por pedido
-> (`docs/engineering/EXECUTION_POLICY.md`).
+> Estado após A, B, C e F8: descoberta, adapter SDK, contrato de execução,
+> supervisor durável, MCP, handoff portátil, revisão estruturada, consenso, DAG de
+> workflow, workspaces autorizados e telas correspondentes. **Execução continua
+> desligada por padrão** — ligar exige política criada pelo humano e aprovação por
+> pedido (`docs/engineering/EXECUTION_POLICY.md`).
 
 This optional Python module preserves the existing proxy and desktop app.
 
@@ -56,5 +57,10 @@ Git worktree isola edições, **não** é sandbox: o agente vê outros arquivos 
 rede conforme as próprias permissões. Não use com repositórios sensíveis.
 `taskkill /T` é usado no Windows (sem Job Object nativo). Revogar a política
 impede novos pedidos, mas não aborta um job em andamento — para isso existe
-`ai-bridge jobs cancel`. Painel de consenso, plugins nativos e marketplace
-seguem pendentes (ciclo C, que exige seleção explícita do operador).
+`ai-bridge jobs cancel`.
+
+Consenso, workflows, revisão e workspaces **existem** (ciclo C): ver
+`ai_bridge/consensus.py`, `workflow.py`, `review.py`, `context_exchange.py` e as
+telas Revisões/Workflows/MCP. O que segue pendente é **plugin nativo de host**
+(slash commands dentro do Claude Code), marketplace e integração com hooks do host
+— ver `docs/engineering/PARITY_CODEX_PLUGIN_CC.md`.

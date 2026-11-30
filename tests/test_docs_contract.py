@@ -118,3 +118,21 @@ def test_changelog_states_that_nothing_was_published_yet():
     assert 'Nada foi publicado no PyPI ainda' in text
     assert '404' in text
     assert 'base herdada' in text
+
+
+def test_release_candidate_documents_artifacts_and_honest_os_matrix():
+    """RC não pode declarar homologado um SO que não foi executado."""
+    text = (ROOT / 'docs' / 'RELEASE_CANDIDATE.md').read_text(encoding='utf-8')
+    assert 'nada foi publicado' in text.lower()
+    assert 'Windows 11 x64' in text and 'VALIDADO' in text
+    assert 'Linux | wheel/sdist | **PARCIAL**' in text
+    assert 'macOS | wheel/sdist | **PARCIAL**' in text
+    assert 'makensis' in text
+
+
+def test_release_candidate_script_is_reproducible():
+    script = (ROOT / 'scripts' / 'build_release_candidate.py').read_text(encoding='utf-8')
+    assert 'SHA256SUMS.txt' in script
+    assert 'sbom.cdx.json' in script
+    assert 'portable' in script
+    assert 'build' in script and '--no-isolation' in script
