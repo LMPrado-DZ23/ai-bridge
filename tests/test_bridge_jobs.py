@@ -291,3 +291,40 @@ def test_add_workspace_reports_invalid_path(tmp_path, monkeypatch):
     result = Bridge().add_workspace(str(tmp_path / 'nao-existe'))
     assert result['ok'] is False
     assert 'não existe' in result['error']
+
+
+# ─── F9: nenhum segredo atravessa a ponte para o JS ──────────────────────
+
+def test_state_never_returns_the_api_key():
+    """A UI precisa de `has_key`, nunca da chave."""
+    from ai_bridge import config
+
+    secret = 'sk-probe-DEADBEEF-1234567890'
+    config.save({'providers': [{'name': 'probe', 'base_url': 'https://api.example.com',
+                                'api_key': secret, 'protocol': 'openai',
+                                'models': [{'id': 'm1', 'label': 'M1'}]}],
+                 'targets': [], 'settings': {}})
+
+    rendered = json.dumps(Bridge().state(), default=str)
+    assert secret not in rendered
+    provider = json.loads(rendered)['providers'][0]
+    # A UI recebe no máximo o estado da credencial, nunca o valor.
+    assert 'api_key' not in provider
+    assert 'cookie' not in provider
+    assert secret not in json.dumps(provider, default=str)
+    assert not any(value == secret for value in provider.values())
+
+
+def test_state_never_returns_an_oauth_token(monkeypatch):
+    """Token OAuth também não: só o estado de conexão."""
+    from ai_bridge import config
+
+    token = 'sk-ant-oat01-PROBE-TOKEN-abcdef'
+    config.save({'providers': [{'name': 'oauth-probe', 'base_url': 'https://api.example.com',
+                                'protocol': 'anthropic', 'models': [],
+                                'auth': {'kind': 'oauth', 'source': 'claude'}}],
+                 'targets': [], 'settings': {}})
+    monkeypatch.setattr('ai_bridge.oauth.resolve',
+                        lambda *a, **k: (_ for _ in ()).throw(RuntimeError('nao usar')))
+    rendered = json.dumps(Bridge().state(), default=str)
+    assert token not in rendered

@@ -233,6 +233,18 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 15: ponte UI e tradução (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C12: pedido malformado → 500 HTML na tradução Anthropic→OpenAI | **400** `invalid_request_error` |
+| C13: destino 200 com HTML → 500 no `resp.json()` | **502** `destino respondeu 200 sem JSON` |
+
+Prova de que a ponte não vaza segredo: chave falsa na configuração, todos os
+métodos consumidos pela UI chamados, valor ausente da serialização — virou teste
+de regressão (`test_state_never_returns_the_api_key`).
+
 ## F9 — auditoria rodada 14: configuração de terceiros (2026-11-30)
 
 | Achado | Correção |

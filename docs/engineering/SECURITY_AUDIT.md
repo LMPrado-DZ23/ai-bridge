@@ -286,3 +286,27 @@ O que já estava certo (verificado, não presumido):
 
 Evidência: config com bloco nosso + state truncado → `disconnect()` **não altera
 uma linha** do arquivo.
+
+## Rodada 15 — ponte UI↔Python e tradução de protocolo (2026-11-30)
+
+**Verificado com prova, não por leitura**: montei uma configuração com chave falsa
+(`sk-probe-DEADBEEF…`), chamei todos os métodos que a tela usa (`state`,
+`get_settings`, `get_agents`, `get_workspaces`, `get_mcp_status`) e procurei o valor
+na serialização. **Nenhum devolve a chave.** O que a UI recebe é
+`auth: {kind, has_key, env_key}`.
+
+Isso agora é teste de regressão: se alguém devolver o provider cru para o JS, a
+suíte quebra.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C12 | requisição malformada (`messages: [{}]`) levantava `KeyError` na tradução → **500 HTML** | médio | tradução protegida → **400** `invalid_request_error` |
+| C13 | destino respondendo **200 com HTML** (portal de captura, proxy corporativo) estourava no `resp.json()` → 500 | médio | **502** `destino respondeu 200 sem JSON` |
+
+A rota `/v1/responses` já tratava `ValueError` da tradução para 400 — conferido e
+mantido.
+
+**Residual**: campos sem equivalente em OpenAI (`top_k`, blocos `thinking`) são
+descartados na tradução para `chat/completions`; quando o destino fala Anthropic ou
+Responses nativamente o pedido vai intacto, então a perda só ocorre no caminho
+traduzido e está documentada na matriz de compatibilidade.

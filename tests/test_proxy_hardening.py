@@ -191,3 +191,44 @@ def test_stream_stops_above_the_byte_cap():
     assert 'event: error' in body
     assert 'limite de 64 MiB' in body
     assert len(body) < proxy.MAX_STREAM_BYTES * 2
+
+
+def test_malformed_message_returns_400_not_500(monkeypatch):
+    """Cliente mandou `messages: [{}]`: erro do pedido, não do servidor."""
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+    proxy.app.config['TESTING'] = True
+    response = proxy.app.test_client().post(
+        '/v1/messages', data=json.dumps({'model': 'm', 'messages': [{}]}),
+        content_type='application/json')
+    assert response.status_code == 400
+    assert response.get_json()['error']['type'] == 'invalid_request_error'
+
+
+def test_upstream_200_without_json_returns_502(monkeypatch):
+    """Portal de captura/proxy corporativo responde 200 com HTML."""
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+
+    class FakeResponse:
+        status_code = 200
+        text = '<html>login</html>'
+
+        def json(self):
+            raise ValueError('Expecting value')
+
+    monkeypatch.setattr(proxy, '_post_json_resilient', lambda *a, **k: FakeResponse())
+    proxy.app.config['TESTING'] = True
+    response = proxy.app.test_client().post(
+        '/v1/responses', data=json.dumps({'model': 'm', 'input': 'oi'}),
+        content_type='application/json')
+    assert response.status_code == 502
+    assert 'sem JSON' in response.get_json()['error']['message']

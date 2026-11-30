@@ -158,6 +158,16 @@ def reset_metrics():
 
 # ─── Upstream helpers ──────────────────────────────────────────────────────────
 
+def _bad_request(exc) -> tuple:
+    """Pedido malformado é 400 — nunca 500 com página HTML."""
+    log.warning('pedido inválido: %s', exc)
+    return jsonify({
+        'type': 'error',
+        'error': {'type': 'invalid_request_error',
+                  'message': f'pedido inválido: {exc}'},
+    }), 400
+
+
 def _auth_error(exc):
     """Credencial ausente é 401; destino mal configurado é 400 (erro do pedido)."""
     if isinstance(exc, oauth.DestinationError):
@@ -443,7 +453,10 @@ def messages():
         url = auth.base_url.rstrip('/') + '/messages'
         return _passthrough(auth, url, {**data, 'model': actual_model}, stream, provider=provider)
 
-    oai_req = translate.to_openai_request(data, actual_model)
+    try:
+        oai_req = translate.to_openai_request(data, actual_model)
+    except (KeyError, TypeError, ValueError) as exc:
+        return _bad_request(exc)
     headers = auth.headers
     url = auth.base_url.rstrip('/') + '/chat/completions'
 
@@ -623,7 +636,13 @@ def responses():
             return jsonify({
                 'error': {'message': resp.text[:500], 'type': 'upstream_error'}
             }), resp.status_code
-        response_data = responses_api.from_chat_response(resp.json(), model)
+        try:
+            upstream_json = resp.json()
+        except ValueError:
+            # 200 com HTML (portal de captura, proxy corporativo) não é resposta.
+            return jsonify({'error': {'type': 'upstream_error',
+                                      'message': 'destino respondeu 200 sem JSON'}}), 502
+        response_data = responses_api.from_chat_response(upstream_json, model)
         if data.get('stream'):
             return Response(
                 responses_api.as_sse(response_data),
