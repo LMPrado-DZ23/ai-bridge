@@ -109,3 +109,17 @@ def test_jobs_list_rejects_non_numeric_limit(bad):
 
 def test_jobs_list_clamps_large_limit():
     assert mcp_server.bridge_jobs_list(limit=10_000)['ok'] is True
+
+
+def test_main_without_the_sdk_exits_4_with_an_install_hint(monkeypatch, capsys):
+    """Sem o extra [mcp] a CLI não pode explodir: exit 4 e a dica."""
+    from ai_bridge import mcp_server
+
+    def missing(*_args, **_kwargs):
+        raise ModuleNotFoundError("No module named 'mcp'")
+
+    monkeypatch.setattr(mcp_server, 'build_server', missing)
+    assert mcp_server.main([]) == 4
+    captured = capsys.readouterr()
+    assert 'dz23aibridge[mcp]' in captured.err
+    assert 'Traceback' not in captured.err

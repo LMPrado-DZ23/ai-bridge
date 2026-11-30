@@ -127,3 +127,20 @@ gravável, porque `%TEMP%` do usuário é bloqueado aqui):
 | `ai-bridge-cli.exe workflow validate <inválido> --json` | exit 1, erro de chave `command` |
 | `ai-bridge-cli.exe jobs list --json` | exit 0 |
 | `ai-bridge-cli.exe --help` | exit 0, 22 linhas |
+
+## Wheel inspecionado (2026-11-30)
+
+| Verificação | Resultado |
+|---|---|
+| Módulos `.py` no wheel vs fonte | **39/39**, sem sobra |
+| Arquivos da UI no wheel | **12** (`index.html`, `app.js`, `app.css`, `assets/*`) |
+| `entry_points.txt` | presente (`ai-bridge = ai_bridge.cli:main`) |
+| Import de **todos** os módulos em venv limpo (só o wheel) | **37/37** ok |
+| `ai-bridge doctor --json` no venv limpo | exit 0 |
+| `ai-bridge agents list --json` | exit 0 |
+| `ai-bridge jobs list --json` | exit 0 |
+| `ai-bridge review check …` | exit 0 |
+| `ai-bridge mcp serve` **sem** o extra `[mcp]` | exit **4** + `pip install "dz23aibridge[mcp]"`, sem traceback |
+
+O wheel é auto-suficiente para a CLI; a GUI depende de `pywebview` e o MCP do
+extra opcional, ambos com degradação explícita.

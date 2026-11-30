@@ -236,6 +236,20 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F8 — wheel auditado e instalado limpo (2026-11-30)
+
+| Checagem | Resultado |
+|---|---|
+| `.py` no wheel vs fonte | 39/39 |
+| UI no wheel | 12 arquivos |
+| import de todos os módulos em venv limpo | 37/37 |
+| CLI no venv limpo | doctor/agents/jobs/review exit 0 |
+| `mcp serve` sem o extra | exit 4 com dica, sem traceback |
+
+Novo teste: `test_main_without_the_sdk_exits_4_with_an_install_hint` — o caminho
+"sem extra instalado" não pode explodir na cara do usuário.
+
 ## F9 — auditoria rodada 17 e encerramento (2026-11-30)
 
 Rodada sem achado: `wrappers` (shim lido, nunca executado, destino contido),
