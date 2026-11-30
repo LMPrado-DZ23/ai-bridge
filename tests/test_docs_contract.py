@@ -77,3 +77,28 @@ def test_release_runbook_is_reproducible():
                   'Trusted Publisher', 'Rollback'):
         assert token in text, token
     assert 'irreversível' in text
+
+
+def test_architecture_documents_the_execution_path():
+    """O documento já ficou desatualizado uma vez (execução 'sempre false')."""
+    text = (ROOT / 'docs' / 'engineering' / 'ARCHITECTURE.md').read_text(encoding='utf-8')
+    for module in ('runtime.py', 'supervisor.py', 'execution_policy.py',
+                   'process_runner.py', 'agent_jobs.py', 'adapters/'):
+        assert module in text, module
+    assert 'Tela Tarefas (UX1)' in text
+    assert 'sempre false' not in text          # a constante virou política
+
+
+def test_readme_en_covers_cli_mcp_and_the_execution_gate():
+    text = (ROOT / 'README.en.md').read_text(encoding='utf-8')
+    for token in ('ai-bridge doctor', 'mcp serve', 'ai_bridge.policy/v1',
+                  'Execution is opt-in', 'jobs prune'):
+        assert token in text, token
+
+
+def test_routing_gap_is_documented_not_hidden():
+    """`routing.py` não é importado: a dívida precisa estar escrita."""
+    roadmap = (ROOT / 'docs' / 'engineering' / 'ROADMAP.md').read_text(encoding='utf-8')
+    conform = (ROOT / 'docs' / 'engineering' / 'V4-CONFORMANCE.md').read_text(encoding='utf-8')
+    assert 'routing.py' in roadmap and 'não' in roadmap
+    assert 'fallback' in conform.lower()

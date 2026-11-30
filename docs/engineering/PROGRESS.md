@@ -216,6 +216,27 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Coerência documental (2026-11-29)
+
+Três documentos descreviam um produto que não existe mais:
+
+| Documento | O que estava errado | Correção |
+|---|---|---|
+| `ARCHITECTURE.md` | não citava nenhum módulo de F2–F4/UX1; dizia que `execution.enabled` é "sempre false" (virou política); listava o achado A1 como aberto (corrigido no ciclo A) | diagrama com `runtime`/`supervisor`/`adapters`/`agent_jobs`/`cli`/`mcp_server`; seção Tarefas com o caminho de execução; A1 marcado como corrigido |
+| `README.en.md` | sem CLI, sem Tarefas, sem MCP, sem o gate de execução | comandos, política e "Execution is opt-in" |
+| `ROADMAP.md` | não registrava a dívida do `routing.py` | tabela de dívida registrada |
+
+**Lacuna encontrada na auditoria**: `routing.py` (política de fallback) **não é
+importado por nenhum módulo** — verificado por busca. O *fallback opt-in* que o V4
+cita na lista de preservação **não está integrado**; a seleção real é por prefixo
+de modelo em `proxy._select_target`. Registrado como **FAIL** na matriz de
+conformidade, não como funcionalidade.
+
+Testes de contrato novos travam: `ARCHITECTURE.md` não pode voltar a mencionar
+execução "sempre false" nem omitir os módulos; `README.en.md` precisa cobrir CLI,
+MCP e o gate; a dívida do `routing.py` precisa estar escrita nos dois documentos.
+
 ## Gate de release endurecido (2026-11-29)
 
 O workflow de publicação tinha dois furos e a checagem do wheel repetia o ponto

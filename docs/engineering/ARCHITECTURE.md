@@ -1,8 +1,8 @@
 # ARCHITECTURE — mapa de dependências frontend → pywebview → bridge → serviço
 
-Documento de referência do ciclo UX0. Descreve o caminho real de cada ação da
-interface até o serviço que a executa, para que mudanças na UI não quebrem o
-backend por engano.
+Documento de referência. Descreve o caminho real de cada ação da interface até o
+serviço que a executa, para que mudanças na UI não quebrem o backend por engano.
+Atualizado após os ciclos A e B (F2–F4) e UX1.
 
 ## Camadas
 
@@ -21,8 +21,18 @@ ai_bridge/bridge.py  — classe Bridge (API JS↔Python)
         ├──► discovery.py ..... GET /models do provedor
         ├──► dsh_import.py .... perfil do DeepSeek Harness
         ├──► eventlog.py ...... log de metadados com rotação
-        └──► agent_registry.py  descoberta read-only de CLIs  ← NOVO (UX0)
+        ├──► agent_registry.py  descoberta read-only de CLIs          (UX0)
+        ├──► agent_jobs.py .... fila persistente (SQLite, WAL)        (F3)
+        ├──► runtime.py ....... única porta de execução               (UX1)
+        │      ├── execution_policy.py  política fail-closed          (UX1)
+        │      └── supervisor.py ....... fila, lease, heartbeat       (F3)
+        │             └── adapters/process_runner.py  Popen sem shell (F3)
+        ├──► adapters/ ........ contrato, capacidades e resolução      (F2)
+        └──► cli.py / mcp_server.py  superfícies externas             (F4)
 ```
+
+Fora do caminho da UI: `cli.py` (console script) e `mcp_server.py` (stdio)
+consomem os mesmos serviços e **não** importam `bridge.py`.
 
 ## Mapa ação → handler → API → serviço
 
@@ -39,6 +49,10 @@ ai_bridge/bridge.py  — classe Bridge (API JS↔Python)
 | Monitoramento | `btn-monitor` | `get_metrics` | `Bridge.get_metrics` | `proxy.get_metrics` |
 | Logs | `btn-logs` | `get_logs` | `Bridge.get_logs` | `eventlog.read_recent` |
 | Configurações | `btn-settings` | `get_settings` / `set_setting` | `Bridge.get_settings`/`set_setting` | `config.get_settings` + autostart HKCU |
+| Abrir Tarefas | listener em `btn-jobs` → `go('jobs')` | `get_jobs` | `Bridge.get_jobs` | `agent_jobs.JobStore.list` (metadados) |
+| Cancelar tarefa | `data-cancel` | `cancel_job` | `Bridge.cancel_job` | `JobStore.cancel` → `cancel_requested` |
+| Pré-visualizar execução | `btn-preview-run` | `preview_agent_run` | `Bridge.preview_agent_run` | `execution.prepare_request` + `plan_run` (**não executa**) |
+| Executar (bloqueado por padrão) | `btn-execute-run` + `run-approve` | `submit_agent_run` | `Bridge.submit_agent_run` | `runtime.submit` → política + aprovação → supervisor |
 
 Regra que a tabela evidencia: **nenhuma tela fala com arquivo, rede ou subprocesso
 diretamente**. Todo efeito passa por um método de `Bridge`.
@@ -65,14 +79,36 @@ capabilities{discover,review,delegate}, state, reason
 ```
 
 `state` ∈ `discovered | unavailable | wrapper_rejected | unsupported_platform`.
-`execution.enabled` é **sempre false** nesta versão.
+
+A partir de UX1, execução **não** é mais uma constante: `execution.enabled` reflete
+a política (`ai_bridge.policy/v1`). Sem arquivo de política, permanece `false`;
+com política habilitada, ainda exige aprovação por pedido em `runtime.submit`.
+
+## Tela Tarefas (UX1) e caminho de execução
+
+```
+index.html  #jobs-list (aria-live) · #run-preview · #run-approve · #btn-execute-run
+app.js      renderJobs() → api('get_jobs')          (auto-refresh 2,5 s com job ativo)
+            renderRunPreview() → api('preview_agent_run')
+            submitRun() → api('submit_agent_run', ..., aprovado)
+bridge.py   Bridge.get_jobs / cancel_job / preview_agent_run / submit_agent_run
+runtime.py  submit(): política → prepare_request → plan_run → supervisor.submit
+supervisor  fila FIFO, claim atômico, lease + heartbeat, cancelamento confirmado
+process_runner  Popen(shell=False), prompt por stdin, saída limitada, árvore morta
+agent_jobs  só metadados: prompt e saída nunca são persistidos
+```
+
+Regra que este caminho evidencia: **nada executa sem política habilitada e
+aprovação explícita**; a UI nunca chama subprocesso.
 
 ## Riscos arquiteturais conhecidos
 
-1. `bridge.py` acumula quatro responsabilidades (janela, estado, provedores,
-   destinos). É o principal candidato a fatiamento em serviços lógicos.
-2. `routing.py` existe mas o proxy não o usa (`docs/ROUTING.md` admite
-   "integração futura"); o roteamento efetivo é por prefixo do modelo em
-   `proxy._select_target`.
-3. `bridge._preflight_active_provider` exige `api_key` e portanto recusa
-   provedor OAuth/`env_key` — ver `SECURITY_AUDIT.md`, achado A1.
+1. `bridge.py` acumula responsabilidades (janela, estado, provedores, destinos,
+   tarefas). Candidato a fatiamento em serviços lógicos.
+2. **`routing.py` não é importado por ninguém** (verificado: nenhum `import
+   routing` no pacote). A seleção efetiva é por prefixo de modelo em
+   `proxy._select_target`. Consequência: o *fallback* autorizado que o V4 cita
+   **não está integrado** — a política existe e é testada, mas o proxy nunca a
+   consulta. Registrado como dívida, não como funcionalidade.
+3. ~~A1: `_preflight_active_provider` recusava OAuth/`env_key`~~ — **corrigido**
+   no ciclo A; o guard agora exige *credencial utilizável*, não `api_key`.

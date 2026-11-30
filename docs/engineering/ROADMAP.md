@@ -41,3 +41,12 @@ Job Object nativo no Windows (hoje `taskkill /T`), estratégia segura para
 2. Execução mutável só com adaptador homologado e aprovação explícita.
 3. Sempre distinguir `installed` / `authenticated` / `connected` / `tested` / `unavailable`.
 4. Gate só passa com comando, exit code, SHA e ambiente registrados.
+
+## Dívida registrada (não é funcionalidade)
+
+| Item | Estado honesto |
+|---|---|
+| `routing.py` (política de fallback) | módulo testado, **não importado por ninguém**: o proxy seleciona por prefixo de modelo em `_select_target` e nunca consulta a política. O *fallback opt-in* citado no V4 **não está integrado**. |
+| Job Object nativo no Windows | hoje `taskkill /T`; um neto que fuja do grupo pode sobreviver. |
+| SSE do adaptador Responses | sintético: entrega o texto ao final, não incremental. |
+| Token no proxy local | inexistente por desenho; o limite é o usuário, não o processo. |

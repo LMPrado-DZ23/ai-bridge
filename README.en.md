@@ -31,10 +31,51 @@ Other clients ───────────────(OpenAI Chat)──�
 - **Unified catalog for Codex Desktop** with reversible connect/disconnect.
 - **Protocols**: Anthropic Messages, OpenAI Chat Completions and OpenAI
   Responses, with SSE passthrough when the upstream already speaks it.
-- **Agents screen (discovery only)**: lists Codex, Claude Code, Cursor, Copilot,
-  Gemini and OpenCode with path, version and the reason when they cannot be
-  used. Task execution is **disabled** in this version.
-- **350+ offline tests**, no network and no real credentials.
+- **Agents screen**: lists Codex, Claude Code, Cursor, Copilot, Gemini and
+  OpenCode with path, version, and the reason when they cannot be used. The
+  installed CLI's real `--help` is read; flags are never invented.
+- **Tasks screen**: persistent queue with per-task state, cancellation and an
+  execution **preview** (argv, cwd, limits, prompt over stdin). Execution is
+  **off by default**: it requires a policy file created by the human
+  (`ai_bridge.policy/v1`) plus explicit approval per request.
+- **CLI**: `ai-bridge doctor`, `agents list`, `jobs list/status/result/cancel/prune`
+  and `mcp serve`, with JSON output and fixed exit codes (0/1/2/3/4).
+- **MCP server (optional)**: stdio, official SDK, eight `bridge_*` tools,
+  read-only by default; install with `pip install "dz23aibridge[mcp]"`.
+- **620+ offline tests**, no network and no real credentials.
+
+## Command line
+
+```bash
+ai-bridge doctor                  # environment, versions, discovered agents
+ai-bridge agents list --json      # discovery only, never executes
+ai-bridge jobs list --json        # persistent task queue
+ai-bridge jobs cancel <id>        # request cancellation
+ai-bridge jobs prune --older-than 30 --dry-run
+ai-bridge mcp serve               # stdio MCP server (stdout is protocol only)
+```
+
+## Execution is opt-in
+
+Nothing runs until a human creates an execution policy and approves each task:
+
+```json
+{
+  "schema": "ai_bridge.policy/v1",
+  "enabled": true,
+  "agents": ["codex"],
+  "workspace_roots": ["/path/to/project"],
+  "max_timeout_seconds": 600,
+  "max_output_bytes": 200000,
+  "max_concurrent": 1,
+  "max_queue": 50,
+  "expires_at": "2026-12-31"
+}
+```
+
+Point `AI_BRIDGE_POLICY_FILE` at it (or place it at
+`~/.ai-bridge/execution-policy.json`). See
+[docs/engineering/EXECUTION_POLICY.md](docs/engineering/EXECUTION_POLICY.md).
 
 ## Install (Windows)
 
