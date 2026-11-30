@@ -185,6 +185,14 @@ function renderSidebar() {
     else agentsBtn.removeAttribute('aria-current');
   }
 
+  // Consistência de acessibilidade: todo item ativo anuncia a página atual.
+  // Antes só alguns itens recebiam aria-current; em Configurações, Monitoramento e
+  // Logs o leitor de tela não sabia onde estava (medido: aria-current = 0).
+  document.querySelectorAll('.ab-navitem').forEach(btn => {
+    if (btn.classList.contains('is-active')) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+
   const countEl = document.getElementById('home-provider-count');
   if (countEl) countEl.textContent = providers.length;
 

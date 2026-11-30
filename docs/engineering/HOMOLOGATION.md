@@ -88,3 +88,29 @@ $env:AI_BRIDGE_POLICY_FILE = (Resolve-Path .tmpdir\sandbox\policy.json).Path
 ```
 
 Depois, na tela **Tarefas**: prévia → marcar "Autorizo esta execução" → Executar.
+
+## Auditoria de acessibilidade (2026-11-30)
+
+Medida no app rodando (Chromium), nas 12 telas, não por inspeção de código.
+
+| Verificação | Resultado |
+|---|---|
+| Contraste de texto (WCAG AA: 4,5:1 normal / 3:1 grande) | **0 violações** |
+| Botões sem nome acessível | **0** |
+| Campos sem rótulo | **0** |
+| `id` duplicado | **0** |
+| Alvo de clique < 24×24 px | **0** |
+| Salto na ordem de títulos | **0** |
+| Foco visível (outline ou box-shadow) | **15/15** focáveis |
+| Landmarks (`main`, `nav`, `header`) + `lang="pt-BR"` | presentes |
+| Regiões vivas (`aria-live`/`role=status`) | 15 |
+
+**Defeito encontrado e corrigido**: `aria-current` era aplicado só em Agentes,
+Tarefas, Workflows, Revisões e MCP. Em **Configurações, Monitoramento e Logs** o item
+ativo não era anunciado (medido: `aria-current = 0` com a tela ativa). Agora uma
+varredura marca o item ativo e limpa os demais — verificado tela a tela: cada uma
+expõe exatamente 1 `aria-current`, com o rótulo correto.
+
+Limite desta auditoria: heurística própria em Chromium, não axe-core nem leitor de
+tela real. Contraste foi calculado sobre a cor computada herdada; gradientes e
+imagens de fundo não entram na conta.

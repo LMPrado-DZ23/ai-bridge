@@ -298,3 +298,11 @@ def test_windowed_build_never_crashes_on_print():
     assert "def _announce(" in entry
     # O unico print() permitido e o de dentro do _say, que ja trata stdout None.
     assert entry.count("print(") == 1
+
+
+def test_every_nav_item_marks_the_current_page():
+    """aria-current só em alguns itens deixava Configurações sem anúncio."""
+    sweep = re.search(r"querySelectorAll\('\.ab-navitem'\)\.forEach\(btn => \{.*?\}\);", JS, re.S)
+    assert sweep, 'varredura de aria-current ausente'
+    assert "setAttribute('aria-current', 'page')" in sweep.group(0)
+    assert "removeAttribute('aria-current')" in sweep.group(0)
