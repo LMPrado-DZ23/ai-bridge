@@ -20,6 +20,7 @@ from .execution_policy import ExecutionPolicy, check, load_policy
 from .supervisor import Supervisor
 
 _POLICY_CACHE: dict = {'key': None, 'policy': None}
+_SUPERVISOR: dict = {'key': None, 'instance': None}
 
 
 def current_policy(*, refresh: bool = False) -> ExecutionPolicy:
@@ -45,6 +46,31 @@ def reset_cache() -> None:
 
 def execution_enabled() -> bool:
     return current_policy().allows()
+
+
+def _supervisor(policy: ExecutionPolicy, store: JobStore) -> Supervisor | None:
+    """Supervisor único por (política, banco), iniciado no primeiro uso.
+
+    Sem isso o job ficaria `queued` para sempre: `build_supervisor` sozinho não
+    começa a drenar a fila.
+    """
+    key = (policy.source, str(store.path))
+    if _SUPERVISOR['key'] != key or _SUPERVISOR['instance'] is None:
+        supervisor = build_supervisor(policy, store=store)
+        if supervisor is not None:
+            supervisor.start()
+        _SUPERVISOR['key'] = key
+        _SUPERVISOR['instance'] = supervisor
+    return _SUPERVISOR['instance']
+
+
+def shutdown() -> None:
+    """Para o supervisor em memória (chamado no encerramento do app)."""
+    instance = _SUPERVISOR['instance']
+    _SUPERVISOR['key'] = None
+    _SUPERVISOR['instance'] = None
+    if instance is not None:
+        instance.stop()
 
 
 def build_supervisor(policy: ExecutionPolicy | None = None, *,
@@ -101,7 +127,8 @@ def submit(agent: str, mode: str, workspace: str, prompt: str, *,
     except (ValueError, execution.Unsupported) as exc:
         return {'ok': False, 'error': str(exc), 'modes': caps.get('modes', {})}
 
-    supervisor = supervisor or build_supervisor(policy, store=store)
+    store = store or JobStore(default_db_path())
+    supervisor = supervisor or _supervisor(policy, store)
     if supervisor is None:                      # pragma: no cover - defensivo
         return {'ok': False, 'blocked': True, 'reason': 'supervisor indisponível'}
 

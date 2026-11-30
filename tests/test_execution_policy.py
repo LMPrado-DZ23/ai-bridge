@@ -4,6 +4,7 @@ Nenhum teste aqui executa um agente: a política decide, o runtime valida e o
 supervisor recebe um payload falso.
 """
 import json
+import time
 from datetime import date, timedelta
 
 import pytest
@@ -214,3 +215,27 @@ def test_submit_enqueues_only_after_policy_and_approval(tmp_path, monkeypatch, f
 def test_build_supervisor_is_none_without_policy(tmp_path, monkeypatch):
     monkeypatch.setenv(policy_mod.POLICY_ENV, str(tmp_path / 'ausente.json'))
     assert runtime.build_supervisor() is None
+
+
+def test_submitted_job_is_actually_processed_by_the_singleton(tmp_path, monkeypatch, fake_agent):
+    """Achado real: sem iniciar o supervisor, o job ficaria `queued` para sempre."""
+    from ai_bridge.adapters import process_runner
+    from ai_bridge.supervisor import RunnerResult
+
+    monkeypatch.setenv(policy_mod.POLICY_ENV, write_policy(tmp_path))
+    monkeypatch.setattr(process_runner, 'run_plan',
+                        lambda *a, **k: RunnerResult(returncode=0, output='ok',
+                                                     output_bytes=2))
+    runtime.reset_cache()
+    store = JobStore(tmp_path / 'jobs.db')
+    try:
+        result = runtime.submit('codex', 'delegate', str(tmp_path), 'faca algo',
+                                approved=True, store=store)
+        assert result['ok'] is True
+        job = result['job_id']
+        deadline = time.time() + 10
+        while time.time() < deadline and store.get(job)['state'] not in ('succeeded', 'failed'):
+            time.sleep(0.05)
+        assert store.get(job)['state'] == 'succeeded'
+    finally:
+        runtime.shutdown()
