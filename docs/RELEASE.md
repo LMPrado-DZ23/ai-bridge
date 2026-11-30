@@ -68,22 +68,27 @@ cd .tmpdir; .\venv-pypi\Scripts\ai-bridge.exe doctor --json
 | pacote publicado com defeito | publicar `1.0.1` com a correção — **não** é possível reutilizar 1.0.0 |
 | instalador com defeito | não é versionado no PyPI; republicar o artefato e o release do GitHub |
 
-## O `.exe` não tem CLI
+## Dois executáveis, um para cada uso
 
-`AI-Bridge.exe` é uma aplicação **GUI** (`console=False` no `build.spec`): sem
-console não há `stdout` confiável. O despacho de CLI nesse binário foi testado e
-**descartado** — travava com `AI-Bridge.exe doctor --json` (exit -1, zero bytes).
+| Binário | Spec | Console | Uso |
+|---|---|---|---|
+| `AI-Bridge.exe` | `build.spec` | **não** (GUI) | aplicativo desktop |
+| `ai-bridge-cli.exe` | `build_cli.spec` | **sim** | CLI, scripts e CI |
 
-A CLI vive no pacote instalável:
+O despacho de CLI dentro do binário GUI foi tentado e **descartado**: sem console
+o processo não tem `stdout` confiável (`doctor --json` travou com exit -1 e zero
+bytes). Por isso a CLI tem binário próprio, com console de verdade.
 
 ```powershell
-pip install dz23aibridge
-ai-bridge doctor --json
+pyinstaller build.spec        # AI-Bridge.exe
+pyinstaller build_cli.spec    # ai-bridge-cli.exe (26 MB)
 ```
 
-Se um dia for necessário CLI a partir de executável, o caminho é um **segundo
-binário** com `console=True` (não o mesmo), e o instalador passa a distribuir os
-dois.
+Equivalente pelo pacote: `pip install dz23aibridge` → `ai-bridge doctor --json`.
+
+**Nota de execução**: binários one-file extraem para `%TEMP%`. Em ambiente onde
+o `%TEMP%` do usuário não é gravável, rode com `TEMP`/`TMP` apontando para um
+diretório gravável (foi o caso desta máquina: `.tmpdir\exe-tmp`).
 
 ## Instalador (separado do PyPI)
 

@@ -8,6 +8,7 @@ Unicode true
 
 !define APP_NAME "AI Bridge"
 !define APP_EXE "AI-Bridge.exe"
+!define CLI_EXE "ai-bridge-cli.exe"
 ; APP_VERSION e APP_VERSION4 são passados pelo build script (nunca fixos aqui).
 !ifndef APP_VERSION
   !error "Defina APP_VERSION: makensis -DAPP_VERSION=1.0.0 installer\ai-bridge.nsi"
@@ -67,6 +68,10 @@ Section "AI Bridge (obrigatório)" SecCore
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "${ROOT}\dist\${APP_EXE}"
+  ; CLI opcional: só é embarcada se o binário de console foi construído.
+  !if /FileExists "${ROOT}\dist\${CLI_EXE}"
+    File "${ROOT}\dist\${CLI_EXE}"
+  !endif
   File "${ROOT}\ai_bridge\ui\assets\icons\ai-bridge.ico"
 
   WriteRegStr HKCU "Software\AI Bridge" "InstallDir" "$INSTDIR"
@@ -97,7 +102,7 @@ Section "Iniciar com o Windows (na bandeja)" SecAutostart
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "Aplicativo, atalhos do Menu Iniciar e desinstalador."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "Aplicativo, CLI (quando construída), atalhos do Menu Iniciar e desinstalador."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Cria um atalho na área de trabalho."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAutostart} "Inicia o AI Bridge na bandeja junto com o Windows (reversível pelo próprio app)."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
@@ -115,6 +120,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\AI Bridge"
 
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\${CLI_EXE}"
   Delete "$INSTDIR\ai-bridge.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

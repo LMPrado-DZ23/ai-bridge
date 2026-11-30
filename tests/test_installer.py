@@ -170,3 +170,38 @@ def test_release_documents_that_the_exe_is_gui_only():
     assert 'não tem CLI' in text
     assert 'console=False' in text
     assert 'pip install dz23aibridge' in text
+
+
+# ─── binário de CLI separado (console=True) ───────────────────────────────
+
+def test_cli_spec_exists_with_console_enabled():
+    spec = (ROOT / 'build_cli.spec').read_text(encoding='utf-8')
+    assert 'console=True' in spec
+    assert "name='ai-bridge-cli'" in spec
+    assert 'cli_entry.py' in spec
+
+
+def test_cli_entry_delegates_to_the_cli_module():
+    text = (ROOT / 'cli_entry.py').read_text(encoding='utf-8')
+    assert 'from ai_bridge.cli import main' in text
+    assert 'SystemExit(main(' in text
+
+
+def test_gui_spec_stays_windowed():
+    """A GUI não pode ganhar console: a CLI tem binário próprio."""
+    spec = (ROOT / 'build.spec').read_text(encoding='utf-8')
+    assert 'console=False' in spec
+    assert 'console=True' not in spec
+
+
+def test_installer_ships_the_cli_when_present():
+    nsi = NSI.read_text(encoding='utf-8')
+    assert 'CLI_EXE' in nsi
+    assert '!if /FileExists' in nsi
+    assert 'Delete "$INSTDIR\\${CLI_EXE}"' in nsi
+
+
+def test_builder_reports_the_cli_artifact():
+    source = SCRIPT.read_text(encoding='utf-8')
+    assert 'ai-bridge-cli.exe' in source
+    assert 'build_cli.spec' in source

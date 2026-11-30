@@ -109,3 +109,21 @@ travou (`exit=-1`, 0 bytes em stdout/stderr) ao rodar `AI-Bridge.exe doctor --js
 
 Decisão: o executável é a interface gráfica; a CLI é o console script do pacote
 (`pip install dz23aibridge` → `ai-bridge ...`). Documentado em `docs/RELEASE.md`.
+
+## Artefatos empacotados (verificado em 2026-11-30)
+
+| Artefato | Tamanho | SHA-256 | Console |
+|---|---|---|---|
+| `dist/AI-Bridge.exe` | 35,2 MB | `5A23AF27BC0F1AA39A40AA8F292458B1939DFAC37DE0557233CE2929B2BE597F` | não (GUI) |
+| `dist/ai-bridge-cli.exe` | 26,1 MB | `92DA4C61790BF3BE774CE42F2686595E4AF0E8C3721F895A9E83BB461096E4D1` | sim |
+
+Smoke test do binário de CLI nesta máquina (com `TEMP` apontando para diretório
+gravável, porque `%TEMP%` do usuário é bloqueado aqui):
+
+| Comando | Resultado |
+|---|---|
+| `ai-bridge-cli.exe doctor --json` | exit 0, agentes listados |
+| `ai-bridge-cli.exe workflow validate <válido> --json` | exit 0 |
+| `ai-bridge-cli.exe workflow validate <inválido> --json` | exit 1, erro de chave `command` |
+| `ai-bridge-cli.exe jobs list --json` | exit 0 |
+| `ai-bridge-cli.exe --help` | exit 0, 22 linhas |

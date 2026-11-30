@@ -226,6 +226,22 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F8 — binário de CLI separado (2026-11-30)
+
+Transformei a limitação documentada na rodada anterior em artefato funcional:
+
+| Entrega | Evidência |
+|---|---|
+| `cli_entry.py` + `build_cli.spec` (`console=True`, exclui webview/tray/PIL) | `ai-bridge-cli.exe` 26,1 MB |
+| Smoke real do binário: `doctor --json` **exit 0** com agentes; `workflow validate` válido **0**, inválido **1**; `jobs list` **0**; `--help` **0** | medido nesta máquina |
+| Instalador embarca a CLI quando o binário existe (`!if /FileExists`) e a remove no uninstall | `tests/test_installer.py` |
+| GUI continua sem console; CLI tem binário próprio | `test_gui_spec_stays_windowed` |
+
+Detalhe de ambiente: one-file extrai para `%TEMP%`; aqui o `%TEMP%` do usuário é
+bloqueado, então o teste rodou com `TEMP=.tmpdir\exe-tmp`. Numa máquina normal
+não é preciso.
+
 ## F8 — binário revalidado com o ciclo C (2026-11-30)
 
 | Checagem | Resultado |
