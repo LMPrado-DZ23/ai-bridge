@@ -133,6 +133,7 @@ def main():
             pass
         return _run_browser_fallback(bridge, 'pedido com --browser')
 
+    native_reason = ''
     try:
         import webview  # type: ignore[import]
     except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
@@ -141,7 +142,7 @@ def main():
             bridge.recover_jobs()
         except Exception:
             pass
-        return _run_browser_fallback(bridge, f'{type(exc).__name__}: {exc}')
+        return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
     bridge = Bridge()
 
@@ -232,7 +233,7 @@ def main():
                 tray.stop()
             except Exception:
                 pass
-        return _run_browser_fallback(bridge, f'{type(exc).__name__}: {exc}')
+        return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
     if tray:
         tray.stop()

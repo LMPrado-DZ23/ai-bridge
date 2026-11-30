@@ -151,7 +151,16 @@ processo com token restrito. Isso é registrado e o app segue sem bandeja.
 | `runtime_config` apontando para um `runtimeconfig.json` com `Microsoft.WindowsDesktop.App` | runtime carrega, mas `System.Windows.Forms` continua ausente |
 | `PySide6-Essentials` + `PySide6-Addons` 6.12 (backend Qt do pywebview) | pacote instalado (309 MB) **sem** `QtWebEngineWidgets`; QtWebEngine não vem nessa distribuição |
 
-Conclusão: no Windows, a janela nativa exige um ambiente .NET em que
-`System.Windows.Forms` resolva (instalador do **.NET Desktop Runtime** no sistema, e
-um `pythonnet`/`clr_loader` que carregue `Microsoft.WindowsDesktop.App`). Enquanto
-isso não existir, o **modo navegador é o caminho suportado** e é 100% funcional.
+### O que foi tentado depois (e o erro exato de cada caminho)
+
+| Caminho | Erro final |
+|---|---|
+| **.NET Framework 4.8** (padrão do `pythonnet`) | `Failed to resolve Python.Runtime.Loader.Initialize` — o `Python.Runtime.dll` do pythonnet 3.2.1 é compilado para o runtime moderno e não tem esse entry point no netfx |
+| **.NET 8 + `Microsoft.WindowsDesktop.App`** (pré-carregando `System.Windows.Forms.dll`, `System.Drawing.Common.dll` e `Microsoft.Win32.SystemEvents.dll` por caminho absoluto) | `System.TypeLoadException: Could not load type 'System.Windows.Forms.ContextMenu'` — o backend `edgechromium` do `pywebview` 6.2.1 usa API de WinForms do .NET Framework, **removida** no .NET moderno |
+| Qt (`PySide6-Essentials` + `-Addons` 6.12) | pacote sem `QtWebEngineWidgets`; o backend Qt do pywebview não inicia |
+
+Conclusão medida: com **pywebview 6.2.1 + pythonnet 3.2.1**, a janela nativa não
+abre nesta máquina por incompatibilidade de runtime com o backend usado — não é
+configuração que falte. Alternativas viáveis no futuro: pywebview com backend que
+suporte .NET moderno, ou distribuição Qt com QtWebEngine. Até lá, o **modo
+navegador é o caminho suportado** e é 100% funcional (mesma UI, mesma API).
