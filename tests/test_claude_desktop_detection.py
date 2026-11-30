@@ -253,3 +253,84 @@ def test_tampered_backup_blocks_configure_instead_of_writing_outside(tmp_path, m
     with pytest.raises(RuntimeError, match='identificador'):
         claude_desktop_gateway.configure(38771, [{'name': 'claude-sonnet'}])
     assert not (tmp_path.parent / 'evil.json').exists()
+
+
+# ─── invariantes de integridade da configuração alheia (round 25) ────────
+
+def test_configure_is_idempotent(tmp_path, monkeypatch):
+    """Conectar duas vezes não pode duplicar entry nem perder o snapshot original."""
+    library, meta_file, _app, _bdir, backup_file = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": [], "appliedId": ""})
+    first = claude_desktop_gateway.configure(38771, _models())
+    snapshot = backup_file.read_text(encoding="utf-8")
+
+    second = claude_desktop_gateway.configure(38771, _models())
+
+    assert second["config_id"] == first["config_id"]
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    assert meta["entries"].count(first["config_id"]) == 1
+    assert backup_file.read_text(encoding="utf-8") == snapshot, "snapshot original foi sobrescrito"
+    entries = [p.name for p in library.glob("*.json") if p.name != "_meta.json"]
+    assert entries.count(f"{first['config_id']}.json") == 1
+
+
+def test_failure_halfway_never_leaves_a_dangling_pointer(tmp_path, monkeypatch):
+    """Se a gravação falhar, o meta não pode apontar para um entry inexistente."""
+    library, meta_file, _app, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": ["preexisting"], "appliedId": "preexisting"})
+    # O cenário só é honesto se o ponteiro original já resolver.
+    (library / "preexisting.json").write_text(json.dumps({"inferenceProvider": "gateway"}),
+                                              encoding="utf-8")
+    real = claude_desktop_gateway._write_json
+    state = {"failed": False}
+
+    def flaky(path, value):
+        if path == meta_file and not state["failed"]:
+            state["failed"] = True
+            raise OSError("disco cheio")
+        return real(path, value)
+
+    monkeypatch.setattr(claude_desktop_gateway, "_write_json", flaky)
+    with pytest.raises(OSError):
+        claude_desktop_gateway.configure(38771, _models())
+
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    applied = str(meta.get("appliedId") or "")
+    if applied:
+        assert (library / f"{applied}.json").is_file(), "meta aponta para configuração ausente"
+
+
+def test_foreign_entries_survive_connect_and_disconnect(tmp_path, monkeypatch):
+    library, meta_file, _app, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": ["preexisting"], "appliedId": "preexisting"})
+    foreign = library / "preexisting.json"
+    foreign.write_text(json.dumps({"inferenceProvider": "gateway"}), encoding="utf-8")
+    original = foreign.read_text(encoding="utf-8")
+
+    claude_desktop_gateway.configure(38771, _models())
+    claude_desktop_gateway.disconnect()
+
+    assert foreign.read_text(encoding="utf-8") == original
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    assert meta["appliedId"] == "preexisting"
+    assert "preexisting" in meta["entries"]
+
+
+def test_no_temp_files_are_left_behind(tmp_path, monkeypatch):
+    library, _meta, _app, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": [], "appliedId": ""})
+    claude_desktop_gateway.configure(38771, _models())
+    claude_desktop_gateway.disconnect()
+    assert [p.name for p in library.glob("*.tmp")] == []
+
+
+def test_corrupt_app_config_is_preserved_byte_for_byte(tmp_path, monkeypatch):
+    _library, _meta, app_config, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": [], "appliedId": ""})
+    app_config.write_text("{ isto não é json", encoding="utf-8")
+    before = app_config.read_text(encoding="utf-8")
+
+    with pytest.raises(RuntimeError):
+        claude_desktop_gateway.configure(38771, _models())
+
+    assert app_config.read_text(encoding="utf-8") == before

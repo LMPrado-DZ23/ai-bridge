@@ -508,3 +508,24 @@ Resultado do contrato em `tests/test_proxy_streaming_contract.py`:
 
 Família completa agora coberta: C17 (status), C18 (nome do evento final), C23
 (exceção que escapava), C24 (formato errado para quem pediu stream).
+
+## Rodada 25 — integridade da configuração alheia (2026-11-30)
+
+Cinco invariantes sobre o gateway do Claude Desktop. **Nenhum achado**: o módulo
+já fazia o certo, e agora isso está travado contra regressão.
+
+| Invariante | Estado |
+|---|---|
+| `configure` duas vezes é idempotente (mesmo `config_id`, sem entry duplicada, snapshot original intacto) | **passa** |
+| Falha no meio (meta não grava) não deixa `appliedId` apontando para configuração ausente — o rollback restaura | **passa** |
+| Entry de terceiro sobrevive a conectar **e** desconectar, byte a byte | **passa** |
+| Nenhum arquivo `.tmp` fica para trás | **passa** |
+| `claude_desktop_config.json` corrompido é preservado byte a byte e `configure` recusa | **passa** |
+
+A ordem de escrita já era a correta (`entry` → `meta` → `app_config`) com rollback
+no `except`, e o snapshot original é mantido na primeira conexão — era o
+comportamento certo por construção, verificado agora por teste.
+
+Nota de processo: uma das cinco falhou na primeira execução e era **erro do meu
+teste** (criei `meta` apontando para um entry que eu não havia criado). Corrigi o
+cenário, não o código.

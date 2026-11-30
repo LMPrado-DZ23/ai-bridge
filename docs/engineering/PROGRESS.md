@@ -244,6 +244,14 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 25: gateway do Claude Desktop (2026-11-30)
+
+Rodada **sem achado**. Cinco invariantes novos travam o comportamento que já
+estava correto: idempotência do `configure`, rollback quando a gravação falha
+(nenhum `appliedId` pendurado), preservação de entries de terceiros, ausência de
+arquivos temporários e preservação de config corrompida.
+
 ## F9 — auditoria rodada 24: contrato de streaming (2026-11-30)
 
 Depois de três achados da mesma família, escrevi o contrato em vez da correção
