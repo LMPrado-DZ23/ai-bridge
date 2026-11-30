@@ -125,7 +125,7 @@ class Supervisor:
                 # Sem payload em memória (reinício): não finge recuperar.
                 self.store.transition(job, 'running', 'failed')
                 return job
-            result = self._call_runner(payload, event)
+            result = self._call_runner(payload, event, job)
             self._finish(job, result, cancelled=event.is_set())
         except Exception as exc:            # noqa: BLE001 - registra e conclui
             with self._lock:
@@ -140,8 +140,29 @@ class Supervisor:
                 self._cancel_flags.pop(job, None)
         return job
 
-    def _call_runner(self, payload, event: threading.Event) -> RunnerResult:
-        result = self.runner(payload, event)
+    def _call_runner(self, payload, event: threading.Event, job: str) -> RunnerResult:
+        """Executa mantendo o lease vivo enquanto o processo roda.
+
+        Sem o batimento, um job mais longo que o lease seria reivindicado como
+        morto por outro worker e o resultado real se perderia.
+        """
+        stop = threading.Event()
+
+        def keep_alive():
+            while not stop.wait(self.heartbeat_seconds):
+                try:
+                    self.store.heartbeat(job, self.lease_seconds)
+                except Exception:  # noqa: BLE001 - batimento nunca derruba o job
+                    pass
+
+        ticker = threading.Thread(target=keep_alive, daemon=True,
+                                  name='ai-bridge-heartbeat')
+        ticker.start()
+        try:
+            result = self.runner(payload, event)
+        finally:
+            stop.set()
+            ticker.join(timeout=1.0)
         if isinstance(result, RunnerResult):
             return result
         return RunnerResult(**(result or {}))

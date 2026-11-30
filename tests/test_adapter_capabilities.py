@@ -163,3 +163,32 @@ def test_claude_reports_only_delegate(fake_discovery):
         mp.setattr(reg, 'discover', lambda **kwargs: payload)
         result = reg.probe_capabilities('claude', run=_run(CLAUDE_HELP))
     assert result['modes'] == {'delegate': True}
+
+
+# ─── cache de capacidades (a prévia da UI não deve rodar --help sempre) ─────
+
+def test_probe_capabilities_is_cached_unless_forced(monkeypatch):
+    from ai_bridge import agent_registry
+
+    calls = []
+
+    def fake_run(argv, timeout):
+        calls.append(argv)
+        return {'returncode': 0, 'stdout': '--review  run a review', 'stderr': ''}
+
+    agent_registry.reset_cache()
+    entry = {'id': 'codex', 'state': 'discovered', 'version': '1.0.0',
+             'launch': {'executable': 'node', 'via': 'node-shim', 'script': 'codex.js'}}
+    monkeypatch.setattr(agent_registry, 'discover',
+                        lambda **kwargs: {'agents': [entry]})
+    monkeypatch.setattr(agent_registry, '_probe_help',
+                        lambda plan, flags, run: {'ok': True, 'flags': {}, 'observed': [], 'digest': ''})
+
+    first = agent_registry.probe_capabilities('codex', force=False)
+    second = agent_registry.probe_capabilities('codex', force=False)
+    third = agent_registry.probe_capabilities('codex', force=True)
+
+    assert first['cached'] is False
+    assert second['cached'] is True
+    assert third['cached'] is False
+    agent_registry.reset_cache()

@@ -1,15 +1,20 @@
 # Agent orchestration preview
 
-> Estado após F1 (ciclo A): o runner foi endurecido, mas **execução continua
-> desligada na interface**. A tela Agentes apenas descobre CLIs.
+> Estado após B/F2–F4 e UX1: descoberta, adapter SDK, contrato de execução,
+> supervisor durável e MCP existem. **Execução continua desligada por padrão** —
+> ligar exige uma política criada pelo humano e aprovação por pedido
+> (`docs/engineering/EXECUTION_POLICY.md`).
 
 This optional Python module preserves the existing proxy and desktop app.
 
 ```python
-from ai_bridge.agents import discover, delegate
-print(discover())
-# Only after reviewing the destination and repository:
-# delegate("codex", "Review the project", "/path/to/repo", consent=True)
+from ai_bridge import agent_registry
+print(agent_registry.discover()['counts'])          # descoberta, sem executar
+
+from ai_bridge import runtime
+# Só depois de criar a política e com aprovação explícita:
+# runtime.submit("codex", "review", "/caminho/repo", "revise o diff",
+#                approved=True, store=..., supervisor=...)
 ```
 
 ## Garantias do runner (F1)
@@ -29,11 +34,27 @@ estados `queued/running/cancel_requested/cancelled/succeeded/failed/timed_out/in
 `cancel()` + `confirm_cancelled()`, `interrupt_stale()` para recuperação após
 crash, `list()` para consulta, WAL e schema versionado.
 
+## Supervisor (F3) e política (UX1)
+
+`ai_bridge/supervisor.py` executa via runner injetado, com fila FIFO, claim
+atômico (`BEGIN IMMEDIATE`), lease + **heartbeat durante o job**, detecção de
+worker morto por vencimento, cancelamento que só é confirmado quando o processo
+sai, idempotência por chave e backpressure (`max_queue`).
+`ai_bridge/runtime.py` é a **única porta de execução**: política habilitada +
+`approved=True` + pedido dentro dos limites. Prompt vai por **stdin** quando o
+modo exige; a saída não é persistida (só `failure_kind`/`failure_hint`).
+
+## MCP (F4)
+
+`ai-bridge mcp serve` fala MCP por stdio com o SDK oficial; ferramentas
+`bridge_*` são somente leitura por padrão e `bridge_submit_job` recusa sem
+política. Instalação: `pip install "dz23aibridge[mcp]"`.
+
 ## Limitações que continuam válidas
 
 Git worktree isola edições, **não** é sandbox: o agente vê outros arquivos e a
 rede conforme as próprias permissões. Não use com repositórios sensíveis.
-Flags de CLI (ex.: `--sandbox workspace-write`) ainda não são validadas por
-versão instalada; o prompt ainda vai em `argv`. MCP, supervisor com lease,
-consenso, plugins nativos, instalação e testes reais contra provedores
-continuam pendentes (ciclos B/C).
+`taskkill /T` é usado no Windows (sem Job Object nativo). Revogar a política
+impede novos pedidos, mas não aborta um job em andamento — para isso existe
+`ai-bridge jobs cancel`. Painel de consenso, plugins nativos e marketplace
+seguem pendentes (ciclo C, que exige seleção explícita do operador).

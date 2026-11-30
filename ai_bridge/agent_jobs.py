@@ -177,6 +177,11 @@ class JobStore:
                 db.rollback()
                 raise
 
+    def count(self):
+        """Total de jobs no banco (sem o teto de `list`)."""
+        with closing(self.connect()) as db:
+            return int(db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+
     def count_active(self):
         """Jobs que ainda ocupam a fila (nem terminais nem presos)."""
         with closing(self.connect()) as db:

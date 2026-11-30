@@ -219,7 +219,7 @@ def cmd_jobs_prune(args) -> int:
     removed = store.prune(args.older_than, dry_run=bool(args.dry_run))
     payload = {'ok': True, 'older_than_days': args.older_than,
                'dry_run': bool(args.dry_run), 'removed': removed,
-               'remaining': len(store.list(limit=500))}
+               'remaining': store.count()}
     action = 'seriam removidos' if args.dry_run else 'removidos'
     _emit(payload, args.json, [f"{removed} job(s) {action} "
                                f"(mais de {args.older_than} dias)"])

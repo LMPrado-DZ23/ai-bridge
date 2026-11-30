@@ -171,7 +171,10 @@ def check(policy: ExecutionPolicy, *, agent: str, workspace, timeout: int,
         except OSError:
             continue
         try:
-            if os.path.commonpath([str(base), str(resolved)]) == str(base):
+            # normcase: no Windows `C:\Work` e `c:\work` são o mesmo diretório.
+            base_norm = os.path.normcase(str(base))
+            target_norm = os.path.normcase(str(resolved))
+            if os.path.commonpath([base_norm, target_norm]) == base_norm:
                 return True, ''
         except ValueError:
             continue

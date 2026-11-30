@@ -116,6 +116,9 @@ SPECS: tuple[AgentSpec, ...] = (
 # Discovery results are cached briefly: the UI re-renders on every navigation.
 _LOCK = threading.Lock()
 _CACHE: dict = {'at': 0.0, 'payload': None}
+# Capacidades custam um `--help` por chamada; a prévia da UI repete muito.
+CAPABILITIES_TTL_SECONDS = 60.0
+_CAPABILITIES: dict = {}
 
 
 def _clean(text: str, limit: int = VERSION_OUTPUT_LIMIT) -> str:
@@ -294,10 +297,11 @@ def discover(*, force: bool = False, which=shutil.which,
 
 
 def reset_cache() -> None:
-    """Drop the cached payload (tests and explicit UI refresh)."""
+    """Drop the cached payloads (tests and explicit UI refresh)."""
     with _LOCK:
         _CACHE['at'] = 0.0
         _CACHE['payload'] = None
+        _CAPABILITIES.clear()
 
 def launch_plan(agent_id: str, *, force: bool = True, which=shutil.which):
     """LaunchPlan do agente descoberto, ou None se não for lançável."""
@@ -320,10 +324,18 @@ def probe_capabilities(agent_id: str, *, force: bool = True,
 
     Nunca habilita execução e nunca transforma declaração em capacidade: as
     flags voltam `True` só quando aparecem no help da versão instalada.
+
+    Com `force=False`, reaproveita o resultado por `CAPABILITIES_TTL_SECONDS`
+    para a prévia da UI não disparar um `--help` a cada clique.
     """
     spec = next((item for item in SPECS if item.id == agent_id), None)
     if spec is None:
         return {'ok': False, 'error': f'agente desconhecido: {agent_id}'}
+
+    now = time.time()
+    cached = _CAPABILITIES.get(agent_id)
+    if not force and cached and (now - cached['at']) < CAPABILITIES_TTL_SECONDS:
+        return {**cached['payload'], 'cached': True}
 
     entry = next((item for item in discover(force=force, which=which, probe=_probe_version)['agents']
                   if item['id'] == agent_id), None)
@@ -343,4 +355,7 @@ def probe_capabilities(agent_id: str, *, force: bool = True,
     payload['state'] = entry['state']
     payload['via'] = launch.get('via')
     payload['version'] = entry.get('version')
+    payload['cached'] = False
+    with _LOCK:
+        _CAPABILITIES[agent_id] = {'at': time.time(), 'payload': payload}
     return payload

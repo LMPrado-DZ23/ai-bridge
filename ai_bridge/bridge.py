@@ -1132,8 +1132,8 @@ class Bridge:
             modes = {m: True for m in execution.supported_modes(str(agent))}
             return {'ok': False, 'error': str(exc), 'modes': modes}
 
-        plan = agent_registry.launch_plan(agent)
-        caps = agent_registry.probe_capabilities(agent)
+        plan = agent_registry.launch_plan(agent, force=False)
+        caps = agent_registry.probe_capabilities(agent, force=False)
         try:
             run_plan = execution.plan_run(request, plan, caps.get('flags', {}))
         except (ValueError, execution.Unsupported) as exc:

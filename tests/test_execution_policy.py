@@ -4,6 +4,7 @@ Nenhum teste aqui executa um agente: a política decide, o runtime valida e o
 supervisor recebe um payload falso.
 """
 import json
+import sys
 import time
 from datetime import date, timedelta
 
@@ -347,3 +348,39 @@ def test_submit_refuses_when_the_queue_is_full(tmp_path, monkeypatch, fake_agent
     assert second['blocked'] is True
     assert 'fila cheia' in second['reason']
     assert second['queue_size'] == 1
+
+
+def test_revoking_the_policy_takes_effect_immediately(tmp_path, monkeypatch):
+    """Cache não pode manter execução ligada depois de revogar o arquivo."""
+    path = write_policy(tmp_path)
+    monkeypatch.setenv(policy_mod.POLICY_ENV, path)
+    assert runtime.execution_enabled() is True
+
+    time.sleep(0.01)
+    from pathlib import Path as _Path
+    _Path(path).write_text(json.dumps({
+        'schema': policy_mod.SCHEMA, 'enabled': False,
+        'agents': ['codex'], 'workspace_roots': [str(tmp_path)],
+    }), encoding='utf-8')
+
+    assert runtime.execution_enabled() is False
+
+
+def test_granting_the_policy_takes_effect_immediately(tmp_path, monkeypatch):
+    path = tmp_path / 'policy.json'
+    monkeypatch.setenv(policy_mod.POLICY_ENV, str(path))
+    assert runtime.execution_enabled() is False          # ainda não existe
+
+    time.sleep(0.01)
+    write_policy(tmp_path)
+    assert runtime.execution_enabled() is True
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='diferença de caixa só existe no Windows')
+def test_windows_path_case_does_not_reject_a_valid_workspace(tmp_path):
+    """`C:\\Work` e `c:\\work` são o mesmo diretório; não pode dar falso negativo."""
+    policy = policy_mod.load_policy(write_policy(
+        tmp_path, workspace_roots=[str(tmp_path).upper()]))
+    ok, reason = policy_mod.check(policy, agent='codex', workspace=str(tmp_path),
+                                  timeout=10, max_output=10)
+    assert ok is True, reason

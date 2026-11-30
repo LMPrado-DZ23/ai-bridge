@@ -263,3 +263,40 @@ def test_count_active_counts_non_terminal_states(store):
     assert store.count_active() == 1
     store.claim_next(60)
     assert store.count_active() == 1
+
+
+def test_long_job_keeps_its_lease_alive(store):
+    """Sem heartbeat o lease venceria e outro worker marcaria o job como morto."""
+    release = threading.Event()
+    started = threading.Event()
+
+    def slow(payload, event):
+        started.set()
+        release.wait(timeout=10)
+        return RunnerResult(returncode=0)
+
+    sup = Supervisor(store, slow, lease_seconds=1.0, heartbeat_seconds=0.2)
+    job = sup.submit('codex', {})
+    worker = threading.Thread(target=sup.run_once)
+    worker.start()
+    assert started.wait(timeout=5)
+
+    # 1,5 s > lease de 1 s: sem batimento, reclaim_expired levaria o job.
+    time.sleep(1.5)
+    assert store.reclaim_expired() == 0
+    assert store.get(job)['state'] == 'running'
+
+    release.set()
+    worker.join(timeout=10)
+    assert store.get(job)['state'] == 'succeeded'
+
+
+def test_heartbeat_stops_when_the_job_finishes(store):
+    """O batimento não pode continuar depois do término (lease em job terminal)."""
+    sup = Supervisor(store, lambda payload, event: RunnerResult(returncode=0),
+                     lease_seconds=30, heartbeat_seconds=0.05)
+    job = sup.submit('codex', {})
+    sup.run_once()
+    first = store.get(job)['updated_epoch']
+    time.sleep(0.3)
+    assert store.get(job)['updated_epoch'] == first      # nada renovando

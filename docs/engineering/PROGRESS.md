@@ -214,6 +214,23 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Revisão adversarial (2026-11-29)
+
+Cinco defeitos reais encontrados e corrigidos, todos com teste; detalhes em
+`REVIEW-2026-11-29.md`.
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 1 | `heartbeat` nunca era chamado: job > 30 s seria marcado `interrupted` por outro worker com o resultado real perdido | **crítico** | thread de batimento por job |
+| 2 | política cacheada só por caminho: revogar o arquivo não fazia efeito | alto | cache com `mtime_ns` + tamanho |
+| 3 | prévia executava `--help` a cada clique (bloqueia a UI até 20 s) | médio | cache de capacidades 60 s + `force=False` |
+| 4 | `commonpath` case-sensitive: `c:\work` rejeitado por política em `C:\Work` | médio | `os.path.normcase` |
+| 5 | `jobs prune` reportava `remaining` com teto de 500 | baixo | `JobStore.count()` |
+
+Também corrigido: `docs/AGENTS.md` afirmava que supervisor com lease, MCP e
+prompt por `argv` seguiam pendentes — documentação contra o código.
+
 ## UX1 — ciclo de vida do app e lista que se atualiza sozinha (fatia 3)
 
 | Entrega | Evidência |

@@ -159,3 +159,13 @@ def test_jobs_prune_dry_run_then_real(db):
     assert json.loads(real.stdout)['removed'] == 1
     with pytest.raises(KeyError):
         JobStore(db).get(old)
+
+
+def test_jobs_prune_reports_the_real_remaining_count(db):
+    from ai_bridge.agent_jobs import JobStore
+
+    store = JobStore(db)
+    for _ in range(3):
+        store.create('codex')
+    out = run_cli('jobs', 'prune', '--dry-run', '--json', db=db)
+    assert json.loads(out.stdout)['remaining'] == 3

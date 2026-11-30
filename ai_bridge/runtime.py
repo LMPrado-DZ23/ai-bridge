@@ -23,14 +23,26 @@ _POLICY_CACHE: dict = {'key': None, 'policy': None}
 _SUPERVISOR: dict = {'key': None, 'instance': None}
 
 
-def current_policy(*, refresh: bool = False) -> ExecutionPolicy:
-    """Política efetiva (cacheada pelo caminho do arquivo)."""
+def _policy_key(path) -> str:
+    """Chave do cache inclui mtime/tamanho: revogar o arquivo tem efeito imediato."""
     import os
 
-    from .execution_policy import POLICY_ENV, _policy_path
+    from .execution_policy import POLICY_ENV
+
+    try:
+        stat = path.stat()
+        fingerprint = f'{stat.st_mtime_ns}:{stat.st_size}'
+    except OSError:
+        fingerprint = 'absent'
+    return f'{path}|{fingerprint}|{os.environ.get(POLICY_ENV, "")}'
+
+
+def current_policy(*, refresh: bool = False) -> ExecutionPolicy:
+    """Política efetiva (cacheada por caminho **e** conteúdo do arquivo)."""
+    from .execution_policy import _policy_path
 
     path = _policy_path()
-    key = f'{path}|{os.environ.get(POLICY_ENV, "")}'
+    key = _policy_key(path)
     if not refresh and _POLICY_CACHE['key'] == key and _POLICY_CACHE['policy'] is not None:
         return _POLICY_CACHE['policy']
     policy = load_policy()
