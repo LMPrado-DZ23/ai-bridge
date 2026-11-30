@@ -264,11 +264,13 @@ def _launch_cli(command: str, title: str):
         raise RuntimeError(f"{command} não foi encontrado em um caminho conhecido. Nenhuma janela foi aberta.")
     if sys.platform == "win32":
         wt = shutil.which("wt.exe") or shutil.which("wt")
-        command_line = f'"{executable}"'
+        # Sem aspas manuais: `Popen` já cita cada argumento. Citar aqui gerava
+        # `cmd /k \"C:\...\codex.exe\"`, que o cmd.exe não interpreta — e o
+        # terminal não abria. Passando cru, a citação acontece uma única vez.
         if wt:
-            subprocess.Popen([wt, "new-tab", "--title", title, "cmd.exe", "/k", command_line])
+            subprocess.Popen([wt, "new-tab", "--title", title, "cmd.exe", "/k", executable])
         else:
-            subprocess.Popen(["cmd.exe", "/k", command_line])
+            subprocess.Popen(["cmd.exe", "/k", executable])
     else:
         raise RuntimeError(
             f"{command} está instalado, mas a abertura automática de terminal não está configurada neste sistema."

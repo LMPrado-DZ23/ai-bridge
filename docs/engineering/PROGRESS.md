@@ -215,6 +215,20 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+## Revisão adversarial — sexta passada: launchers e discovery (2026-11-29)
+
+| # | Defeito | Sev. | Correção |
+|---|---|---|---|
+| 16 | `_launch_cli` citava o caminho e o `Popen` citava de novo: o Windows recebia `cmd /k \"...\"` e o terminal nunca abria | **alto** | caminho cru na lista; citação única |
+
+Medido com `subprocess.list2cmdline` (antes/depois) e coberto por 6 testes.
+`discovery.py` foi verificado e está correto; SSRF por `base_url` configurada
+fica registrado como risco residual (bloquear faixa privada quebraria Ollama em LAN).
+
+**Nota de processo**: ao criar `tests/test_launchers.py` eu sobrescrevi 7 testes
+existentes (o tool indicou "Updated file"). Percebi pela queda na contagem da
+suíte, restaurei do HEAD e acrescentei os novos — 13 testes no arquivo.
+
 ## Revisão adversarial — quinta passada: roteamento e Responses (2026-11-29)
 
 | # | Defeito | Sev. | Correção |
