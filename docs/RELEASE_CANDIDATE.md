@@ -15,16 +15,17 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 984 KB | `d43a6537…3a60` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 048 KB | `7ddff5d8…ff2c` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `d88d0029…3edd` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 004 KB | `5cd38f00…a7d3` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 056 KB | `ffe1b8b3…2eaf` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `ce071ceb…c13a` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-11-30 11:35 no commit `f4c0cf2`, já com: modo navegador,
-instância única, fix de `print` em build de janela, diálogo só na instância
-primária, `aria-current` em todas as telas, `message_stop` só em stream íntegro e
-validação de entrada nas três rotas.
+Rebuild de 2026-11-30 17:25 no commit `d2903ae`, com tudo o que veio depois:
+card "usar login existente", catálogo real de modelos (12 do Codex), modelos do
+Claude lidos do binário, diagnóstico de credencial na tela de Provedores, política
+de execução criável pela UI, `aria-current` em todas as telas e erro de upstream
+sem recodificação. Também inclui **log de crash em arquivo** para o build de janela.
 
 Exercitado no **binário**, não no código:
 

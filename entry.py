@@ -1,5 +1,6 @@
 import sys
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -83,6 +84,27 @@ def _apply_brand_icon(window):
         native.Icon = Icon(str(icon))
     except Exception:
         pass
+
+
+def _log_crash(exc: BaseException) -> str:
+    """Grava o traceback em arquivo: build de janela não tem stderr.
+
+    Sem isso, uma falha no executável aparece só como caixa "Error" do PyInstaller
+    e não há o que investigar depois.
+    """
+    import traceback
+
+    target = os.environ.get('AI_BRIDGE_CRASH_LOG') or ''
+    path = Path(target) if target else Path.home() / '.ai-bridge' / 'crash.log'
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open('a', encoding='utf-8') as handle:
+            handle.write(time.strftime('\n=== %Y-%m-%d %H:%M:%S ===\n'))
+            handle.write(''.join(traceback.format_exception(
+                type(exc), exc, exc.__traceback__)))
+        return str(path)
+    except Exception:  # noqa: BLE001 - registrar nunca pode mascarar o erro original
+        return ''
 
 
 def _say(message: str) -> None:
@@ -295,4 +317,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException as exc:  # noqa: BLE001 - registrar antes de morrer
+        _log_crash(exc)
+        raise
