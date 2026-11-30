@@ -423,7 +423,8 @@ def test_describe_prefers_the_hinted_path(tmp_path):
     exe.write_bytes(b'')
     spec = agent_registry.AgentSpec(id='kimi', label='Kimi', description='',
                                     binaries=('kimi',), path_hint=str(exe))
-    probe = lambda executable, args: {'status': 'ok', 'version': '1.0', 'detail': ''}
+    def probe(executable, args):
+        return {'status': 'ok', 'version': '1.0', 'detail': ''}
     entry = agent_registry._describe(spec, which=lambda name: None, probe=probe)
     assert entry['installed'] is True
     assert entry['path'] == str(exe)
