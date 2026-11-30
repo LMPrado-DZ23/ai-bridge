@@ -167,10 +167,10 @@ def test_readme_mentions_the_cycle_c_surface():
 def test_readme_images_exist_and_are_current():
     """Imagem quebrada ou de outra época no README é promessa falsa."""
     text = (ROOT / 'README.md').read_text(encoding='utf-8')
-    referenced = set(re.findall(r'src="(docs/screen-[a-z-]+\.png)"', text))
-    assert 'docs/screen-home.png' in referenced
-    assert 'docs/screen-reviews.png' in referenced
-    assert 'docs/screen-workflows.png' in referenced
+    referenced = set(re.findall(r'src="(docs/[^"]+\.png)"', text))
+    for esperada in ('01-home-destinos', '02-agentes', '03-tarefas-politica',
+                     '04-monitoramento', '05-provedores-diagnostico'):
+        assert f'docs/images/{esperada}.png' in referenced, esperada
     for rel in referenced:
         path = ROOT / rel
         assert path.is_file(), rel
