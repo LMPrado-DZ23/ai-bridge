@@ -1065,14 +1065,14 @@ class Bridge:
 
     def get_jobs(self, limit: int = 50, state: str = None) -> dict:
         """Fila persistente (apenas metadados: sem prompt nem saída)."""
-        from .adapters import execution
+        from . import runtime
 
         try:
             jobs = self._job_store().list(state=state or None, limit=int(limit or 50))
         except Exception as exc:  # noqa: BLE001 - a UI precisa mostrar o erro
             return {'ok': False, 'error': str(exc)}
         return {'ok': True, 'count': len(jobs), 'jobs': jobs,
-                'execution_enabled': execution.EXECUTION_ENABLED}
+                'execution_enabled': runtime.execution_enabled()}
 
     def get_job(self, job_id: str) -> dict:
         try:
@@ -1121,35 +1121,27 @@ class Bridge:
         except (ValueError, execution.Unsupported) as exc:
             return {'ok': False, 'error': str(exc), 'modes': caps.get('modes', {})}
 
+        from . import runtime
+
+        policy = runtime.current_policy()
         payload = run_plan.to_dict()
         payload['ok'] = True
         payload['prompt_bytes'] = len(prompt.encode('utf-8'))
         payload['modes'] = caps.get('modes', {})
-        payload['blocked_reason'] = ('' if execution.EXECUTION_ENABLED
-                                     else 'execução desativada nesta versão; requer autorização local')
+        payload['execution_enabled'] = policy.allows()
+        payload['policy_source'] = policy.source
+        payload['blocked_reason'] = '' if policy.allows() else (
+            policy.reason or 'execução desativada: crie uma política de execução')
         return payload
 
     def submit_agent_run(self, agent: str, mode: str, workspace: str, prompt: str,
-                         approved: bool = False, timeout: int = 300,
-                         max_output: int = 200000) -> dict:
-        """Submeter exige aprovação humana explícita e execução habilitada."""
-        from .adapters import execution
+                         approved: bool = False, timeout: int = 0,
+                         max_output: int = 0) -> dict:
+        """Única porta de execução: exige política e aprovação humana explícita."""
+        from . import runtime
 
-        if not execution.EXECUTION_ENABLED:
-            return {'ok': False, 'blocked': True, 'execution_enabled': False,
-                    'reason': 'execução desativada nesta versão'}
-        if approved is not True:
-            return {'ok': False, 'blocked': True,
-                    'reason': 'aprovação humana explícita é obrigatória'}
-        try:
-            request = execution.build_request(
-                agent, prompt, workspace, mode=mode, consent=True,
-                limits=execution.Limits(timeout_seconds=int(timeout),
-                                        max_output_bytes=int(max_output)))
-        except (ValueError, PermissionError, execution.Unsupported) as exc:
-            return {'ok': False, 'error': str(exc)}
-        return {'ok': False, 'error': 'supervisor de UI ainda não ligado',
-                'cwd': str(request.workspace)}
+        return runtime.submit(agent, mode, workspace, prompt, approved=approved,
+                              timeout=timeout, max_output=max_output)
 
     # ── Presets ──────────────────────────────────────────────────────────────
 

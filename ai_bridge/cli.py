@@ -62,7 +62,7 @@ def _store():
 # ─── doctor ────────────────────────────────────────────────────────────────
 
 def cmd_doctor(args) -> int:
-    from . import agent_registry, version
+    from . import agent_registry, runtime, version
 
     try:
         discovery = agent_registry.discover()
@@ -87,7 +87,8 @@ def cmd_doctor(args) -> int:
         'version': version.APP_VERSION,
         'python': platform.python_version(),
         'platform': sys.platform,
-        'execution_enabled': False,
+        'execution_enabled': runtime.execution_enabled(),
+        'policy_source': runtime.current_policy().source,
         'agents': agents,
         'agents_discovered': sum(1 for a in agents if a['state'] == 'discovered'),
         'jobs_db': str(jobs_db_path()),
@@ -147,8 +148,9 @@ def cmd_agents_list(args) -> int:
 def cmd_jobs_list(args) -> int:
     store = _store()
     jobs = store.list(state=args.state, limit=args.limit)
+    from . import runtime
     payload = {'ok': True, 'schema': 'ai_bridge.jobs/v1', 'count': len(jobs),
-               'execution_enabled': False, 'jobs': jobs}
+               'execution_enabled': runtime.execution_enabled(), 'jobs': jobs}
     lines = [f"{j['id']}  {j['state']:<18} {j['agent']:<10} {j['updated']}" for j in jobs] \
         or ['nenhum job']
     _emit(payload, args.json, lines)

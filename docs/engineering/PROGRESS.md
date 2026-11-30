@@ -20,7 +20,7 @@
 |---|---|---|
 | `python -m pytest tests -q` (main/ZIP) | 0 | 227 passed |
 | `python -m pytest tests -q` (branch `d340341`) | 0 | 235 passed |
-| `python -m pytest tests -q` (final) | 0 | **478 passed** em ~37 s (inclui interop MCP) |
+| `python -m pytest tests -q` (final) | 0 | **497 passed** em ~38 s (inclui interop MCP) |
 | `pytest --cov=agent_registry --cov=agents --cov=agent_jobs` | 0 | registry **98%**, jobs **95%**, agents **91%** (total 94%) |
 | `ruff check --select E4,E7,E9,F ai_bridge/ tests/` | 0 | All checks passed (16 achados removidos) |
 | `ruff format --check ai_bridge/ tests/` | 1 | 49/51 — **pré-existente** (main: 41/43); informativo no CI |
@@ -191,6 +191,23 @@ com término confirmado e cancelamento confirmado pelo supervisor.
 
 
 
+
+
+### UX1 — fatia 2: política de execução e aprovação explícita
+
+| Entrega | Evidência |
+|---|---|
+| `execution_policy.py` (`ai_bridge.policy/v1`): enabled, agentes, raízes, tetos, validade | `tests/test_execution_policy.py` (19) |
+| `runtime.py`: única porta de execução; política → plano → supervisor | idem |
+| Gate deixou de ser constante no código: sem arquivo de política, `execution_enabled=false` | `test_runtime_is_disabled_without_policy` |
+| Aprovação **por pedido** (`approved=True`) + caixa "Autorizo esta execução" na UI | `test_submit_blocks_without_human_approval`, DOM real |
+| Limites herdam o teto da política quando não informados | `test_submit_enqueues_only_after_policy_and_approval` |
+| CLI/MCP reportam `execution_enabled` e `policy_source` | `ai-bridge doctor --json` |
+| Documento de operação da política | `docs/engineering/EXECUTION_POLICY.md` |
+
+Comprovação em DOM real, três estados: sem política (aprov. e executar
+desabilitados, motivo visível) · com política (aprov. habilita, executar ainda
+não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 ## Ciclo B/UX1 — tela Tarefas com prévia e gate (fatia 1)
 

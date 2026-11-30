@@ -18,7 +18,7 @@ import json
 import sys
 from pathlib import Path
 
-from .adapters import execution
+from .adapters import execution  # noqa: F401  (contrato de execução)
 
 SCHEMA = 'ai_bridge.mcp/v1'
 DEFAULT_DB_ENV = 'AI_BRIDGE_JOBS_DB'
@@ -32,6 +32,11 @@ def jobs_db_path() -> Path:
 def _store():
     from .agent_jobs import JobStore
     return JobStore(jobs_db_path())
+
+
+def _enabled() -> bool:
+    from . import runtime
+    return runtime.execution_enabled()
 
 
 def _log(message: str) -> None:
@@ -64,7 +69,7 @@ def build_server():
             'app': version.APP_NAME,
             'version': version.APP_VERSION,
             'platform': sys.platform,
-            'execution_enabled': execution.EXECUTION_ENABLED,
+            'execution_enabled': _enabled(),
             'jobs_db': str(jobs_db_path()),
             'jobs_db_exists': jobs_db_path().exists(),
         }
@@ -134,20 +139,11 @@ def build_server():
                  description='Submete um job. Bloqueado enquanto a execução está desligada.')
     def bridge_submit_job(agent: str, prompt: str, mode: str = 'delegate',
                           workspace: str = '') -> dict:
-        # Autorização de execução não pode vir de conteúdo controlado por modelo.
-        if not execution.EXECUTION_ENABLED:
-            return {
-                'ok': False,
-                'blocked': True,
-                'reason': 'execução desativada nesta versão; habilite por política local e '
-                          'confirme humanamente antes de submeter',
-                'execution_enabled': False,
-            }
-        try:
-            execution.build_request(agent, prompt, workspace, mode=mode, consent=True)
-        except (ValueError, PermissionError) as exc:
-            return {'ok': False, 'error': str(exc)}
-        return {'ok': False, 'error': 'submissão via MCP ainda não implementada'}
+        from . import runtime
+
+        # Autorização não pode vir de conteúdo controlado por modelo: a política
+        # é um arquivo criado pelo humano e a aprovação é sempre explícita.
+        return runtime.submit(agent, mode, workspace, prompt, approved=False)
 
     return server
 

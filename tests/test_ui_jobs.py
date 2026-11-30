@@ -59,10 +59,26 @@ def test_cancel_is_only_offered_for_cancellable_states():
     assert 'data-cancel' in body
 
 
-def test_preview_never_enables_execution():
+def test_execute_requires_policy_and_explicit_approval():
+    """Sem política o botão nunca habilita; com política, só com aprovação marcada."""
     body = _body('renderRunPreview')
     assert 'execute.disabled = true' in body
-    assert 'execute.disabled = false' not in body
+    assert "approve.disabled = !res.execution_enabled" in body
+    assert "approve.checked = false" in body
+    submit = _body('submitRun')
+    assert "Boolean(approve && approve.checked)" in submit
+    assert "api('submit_agent_run'" in submit
+
+
+def test_approval_checkbox_exists_and_starts_disabled():
+    assert 'id="run-approve"' in HTML
+    assert re.search(r'id="run-approve"[^>]*disabled', HTML)
+    assert 'Autorizo esta execução' in HTML
+
+
+def test_approval_checkbox_toggles_execute_only_when_checked():
+    assert "event.target.checked" in JS
+    assert "execute.disabled = !event.target.checked" in JS
 
 
 def test_preview_shows_argv_cwd_and_limits():

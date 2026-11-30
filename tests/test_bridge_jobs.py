@@ -6,7 +6,6 @@ bloqueada por política.
 import pytest
 
 from ai_bridge import agent_registry
-from ai_bridge.adapters import execution
 from ai_bridge.adapters.contract import LaunchPlan
 from ai_bridge.agent_jobs import JobStore
 from ai_bridge.bridge import Bridge
@@ -107,17 +106,3 @@ def test_submit_is_blocked_while_execution_is_disabled(tmp_path):
     assert payload['ok'] is False
     assert payload['blocked'] is True
     assert payload['execution_enabled'] is False
-
-
-def test_submit_requires_explicit_approval_when_enabled(tmp_path, monkeypatch):
-    monkeypatch.setattr(execution, 'EXECUTION_ENABLED', True)
-    payload = Bridge().submit_agent_run('codex', 'delegate', str(tmp_path), 'p', approved=False)
-    assert payload['blocked'] is True
-    assert 'aprovação' in payload['reason']
-
-
-def test_submit_does_not_pretend_to_start_a_job(tmp_path, monkeypatch):
-    monkeypatch.setattr(execution, 'EXECUTION_ENABLED', True)
-    payload = Bridge().submit_agent_run('codex', 'delegate', str(tmp_path), 'p', approved=True)
-    assert payload['ok'] is False
-    assert 'ainda não ligado' in payload['error']

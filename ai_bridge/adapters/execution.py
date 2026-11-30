@@ -12,7 +12,8 @@ Regras que o desenho impõe:
   revisão somente-leitura com um prompt;
 * quando a CLI documenta leitura por stdin (`codex exec -`), o prompt **não**
   vai em `argv` (mitiga o achado S5, prompt visível na lista de processos);
-* ``EXECUTION_ENABLED`` é ``False``: nenhum caminho aqui inicia processo.
+* este módulo **não** decide se pode executar: quem decide é a política
+  (`execution_policy`), consultada pelo `runtime`.
 """
 from __future__ import annotations
 
@@ -23,9 +24,6 @@ from pathlib import Path
 from .contract import LaunchPlan
 
 SCHEMA = 'ai_bridge.run/v1'
-
-# Enquanto F3 não existir, nada neste módulo executa nada.
-EXECUTION_ENABLED = False
 
 MODES = ('review', 'delegate')
 
@@ -84,7 +82,6 @@ class RunPlan:
             'timeout_seconds': self.limits.timeout_seconds,
             'max_output_bytes': self.limits.max_output_bytes,
             'executed': False,
-            'execution_enabled': EXECUTION_ENABLED,
             'warnings': list(self.warnings),
         }
 

@@ -33,6 +33,10 @@ Outros clientes ─────────────(OpenAI Chat)────
 - **Catálogo unificado para o Codex Desktop**: um seletor só, misturando assinaturas OAuth e API keys, com conexão/desconexão reversível
 - **Protocolos**: Anthropic Messages, OpenAI Chat Completions e OpenAI Responses, com *passthrough* de SSE sem retradução
 - **Interface em dois passos**: escolher provedor → autenticar, com prévia dos modelos e barra fixa de ações; bandeja do sistema e atalhos
+- **Gate de execução auditável**: executar exige um arquivo de política criado
+  pelo humano (agentes autorizados, raízes de workspace, tetos e validade) mais
+  a caixa "Autorizo esta execução" por pedido. Sem política, nada executa —
+  ver [docs/engineering/EXECUTION_POLICY.md](docs/engineering/EXECUTION_POLICY.md)
 - **Tela Tarefas**: fila persistente com estado por tarefa, cancelamento e uma **prévia de execução** que mostra exatamente o que rodaria (`argv`, diretório, limites, prompt por stdin). O botão *Executar* fica desabilitado nesta versão — executar exige autorização local explícita
 - **Tela Agentes (descoberta)**: encontra Codex, Claude Code, Cursor, Copilot, Gemini e OpenCode no PATH, com caminho, versão e motivo quando não pode ser usado. Execução de tarefas permanece **desativada** nesta versão; a tela reporta o que existe e o que não pode ser afirmado (instalado ≠ autenticado ≠ testado)
 - **Testes**: 305 testes offline, sem rede e sem tocar em credenciais reais

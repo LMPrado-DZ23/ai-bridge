@@ -618,10 +618,41 @@ async function renderRunPreview() {
     res.stdin_prompt ? 'prompt: enviado por stdin (não aparece em argv)' : 'prompt: em argv',
     ...(res.warnings || []),
   ].join('\n');
-  if (gate) gate.textContent = res.blocked_reason || '';
+  const approve = document.getElementById('run-approve');
+  if (gate) gate.textContent = res.blocked_reason || _policyLabel(res);
+  if (approve) {
+    approve.disabled = !res.execution_enabled;
+    approve.checked = false;
+  }
   if (execute) {
-    execute.disabled = true;   // execução desligada nesta versão
-    execute.title = res.blocked_reason || 'Execução desativada';
+    execute.disabled = true;   // só habilita com aprovação marcada
+    execute.title = res.execution_enabled ? 'Marque a autorização para executar'
+                                          : (res.blocked_reason || 'Execução desativada');
+  }
+}
+
+function _policyLabel(res) {
+  if (!res.execution_enabled) return 'execução desativada: crie uma política de execução';
+  return res.policy_source ? `política ativa: ${res.policy_source}` : 'política ativa';
+}
+
+async function submitRun() {
+  const execute = document.getElementById('btn-execute-run');
+  const approve = document.getElementById('run-approve');
+  if (!execute || execute.disabled) return;
+  execute.disabled = true;
+  const res = await api('submit_agent_run',
+    document.getElementById('run-agent')?.value || '',
+    document.getElementById('run-mode')?.value || 'delegate',
+    document.getElementById('run-workspace')?.value || '',
+    document.getElementById('run-prompt')?.value || '',
+    Boolean(approve && approve.checked));
+  if (res && res.ok) {
+    toast(`Tarefa enfileirada: ${String(res.job_id).slice(0, 12)}`, 'success');
+    renderJobs();
+  } else {
+    toast((res && (res.reason || res.error)) || 'Não foi possível executar.', 'error');
+    if (approve) approve.checked = false;
   }
 }
 
@@ -1141,6 +1172,11 @@ function wireControls() {
   document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); });
   document.getElementById('btn-refresh-jobs')?.addEventListener('click', () => renderJobs());
   document.getElementById('btn-preview-run')?.addEventListener('click', () => renderRunPreview());
+  document.getElementById('btn-execute-run')?.addEventListener('click', () => submitRun());
+  document.getElementById('run-approve')?.addEventListener('change', (event) => {
+    const execute = document.getElementById('btn-execute-run');
+    if (execute) execute.disabled = !event.target.checked;
+  });
   document.getElementById('btn-refresh-agents')?.addEventListener('click', () => renderAgents(true));
   document.getElementById('btn-retry-agents')?.addEventListener('click', () => renderAgents(true));
   document.getElementById('btn-refresh-logs')?.addEventListener('click', () => renderLogs());

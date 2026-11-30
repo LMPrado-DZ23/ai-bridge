@@ -268,8 +268,12 @@
               <textarea id="run-prompt" rows="3" placeholder="O que o agente deve fazer"></textarea></label>
             <div class="ab-row">
               <button id="btn-preview-run" class="ab-btn ab-btn--primary ab-btn--sm" type="button">Pré-visualizar</button>
+              <label class="ab-check">
+                <input id="run-approve" type="checkbox" disabled />
+                Autorizo esta execução
+              </label>
               <button id="btn-execute-run" class="ab-btn ab-btn--ghost ab-btn--sm" type="button" disabled
-                      title="Execução desativada nesta versão">Executar</button>
+                      title="Execução desativada">Executar</button>
             </div>
             <div id="run-preview" class="ab-agent-caps" aria-live="polite"></div>
             <p class="ab-hint" id="run-gate">A execução está desligada: a prévia mostra exatamente o que rodaria.</p>

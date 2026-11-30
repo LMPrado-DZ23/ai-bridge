@@ -21,8 +21,9 @@ def workspace(tmp_path):
     return root
 
 
-def test_execution_is_disabled_by_policy():
-    assert execution.EXECUTION_ENABLED is False
+def test_execution_module_does_not_decide_policy():
+    """Quem decide executar é a política (runtime), não o contrato de argv."""
+    assert not hasattr(execution, 'EXECUTION_ENABLED')
 
 
 def test_consent_is_required(workspace):
@@ -88,7 +89,7 @@ def test_codex_delegate_sends_the_prompt_on_stdin(workspace):
     assert plan.argv == ('node', 'codex.js', 'exec', '-')
     assert plan.stdin_prompt is True
     assert plan.to_dict()['executed'] is False
-    assert plan.to_dict()['execution_enabled'] is False
+    assert 'execution_enabled' not in plan.to_dict()
 
 
 def test_codex_review_uses_the_real_review_subcommand(workspace):
@@ -133,6 +134,5 @@ def test_plan_never_claims_execution(workspace):
     payload = plan.to_dict()
     assert payload['schema'] == execution.SCHEMA
     assert payload['executed'] is False
-    assert payload['execution_enabled'] is False
     assert payload['cwd'] == str(workspace.resolve())
     assert any('desligada' in warning for warning in plan.warnings)

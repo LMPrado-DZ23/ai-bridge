@@ -237,7 +237,8 @@ button { font-family: inherit; }
   border-radius: 8px; padding: 7px 9px;
 }
 .ab-field textarea { resize: vertical; min-height: 56px; }
-.ab-row { display: flex; gap: 8px; align-items: center; }
+.ab-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ab-check { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .ab-run-form #run-preview { white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .ab-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .ab-agent-note { margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: normal; }
