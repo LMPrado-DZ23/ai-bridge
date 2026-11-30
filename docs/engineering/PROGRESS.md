@@ -235,6 +235,21 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 17 e encerramento (2026-11-30)
+
+Rodada sem achado: `wrappers` (shim lido, nunca executado, destino contido),
+`discovery` (sem subprocesso), `dsh_import` (só leitura) e o **gate** — que se
+mostrou **fail-closed** ao apagar a política, ao reescrevê-la desabilitada e ao
+corrompê-la.
+
+Os três cenários do gate viraram testes de regressão, para que uma otimização de
+cache futura não o abra por acidente.
+
+Auditoria encerrada após 17 rodadas: **14 achados** corrigidos (2 altos, 9 médios,
+3 baixos) e 8 superfícies verificadas sem achado. Residual declarado: proxy local
+sem token de sessão.
+
 ## F9 — auditoria rodada 16: supervisor e fila (2026-11-30)
 
 | Achado | Correção |

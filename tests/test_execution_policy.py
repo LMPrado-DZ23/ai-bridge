@@ -384,3 +384,43 @@ def test_windows_path_case_does_not_reject_a_valid_workspace(tmp_path):
     ok, reason = policy_mod.check(policy, agent='codex', workspace=str(tmp_path),
                                   timeout=10, max_output=10)
     assert ok is True, reason
+
+
+# ─── fail-closed sob edição (round 17) ───────────────────────────────────
+
+def test_deleting_the_policy_disables_execution_despite_a_warm_cache(tmp_path, monkeypatch):
+    """Apagar a política precisa desligar o gate, com cache já aquecido."""
+    target = tmp_path / 'policy.json'
+    target.write_text(json.dumps({
+        'schema': policy_mod.SCHEMA, 'enabled': True, 'agents': ['codex'],
+        'workspace_roots': [str(tmp_path)], 'max_timeout_seconds': 60,
+        'max_output_bytes': 1000, 'max_concurrent': 1, 'max_queue': 5,
+    }), encoding='utf-8')
+    monkeypatch.setenv(policy_mod.POLICY_ENV, str(target))
+
+    assert runtime.current_policy().enabled is True
+    target.unlink()
+    assert runtime.current_policy().enabled is False
+    assert runtime.execution_enabled() is False
+
+
+def test_rewriting_the_policy_disabled_turns_execution_off(tmp_path, monkeypatch):
+    """Editar para `enabled: false` precisa vencer o cache na chamada seguinte."""
+    target = tmp_path / 'policy.json'
+    base = {'schema': policy_mod.SCHEMA, 'agents': ['codex'],
+            'workspace_roots': [str(tmp_path)], 'max_timeout_seconds': 60,
+            'max_output_bytes': 1000, 'max_concurrent': 1, 'max_queue': 5}
+    target.write_text(json.dumps({**base, 'enabled': True}), encoding='utf-8')
+    monkeypatch.setenv(policy_mod.POLICY_ENV, str(target))
+    assert runtime.current_policy().enabled is True
+
+    time.sleep(0.01)                     # mtime_ns precisa mudar
+    target.write_text(json.dumps({**base, 'enabled': False}), encoding='utf-8')
+    assert runtime.current_policy().enabled is False
+
+
+def test_corrupt_policy_disables_execution(tmp_path, monkeypatch):
+    target = tmp_path / 'policy.json'
+    target.write_text('{"enabled": true,', encoding='utf-8')
+    monkeypatch.setenv(policy_mod.POLICY_ENV, str(target))
+    assert runtime.current_policy().enabled is False

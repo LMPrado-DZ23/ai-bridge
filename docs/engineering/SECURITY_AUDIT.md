@@ -336,3 +336,46 @@ Pergunta da rodada: o histórico pode afirmar algo que não aconteceu?
 Evidência: `test_job_claimed_without_payload_says_it_was_a_restart`,
 `test_runner_exception_records_internal_error`,
 `test_internal_error_hint_is_bounded`.
+
+## Rodada 17 — descoberta, shims e gate: nenhum achado, garantias fixadas (2026-11-30)
+
+Esta rodada **não encontrou defeito**. O que foi verificado:
+
+| Superfície | Verificação | Resultado |
+|---|---|---|
+| Resolução de shim (`wrappers.py`) | shim é lido (limite 64 KB), nunca executado; destino existe, é único, e `_inside()` com `commonpath` sobre caminhos resolvidos recusa alvo fora do diretório do shim | correto — 18 testes já cobriam |
+| Execução de `--version` | `subprocess.run(lista, shell=False)` com timeout e saída limitada; shim nunca vira comando | correto |
+| `discovery.py` | não chama subprocesso nenhum | correto |
+| `dsh_import.py` | só lê (`yaml.safe_load`), não escreve | correto |
+| **Gate** com política apagada | cache aquecido com `enabled: true`, arquivo removido → `enabled=False` | **fail-closed**, sem fail-open |
+| **Gate** com política reescrita | `enabled: true` → arquivo passa a `false` → desliga na chamada seguinte | correto |
+| **Gate** com JSON corrompido | `enabled=False` | correto |
+
+O gate é o controle que decide se um agente pode executar; os três cenários acima
+agora são **testes de regressão** (`test_deleting_the_policy_disables_execution_despite_a_warm_cache`,
+`test_rewriting_the_policy_disabled_turns_execution_off`,
+`test_corrupt_policy_disables_execution`), para que uma futura otimização de cache
+não abra o gate por acidente.
+
+## Encerramento da auditoria (17 rodadas)
+
+| # | Achado | Gravidade | Rodada |
+|---|---|---|---|
+| C1 | prompt sem limite estoura `argv` no Windows | alto | 10 |
+| C8 | renovação OAuth concorrente pode derrubar a sessão | **alto** | 13 |
+| C2 | `~/.ai-bridge` 0755 com arquivo 0600 | médio | 10 |
+| C3 | `int(limit)` sem proteção no servidor MCP | médio | 10 |
+| C4 | metacaractere não citado no `cmd /k` | médio | 11 |
+| C5 | `base_url` sem validação de esquema | médio | 12 |
+| C7 | stream SSE sem teto de bytes | médio | 12 |
+| C10 | state do Codex gravado sem atomicidade | médio | 14 |
+| C11 | state corrompido estourava no `disconnect` | médio | 14 |
+| C12 | pedido malformado → 500 HTML | médio | 15 |
+| C13 | destino 200 com HTML → 500 | médio | 15 |
+| C6 | destino inválido devolvia 500 em vez de 400 | baixo | 12 |
+| C9 | helpers de registro mortos e silenciosos | baixo | 14 |
+| C14 | `failed` sem motivo no histórico | baixo | 16 |
+
+**Residual conhecido e declarado**: o proxy local não exige token de sessão
+(qualquer processo do mesmo usuário alcança `127.0.0.1`). Mitigar muda o contrato
+com clientes locais; está registrado, não escondido.
