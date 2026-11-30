@@ -352,3 +352,64 @@ def test_consensus_duplicate_reviewer_is_refused(db, tmp_path):
 
 def test_consensus_missing_file_exits_3(db, tmp_path):
     assert run_cli('consensus', 'check', str(tmp_path / 'x.json'), db=db).returncode == 3
+
+
+# ─── workflow DAG (F5) ────────────────────────────────────────────────────
+
+def _workflow_file(tmp_path, payload):
+    target = tmp_path / 'workflow.json'
+    target.write_text(json.dumps(payload), encoding='utf-8')
+    return target
+
+
+def test_workflow_validate_plans_waves(db, tmp_path):
+    target = _workflow_file(tmp_path, {'name': 'demo', 'tasks': [
+        {'id': 'plan', 'objective': 'planejar'},
+        {'id': 'impl', 'objective': 'implementar', 'depends_on': ['plan']},
+        {'id': 'review', 'objective': 'revisar', 'depends_on': ['impl']},
+        {'id': 'docs', 'objective': 'documentar', 'depends_on': ['impl']},
+    ]})
+    result = run_cli('workflow', 'validate', str(target), '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload['waves'] == [['plan'], ['impl'], ['review', 'docs']]
+    assert payload['executed'] is False
+    assert payload['requires_human_approval'] is True
+
+
+def test_workflow_validate_refuses_executable_keys(db, tmp_path):
+    target = _workflow_file(tmp_path, {'tasks': [
+        {'id': 'a', 'objective': 'x', 'command': 'rm -rf /'}]})
+    result = run_cli('workflow', 'validate', str(target), '--json', db=db)
+    assert result.returncode == 1
+    assert 'command' in json.loads(result.stdout)['error']
+
+
+def test_workflow_validate_detects_cycle(db, tmp_path):
+    target = _workflow_file(tmp_path, {'tasks': [
+        {'id': 'a', 'objective': 'x', 'depends_on': ['b']},
+        {'id': 'b', 'objective': 'y', 'depends_on': ['a']}]})
+    result = run_cli('workflow', 'validate', str(target), '--json', db=db)
+    assert result.returncode == 1
+    assert 'ciclo' in json.loads(result.stdout)['error']
+
+
+def test_workflow_validate_refuses_retry_without_idempotency(db, tmp_path):
+    target = _workflow_file(tmp_path, {'tasks': [
+        {'id': 'a', 'objective': 'x', 'retries': 2}]})
+    result = run_cli('workflow', 'validate', str(target), '--json', db=db)
+    assert result.returncode == 1
+    assert 'idempotente' in json.loads(result.stdout)['error']
+
+
+def test_workflow_markdown_output(db, tmp_path):
+    target = _workflow_file(tmp_path, {'name': 'md', 'tasks': [
+        {'id': 'a', 'objective': 'x'}]})
+    result = run_cli('workflow', 'validate', str(target), '--markdown', db=db)
+    assert result.returncode == 0
+    assert '## Workflow — md' in result.stdout
+    assert '**não**' in result.stdout
+
+
+def test_workflow_missing_file_exits_3(db, tmp_path):
+    assert run_cli('workflow', 'validate', str(tmp_path / 'nada.json'), db=db).returncode == 3

@@ -143,6 +143,7 @@ ai-bridge handoff export --objective "revisar X" --out h.json   # contexto redig
 ai-bridge handoff validate h.json
 ai-bridge review check findings.json --workspace . --fail-on high   # dedup + verificação de linha
 ai-bridge consensus check opinions.json --markdown   # divergência e confiança
+ai-bridge workflow validate workflow.json --markdown   # DAG, ondas, sem execução
 ```
 
 Ferramentas (todas com prefixo `bridge_`):

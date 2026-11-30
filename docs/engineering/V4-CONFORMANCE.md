@@ -81,7 +81,7 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 6 | Delegar/orquestrar | **PASS** parcial: prévia + aprovação; execução depende de política/host |
 | 7 | Revisões | **PASS parcial** (F5, sem UI ainda): findings estruturados, dedup e verificação de linha via `ai-bridge review check` |
 | 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
-| 9 | Workflows/consenso | **PASS parcial**: consenso pronto (CLI `consensus check`); workflow DAG é a próxima fatia |
+| 9 | Workflows/consenso | **PASS parcial**: consenso e DAG validados por CLI; falta a UI (F6) |
 | 10 | MCP (painel) | **NOT_IN_SCOPE**: servidor existe; painel de servidores é F6 |
 | 11 | Workspaces | **NOT_IN_SCOPE** (F5/F7) |
 | 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |
@@ -106,7 +106,13 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | Consenso com divergências e confiança | **PASS** | `divergences` nomeia pares e vereditos; `consensus_confidence` é a menor entre quem votou |
 | Maioria não substitui testes / achado crítico prevalece | **PASS** | veredito dividido é `divergent` (nunca aprovado); achado crítico reprova mesmo com aprovação unânime |
 | Sem auto-merge | **PASS** | `auto_merge` sempre `false`, `requires_human_approval` sempre `true`; `validate_result` recusa `auto_merge: true` |
-| Consenso e workflows (DAG) | **NOT_IN_SCOPE** | fatias seguintes |
+| Consenso (opiniões independentes, divergências, sem auto-merge) | **PASS** | `ai_bridge.consensus/v1` + CLI |
+| Workflow declarativo com DAG acíclico, dependências e ondas | **PASS** | `ai_bridge.workflow/v1`; ciclo e profundidade detectados |
+| Sem eval / execução arbitrária | **PASS** | chaves `command`/`shell`/`eval`/`run`/`script` recusadas; nada executa |
+| Retry limitado só com idempotência | **PASS** | `retries > 0` exige `idempotent: true`; senão erro |
+| Estados explícitos, dependência quebrada bloqueia | **PASS** | `pending/running/succeeded/failed/blocked/skipped`; falha bloqueia dependentes |
+| Stop-gate opt-in com limite de iterações | **PASS** | `stop_reason` para por limite, consenso ou conclusão |
+| Limites de concorrência/tentativas/profundidade/tarefas | **PASS** | 8 / 3 / 8 / 50, validados |
 
 ## Requisitos de entrega
 

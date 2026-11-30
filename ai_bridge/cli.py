@@ -351,6 +351,41 @@ def cmd_consensus_check(args) -> int:
     return EXIT_BLOCKED          # divergent/insufficient: decisão humana
 
 
+def cmd_workflow_validate(args) -> int:
+    """Valida um workflow declarativo e, com --plan, mostra ondas e profundidade."""
+    from . import workflow
+
+    path = Path(args.file)
+    if not path.is_file():
+        _emit({'ok': False, 'error': 'arquivo não encontrado', 'file': str(path)},
+              args.json, [f'arquivo não encontrado: {path}'])
+        return EXIT_NOT_FOUND
+    try:
+        raw = json.loads(path.read_text(encoding='utf-8'))
+    except ValueError as exc:
+        _emit({'ok': False, 'error': f'JSON inválido: {exc}'}, args.json, [])
+        return EXIT_ERROR
+
+    try:
+        normalized = workflow.normalize(raw)
+        plan = workflow.plan(normalized)
+    except workflow.WorkflowError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [f'workflow inválido: {exc}'])
+        return EXIT_ERROR
+
+    payload = {'ok': True, 'schema': plan['schema'], 'name': plan['name'],
+               'tasks': len(plan['order']), 'waves': plan['waves'],
+               'max_concurrency': plan['max_concurrency'],
+               'executed': False, 'requires_human_approval': True}
+    if args.markdown:
+        print(workflow.render(plan))
+    else:
+        _emit(payload, args.json,
+              [f"workflow válido: {payload['tasks']} tarefa(s) em "
+               f"{len(plan['waves'])} onda(s) · não executa"])
+    return EXIT_OK
+
+
 def cmd_mcp_serve(args) -> int:
     from . import mcp_server
     return mcp_server.main([])
@@ -451,6 +486,14 @@ def build_parser() -> argparse.ArgumentParser:
     consensus_check.add_argument('--markdown', action='store_true')
     consensus_check.add_argument('--json', action='store_true')
     consensus_check.set_defaults(func=cmd_consensus_check)
+
+    workflow_parser = sub.add_parser('workflow', help='workflow declarativo (DAG)')
+    workflow_sub = workflow_parser.add_subparsers(dest='workflow_command', required=True)
+    wf_validate = workflow_sub.add_parser('validate', help='valida e mostra as ondas')
+    wf_validate.add_argument('file', help='JSON com a especificação do workflow')
+    wf_validate.add_argument('--markdown', action='store_true')
+    wf_validate.add_argument('--json', action='store_true')
+    wf_validate.set_defaults(func=cmd_workflow_validate)
 
     mcp = sub.add_parser('mcp', help='servidor MCP')
     mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)

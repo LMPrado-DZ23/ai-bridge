@@ -220,6 +220,25 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F5 — fatia 4: workflow DAG declarativo (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge.workflow/v1`: tarefas com dependências, agente, papel, timeout, retries, idempotência | `tests/test_workflow.py` (39) |
+| **Sem eval**: `command`, `shell`, `eval`, `run`, `script` (e qualquer chave extra) são recusados | `test_executable_keys_are_refused`, `test_unknown_spec_key_is_refused` |
+| Ciclo detectado (direto, longo, auto-dependência) e limite de profundidade | `test_direct_cycle_is_detected`, `test_depth_limit_is_enforced` |
+| Retry só com idempotência declarada | `test_retry_requires_idempotency` |
+| Ondas paralelizáveis + ordem topológica | `test_mixed_graph_respects_dependencies` |
+| Estados explícitos; falha **bloqueia** dependentes em vez de rodar sem entrada | `test_failure_blocks_dependents_instead_of_running_them` |
+| Retry idempotente até o limite, depois falha | `test_idempotent_task_is_retried_until_the_limit` |
+| Stop-gate: fim, limite de iteração ou decisão de consenso | `test_stop_gate_respects_the_iteration_limit` |
+| CLI `workflow validate --markdown/--json` (exit 0/1/3) | `tests/test_cli.py` (+6) |
+
+Demonstração real: DAG de 4 tarefas → 3 ondas (`plan` → `impl` → `review, docs`),
+`executed: false`, `requires_human_approval: true`; workflow com `command` recusado
+com exit 1.
+
 ## Ciclo C/F5 — fatia 3: consenso adversarial (2026-11-30)
 
 | Entrega | Evidência |
