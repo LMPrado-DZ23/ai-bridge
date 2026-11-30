@@ -189,3 +189,25 @@ repassada ao provedor e voltava 200. Ambos agora são 400 com mensagem própria.
 Decisão registrada: `messages: []` (lista vazia) **não** é barrada na borda — segue
 para o provedor, que responde 400. Validar conteúdo aqui quebraria 14 testes que
 usam lista vazia como atalho e não é o papel do proxy substituir a API do destino.
+
+## APIs de orquestração exercitadas como a UI as chama (2026-11-30)
+
+Requisições HTTP reais ao `POST /api/<método>` do modo navegador — o mesmo caminho
+que os botões das telas Revisões, Workflows e Consenso percorrem.
+
+| Método | Entrada | Resultado |
+|---|---|---|
+| `analyze_review` | 2 achados em `README.md`, um com linha 1 e outro com linha 99999 | `ok:true`, `total:2`, `unverified:1`, `by_line_status {verified:1, line_out_of_range:1}`, fingerprint por achado |
+| `analyze_review` | achado **sem `evidence`** | `ok:false`, "finding sem evidência" — entrada inválida é recusada por inteiro |
+| `plan_workflow` | DAG de 4 tarefas | `waves [['plan'],['impl'],['review','docs']]`, `max_concurrency:1`, `requires_human_approval:true`, `executed:false` |
+| `synthesize_consensus` | 2 revisores (aprova + rejeita) | `decision:'divergent'`, `auto_merge:false`, `requires_human_approval:true`, divergência registrada |
+| `get_workspaces` | — | `ok:true`, `count:0` (nenhum workspace autorizado nesta máquina) |
+
+O que isso confirma do contrato: **achado com linha fora do arquivo não é
+descartado** — é marcado `line_out_of_range` e continua no resultado, com o total
+preservado. Já **entrada estruturalmente inválida** (sem `evidence`, sem `line`)
+recusa o lote com mensagem explícita, em vez de analisar parcialmente e devolver um
+resultado que pareceria completo.
+
+Limite: os achados foram sintéticos, apontando para arquivos deste repositório;
+nenhum agente real gerou as revisões (ver G11).
