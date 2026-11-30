@@ -205,3 +205,20 @@ rea-agents 6.10.1 e **Mistral Vibe 3.1.5** (`vibe`).
 
 Controle: `AI_BRIDGE_AGENT_AUTOSCAN=0` desliga; `AI_BRIDGE_AGENT_SCAN_DIRS` fixa os
 diretórios (usado nos testes, que não podem depender da máquina).
+
+### Kimi Code: instalado fora do PATH (2026-11-30)
+
+O Kimi Code se instala em `~/.kimi-code/bin/kimi.exe`, **fora do PATH** — o `which`
+nunca o encontraria, e a tela dizia "não instalado" para uma CLI logada e funcionando.
+
+Correções:
+
+1. a varredura passou a olhar também `~/.<app>/bin` para diretórios cujo nome sugere
+   agente (`~/.kimi-code`, `~/.qwen`, `~/.vibe`, ...);
+2. `AgentSpec.path_hint` guarda o caminho achado e `_describe` o usa **antes** do
+   `which` — sem isso o binário aparecia na varredura e sumia na hora de descrever.
+
+Resultado: **Kimi Code 2.8.1 detectado**, e nesta máquina o app passou a encontrar
+**10** agentes: codex 0.172.0, claude 2.1.332, copilot 1.0.117, gemini 0.71.1,
+opencode 1.19.6, aider 0.86.2, qwen 0.29.1, rea-agents 6.10.1, Mistral Vibe 3.1.5 e
+Kimi Code 2.8.1.

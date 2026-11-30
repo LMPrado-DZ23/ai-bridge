@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from .adapters import execution
@@ -66,6 +66,9 @@ class AgentSpec:
     # Candidatas: o probe só marca True se a string aparecer no --help real.
     capability_flags: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ('win32', 'darwin', 'linux')
+    # Caminho resolvido pela varredura: CLIs como o Kimi Code instalam em
+    # ~/.kimi-code/bin/kimi.exe, fora do PATH, onde o `which` nunca as acharia.
+    path_hint: str = ''
 
     def supports_current_platform(self) -> bool:
         return sys.platform in self.platforms
@@ -265,6 +268,19 @@ def scan_directories() -> list[Path]:
         home / '.bun' / 'bin',
         home / '.deno' / 'bin',
     ]
+    # CLIs que se instalam em diretório próprio, fora do PATH (~/.kimi-code/bin,
+    # ~/.qwen/bin, ~/.vibe/bin...). Só diretórios cujo nome sugere agente.
+    try:
+        for child in home.iterdir():
+            if not child.is_dir() or not child.name.startswith('.'):
+                continue
+            if not _AGENT_HINTS.search(child.name.lstrip('.')):
+                continue
+            bin_dir = child / 'bin'
+            if bin_dir.is_dir():
+                candidates.append(bin_dir)
+    except OSError:
+        pass
     return [path for path in candidates if path.is_dir()]
 
 
@@ -324,11 +340,38 @@ def effective_specs(dirs=None) -> tuple:
         return tuple(SPECS)
     now = time.time()
     if (now - _SCAN_CACHE['at']) < AUTOSCAN_TTL_SECONDS and _SCAN_CACHE['specs']:
-        return tuple(SPECS) + tuple(_SCAN_CACHE['specs'])
-    extra = auto_specs(dirs=dirs)
+        return _merge(_SCAN_CACHE.get('curated') or [], _SCAN_CACHE['specs'])
+
+    curated: list = []
+    extra: list = []
+    seen: set[str] = set()
+    for stem, path in scan_agent_binaries(dirs=dirs):
+        owner = next((spec for spec in SPECS
+                      if spec.id.lower() == stem
+                      or stem in {name.lower() for name in spec.binaries}), None)
+        if owner is not None:
+            # Só vale como hint quando o PATH não resolve: fora do PATH nada acha.
+            if shutil.which(stem) is None:
+                curated.append(replace(owner, path_hint=str(path)))
+            continue
+        if stem in seen:
+            continue
+        seen.add(stem)
+        extra.append(AgentSpec(id=stem, label=stem,
+                               description='Detectado automaticamente nesta máquina.',
+                               binaries=(stem,), docs='', path_hint=str(path)))
     _SCAN_CACHE['at'] = now
     _SCAN_CACHE['specs'] = extra
-    return tuple(SPECS) + tuple(extra)
+    _SCAN_CACHE['curated'] = curated
+    return _merge(curated, extra)
+
+
+def _merge(curated: list, extra: list) -> tuple:
+    """Curados no lugar, automáticos no fim (ordem estável para a tela)."""
+    merged = {spec.id: spec for spec in SPECS}
+    for spec in curated:
+        merged[spec.id] = spec
+    return tuple(merged.values()) + tuple(extra)
 
 
 # Discovery results are cached briefly: the UI re-renders on every navigation.
@@ -468,11 +511,17 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version,
         return entry
 
     path = None
-    for binary in spec.binaries:
-        found = which(binary)
-        if found:
-            path = found
-            break
+    # Caminho já resolvido pela varredura tem precedência: Kimi Code instala em
+    # ~/.kimi-code/bin, fora do PATH.
+    hinted = getattr(spec, 'path_hint', '') or ''
+    if hinted and Path(hinted).is_file():
+        path = hinted
+    if path is None:
+        for binary in spec.binaries:
+            found = which(binary)
+            if found:
+                path = found
+                break
 
     if not path:
         # Distinto de "existe mas não roda": aqui o binário realmente não está no PATH.

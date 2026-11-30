@@ -373,12 +373,13 @@ def test_autoscan_finds_a_cli_the_catalog_does_not_know(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '1')
     monkeypatch.setattr(agent_registry, '_SCAN_CACHE', {'at': 0.0, 'specs': []})
 
-    specs = agent_registry.effective_specs()
-    ids = [spec.id for spec in specs]
-    assert 'codex' in ids                      # curados continuam
-    assert 'kimi-cli' in ids                   # detectado automaticamente
-    assert 'playwright' not in ids             # auxiliar, nao agente
-    assert 'notepad' not in ids
+    specs = {spec.id: spec for spec in agent_registry.effective_specs()}
+    assert 'codex' in specs                    # curados continuam
+    # kimi-cli é binário curado: entra pelo caminho do spec existente
+    assert 'kimi' in specs
+    assert specs['kimi'].path_hint.endswith('kimi-cli.exe')
+    assert 'playwright' not in specs           # auxiliar, nao agente
+    assert 'notepad' not in specs
 
 
 def test_autoscan_can_be_turned_off(tmp_path, monkeypatch):
@@ -401,3 +402,34 @@ def test_autoscan_ignores_helper_binaries_of_an_agent(tmp_path, monkeypatch):
     ids = [spec.id for spec in agent_registry.effective_specs()]
     assert 'kimi-agent' in ids
     assert not any('native-host' in i or 'command-runner' in i for i in ids)
+
+
+def test_curated_binary_outside_path_is_found_via_scan(tmp_path, monkeypatch):
+    """Kimi Code instala em ~/.kimi-code/bin: fora do PATH e invisível ao which."""
+    bin_dir = tmp_path / 'bin'
+    bin_dir.mkdir()
+    (bin_dir / 'kimi.exe').write_bytes(b'')
+    monkeypatch.setenv('AI_BRIDGE_AGENT_SCAN_DIRS', str(bin_dir))
+    monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '1')
+    monkeypatch.setattr(agent_registry, '_SCAN_CACHE', {'at': 0.0, 'specs': []})
+    monkeypatch.setattr(agent_registry.shutil, 'which', lambda name: None)
+
+    specs = {spec.id: spec for spec in agent_registry.effective_specs()}
+    assert specs['kimi'].path_hint.endswith('kimi.exe')
+
+
+def test_describe_prefers_the_hinted_path(tmp_path):
+    exe = tmp_path / 'kimi.exe'
+    exe.write_bytes(b'')
+    spec = agent_registry.AgentSpec(id='kimi', label='Kimi', description='',
+                                    binaries=('kimi',), path_hint=str(exe))
+    probe = lambda executable, args: {'status': 'ok', 'version': '1.0', 'detail': ''}
+    entry = agent_registry._describe(spec, which=lambda name: None, probe=probe)
+    assert entry['installed'] is True
+    assert entry['path'] == str(exe)
+
+
+def test_describe_without_hint_still_reports_not_found():
+    spec = agent_registry.AgentSpec(id='x', label='X', description='', binaries=('x',))
+    entry = agent_registry._describe(spec, which=lambda name: None, probe=_no_probe)
+    assert entry['state'] == 'not_found'
