@@ -206,3 +206,60 @@ def test_runtime_does_not_import_the_legacy_runner():
         source = (_pathlib.Path('ai_bridge') / module).read_text(encoding='utf-8')
         assert 'from ai_bridge.agents' not in source, module
         assert 'from .agents' not in source, module
+
+
+# ─── retenção e limpeza (F3: "retenção e limpeza") ─────────────────────────
+
+def _age(store, job, days):
+    with store.connect() as db:
+        db.execute("UPDATE jobs SET updated_epoch=? WHERE id=?",
+                   (time.time() - days * 86400, job))
+
+
+def test_prune_removes_only_old_terminal_jobs(store):
+    old_failed = store.create('codex')
+    store.transition(old_failed, 'queued', 'running')
+    store.transition(old_failed, 'running', 'failed')
+    _age(store, old_failed, 40)
+
+    fresh_ok = store.create('claude')
+    store.transition(fresh_ok, 'queued', 'running')
+    store.transition(fresh_ok, 'running', 'succeeded')
+
+    queued = store.create('codex')
+    running = store.create('claude')
+    store.claim_next(60)
+
+    assert store.prune(30) == 1
+    remaining = {job['id'] for job in store.list()}
+    assert old_failed not in remaining
+    assert {fresh_ok, queued, running} <= remaining
+
+
+def test_prune_dry_run_does_not_delete(store):
+    job = store.create('codex')
+    store.transition(job, 'queued', 'running')
+    store.transition(job, 'running', 'failed')
+    _age(store, job, 10)
+    assert store.prune(5, dry_run=True) == 1
+    assert store.get(job)['state'] == 'failed'
+    assert store.prune(5) == 1
+    with pytest.raises(KeyError):
+        store.get(job)
+
+
+def test_prune_never_touches_cancel_requested(store):
+    job = store.create('codex')
+    store.transition(job, 'queued', 'running')
+    store.transition(job, 'running', 'cancel_requested')
+    _age(store, job, 400)
+    assert store.prune(30) == 0
+    assert store.get(job)['state'] == 'cancel_requested'
+
+
+def test_count_active_counts_non_terminal_states(store):
+    assert store.count_active() == 0
+    store.create('codex')
+    assert store.count_active() == 1
+    store.claim_next(60)
+    assert store.count_active() == 1

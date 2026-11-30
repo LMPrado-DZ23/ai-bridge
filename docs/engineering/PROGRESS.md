@@ -212,6 +212,27 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F3 — retenção, limpeza e backpressure (fechando o DoD)
+
+O checklist do F3 pedia "retenção e limpeza" e "backpressure"; nenhum dos dois existia.
+
+| Entrega | Evidência |
+|---|---|
+| `JobStore.prune(older_than_days, dry_run=)` remove **só** jobs terminais antigos; nunca `queued`/`running`/`cancel_requested` | `test_prune_removes_only_old_terminal_jobs`, `test_prune_never_touches_cancel_requested` |
+| `JobStore.count_active()` para medir ocupação da fila | `test_count_active_counts_non_terminal_states` |
+| Política `max_queue` (padrão 50, teto 1000) | `test_max_queue_defaults_and_clamps` |
+| `runtime.submit` recusa com `fila cheia (N/M)` em vez de enfileirar sem limite | `test_submit_refuses_when_the_queue_is_full` |
+| `ai-bridge jobs prune --older-than N [--dry-run] [--json]` | `test_jobs_prune_dry_run_then_real` |
+
+Demonstração real: com 1 job de 40 dias, 1 recém-concluído, 1 `queued` e 1
+`running`, o `prune --older-than 30` removeu **1** e manteve os outros três
+(`remaining: 2` porque um dos quatro era o `running` já contado).
+
+Erro meu no caminho: um `str.replace` inseriu o bloco do `prune` **dentro** do
+laço de subcomandos e quebrou a indentação do `cli.py`; detectado por
+`invalid-syntax` do ruff e corrigido reescrevendo o bloco.
+
 ## F8 — instalador verificável (sem NSIS instalado)
 
 O `.nsi` existia desde o ciclo A e **nunca tinha sido validado**. Defeitos encontrados:

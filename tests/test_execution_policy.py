@@ -321,3 +321,29 @@ def test_commonpath_error_counts_as_outside(tmp_path, monkeypatch):
                                   timeout=10, max_output=10)
     assert ok is False
     assert 'fora das raízes' in reason
+
+
+# ─── backpressure (max_queue) ──────────────────────────────────────────────
+
+def test_max_queue_defaults_and_clamps(tmp_path):
+    assert policy_mod.load_policy(write_policy(tmp_path)).max_queue == 50
+    invalid = policy_mod.load_policy(write_policy(tmp_path, max_queue='muitos'))
+    assert invalid.max_queue == 50
+    assert any('max_queue' in w for w in invalid.warnings)
+    huge = policy_mod.load_policy(write_policy(tmp_path, max_queue=10**9))
+    assert huge.max_queue == policy_mod.MAX_QUEUE_CEILING
+
+
+def test_submit_refuses_when_the_queue_is_full(tmp_path, monkeypatch, fake_agent):
+    monkeypatch.setenv(policy_mod.POLICY_ENV, write_policy(tmp_path, max_queue=1))
+    store = JobStore(tmp_path / 'jobs.db')
+    first = runtime.submit('codex', 'delegate', str(tmp_path), 'um', approved=True,
+                           store=store, supervisor=RecordingSupervisor(store))
+    assert first['ok'] is True
+
+    second = runtime.submit('codex', 'delegate', str(tmp_path), 'dois', approved=True,
+                            store=store, supervisor=RecordingSupervisor(store))
+    assert second['ok'] is False
+    assert second['blocked'] is True
+    assert 'fila cheia' in second['reason']
+    assert second['queue_size'] == 1

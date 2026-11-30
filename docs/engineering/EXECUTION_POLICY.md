@@ -28,6 +28,7 @@ O binário publicado, o CLI e o servidor MCP se comportam assim.
   "max_timeout_seconds": 600,
   "max_output_bytes": 200000,
   "max_concurrent": 1,
+  "max_queue": 50,
   "expires_at": "2026-12-31"
 }
 ```
@@ -48,6 +49,7 @@ O binário publicado, o CLI e o servidor MCP se comportam assim.
 | workspace fora de `workspace_roots` | `submit` recusa |
 | `timeout`/`max_output` acima dos limites | recusa; sem valor explícito, herda o teto |
 | `approved` ausente | recusa: aprovação é humana e por pedido |
+| fila com `max_queue` jobs ativos | recusa com `fila cheia (N/M)` |
 | JSON inválido / schema diferente | desligado, com motivo |
 
 Limites absolutos do código: timeout ≤ 1800 s, saída ≤ 10 MB, concorrência ≥ 1.

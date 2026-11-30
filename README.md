@@ -100,6 +100,7 @@ ai-bridge jobs list --json        # fila persistente de tarefas
 ai-bridge jobs status <id>        # estado de um job
 ai-bridge jobs result <id>        # resultado (a saída não é persistida por padrão)
 ai-bridge jobs cancel <id>        # pede cancelamento
+ai-bridge jobs prune --older-than 30 --dry-run   # limpeza de jobs concluídos
 ```
 
 Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado ·

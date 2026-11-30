@@ -135,3 +135,27 @@ def test_cli_output_carries_no_secret_material(command, db):
                             encoding='utf-8', errors='replace', timeout=180)
     assert 'sk-nao-deve-aparecer' not in result.stdout + result.stderr
     assert 'sk-ant-nao-deve-aparecer' not in result.stdout + result.stderr
+
+
+def test_jobs_prune_dry_run_then_real(db):
+    import time
+
+    from ai_bridge.agent_jobs import JobStore
+
+    store = JobStore(db)
+    old = store.create('codex')
+    store.transition(old, 'queued', 'running')
+    store.transition(old, 'running', 'failed')
+    with store.connect() as conn:
+        conn.execute("UPDATE jobs SET updated_epoch=? WHERE id=?",
+                     (time.time() - 40 * 86400, old))
+
+    dry = run_cli('jobs', 'prune', '--dry-run', '--json', db=db)
+    assert dry.returncode == 0, dry.stderr
+    assert json.loads(dry.stdout)['removed'] == 1
+    assert JobStore(db).get(old)['state'] == 'failed'      # dry-run não apaga
+
+    real = run_cli('jobs', 'prune', '--json', db=db)
+    assert json.loads(real.stdout)['removed'] == 1
+    with pytest.raises(KeyError):
+        JobStore(db).get(old)

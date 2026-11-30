@@ -16,6 +16,7 @@ Formato (`ai_bridge.policy/v1`):
   "max_timeout_seconds": 600,
   "max_output_bytes": 200000,
   "max_concurrent": 1,
+  "max_queue": 50,
   "expires_at": "2026-12-31"
 }
 ```
@@ -34,6 +35,7 @@ DEFAULT_POLICY_PATH = Path.home() / '.ai-bridge' / 'execution-policy.json'
 
 MAX_TIMEOUT_CEILING = 1800
 MAX_OUTPUT_CEILING = 10_000_000
+MAX_QUEUE_CEILING = 1000
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,7 @@ class ExecutionPolicy:
     max_timeout_seconds: int = 300
     max_output_bytes: int = 200_000
     max_concurrent: int = 1
+    max_queue: int = 50
     expires_at: str = ''
     source: str = ''
     reason: str = ''
@@ -111,6 +114,15 @@ def load_policy(path=None) -> ExecutionPolicy:
     if output > MAX_OUTPUT_CEILING:
         output = MAX_OUTPUT_CEILING
         warnings.append('max_output_bytes truncado no limite')
+    try:
+        queue = max(1, int(data.get('max_queue', 50)))
+    except (TypeError, ValueError):
+        queue = 50
+        warnings.append('max_queue inválido; usando 50')
+    if queue > MAX_QUEUE_CEILING:
+        queue = MAX_QUEUE_CEILING
+        warnings.append('max_queue truncado no limite')
+
     if not agents:
         warnings.append('nenhum agente autorizado')
     if not roots:
@@ -123,6 +135,7 @@ def load_policy(path=None) -> ExecutionPolicy:
         max_timeout_seconds=timeout,
         max_output_bytes=output,
         max_concurrent=concurrent,
+        max_queue=queue,
         expires_at=str(data.get('expires_at') or ''),
         source=str(file),
         warnings=tuple(warnings),

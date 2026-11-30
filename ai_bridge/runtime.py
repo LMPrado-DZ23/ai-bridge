@@ -128,6 +128,12 @@ def submit(agent: str, mode: str, workspace: str, prompt: str, *,
         return {'ok': False, 'error': str(exc), 'modes': caps.get('modes', {})}
 
     store = store or JobStore(default_db_path())
+    active = store.count_active()
+    if active >= policy.max_queue:
+        return {'ok': False, 'blocked': True, 'execution_enabled': True,
+                'reason': f'fila cheia ({active}/{policy.max_queue}); '
+                          'aguarde ou cancele tarefas',
+                'queue_size': active, 'max_queue': policy.max_queue}
     supervisor = supervisor or _supervisor(policy, store)
     if supervisor is None:                      # pragma: no cover - defensivo
         return {'ok': False, 'blocked': True, 'reason': 'supervisor indisponível'}

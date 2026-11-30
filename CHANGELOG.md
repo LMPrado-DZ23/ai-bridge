@@ -10,6 +10,8 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - **Política de execução** (`ai_bridge.policy/v1`) com agentes, raízes, tetos e
   validade; aprovação humana por pedido. Sem política, execução permanece
   desligada.
+- **Retenção e backpressure**: `jobs prune` e limite de fila (`max_queue`) na
+  política de execução.
 - **Tela Tarefas** com fila persistente, cancelamento e prévia de execução
   (argv/cwd/limites). Execução permanece desabilitada por política.
 - **Servidor MCP stdio** (`ai-bridge mcp serve`) com 8 ferramentas `bridge_*`,

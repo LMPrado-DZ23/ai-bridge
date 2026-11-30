@@ -177,6 +177,35 @@ class JobStore:
                 db.rollback()
                 raise
 
+    def count_active(self):
+        """Jobs que ainda ocupam a fila (nem terminais nem presos)."""
+        with closing(self.connect()) as db:
+            row = db.execute(
+                "SELECT COUNT(*) FROM jobs WHERE state IN "
+                "('queued','running','cancel_requested')").fetchone()
+            return int(row[0])
+
+    def prune(self, older_than_days=30, *, dry_run=False):
+        """Remove jobs **terminais** mais velhos que N dias.
+
+        Nunca toca em `queued`/`running`/`cancel_requested`: apagar um job em
+        execução perderia o rastro de um processo vivo. Com `dry_run` apenas
+        conta. Retorna quantos jobs seriam/e foram removidos.
+        """
+        cutoff = time.time() - max(0.0, float(older_than_days)) * 86400
+        marks = ','.join('?' * len(TERMINAL_STATES))
+        states = tuple(TERMINAL_STATES)
+        with closing(self.connect()) as db, db:
+            total = db.execute(
+                f"SELECT COUNT(*) FROM jobs WHERE state IN ({marks}) AND updated_epoch < ?",
+                (*states, cutoff)).fetchone()[0]
+            if dry_run:
+                return int(total)
+            db.execute(
+                f"DELETE FROM jobs WHERE state IN ({marks}) AND updated_epoch < ?",
+                (*states, cutoff))
+            return int(total)
+
     def set_failure(self, job, kind: str, hint: str = '') -> bool:
         """Registra só o rótulo da falha — nunca a saída do agente."""
         with closing(self.connect()) as db, db:

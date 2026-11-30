@@ -214,6 +214,18 @@ def cmd_mcp_serve(args) -> int:
     return mcp_server.main([])
 
 
+def cmd_jobs_prune(args) -> int:
+    store = _store()
+    removed = store.prune(args.older_than, dry_run=bool(args.dry_run))
+    payload = {'ok': True, 'older_than_days': args.older_than,
+               'dry_run': bool(args.dry_run), 'removed': removed,
+               'remaining': len(store.list(limit=500))}
+    action = 'seriam removidos' if args.dry_run else 'removidos'
+    _emit(payload, args.json, [f"{removed} job(s) {action} "
+                               f"(mais de {args.older_than} dias)"])
+    return EXIT_OK
+
+
 # ─── parser ────────────────────────────────────────────────────────────────
 
 def build_parser() -> argparse.ArgumentParser:
@@ -241,6 +253,13 @@ def build_parser() -> argparse.ArgumentParser:
     jobs_list.add_argument('--state', default=None)
     jobs_list.add_argument('--limit', type=int, default=50)
     jobs_list.set_defaults(func=cmd_jobs_list)
+    jobs_prune = jobs_sub.add_parser('prune', help='remove jobs antigos já concluídos')
+    jobs_prune.add_argument('--older-than', type=int, default=30, dest='older_than',
+                            help='dias de retenção (padrão 30)')
+    jobs_prune.add_argument('--dry-run', action='store_true')
+    jobs_prune.add_argument('--json', action='store_true')
+    jobs_prune.set_defaults(func=cmd_jobs_prune)
+
     for name, func, help_text in (
             ('status', cmd_jobs_status, 'estado de um job'),
             ('result', cmd_jobs_result, 'resultado de um job'),
