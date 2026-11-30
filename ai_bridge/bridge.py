@@ -1152,6 +1152,96 @@ class Bridge:
             policy.reason or 'execução desativada: crie uma política de execução')
         return payload
 
+    def execution_policy_status(self) -> dict:
+        """Estado do gate, com o que falta para habilitar."""
+        from . import execution_policy, runtime
+
+        policy = runtime.current_policy(refresh=True)
+        return {
+            'ok': True,
+            'enabled': policy.allows(),
+            'reason': policy.reason,
+            'agents': list(policy.agents),
+            'workspace_roots': list(policy.workspace_roots),
+            'expires_at': policy.expires_at,
+            'max_timeout_seconds': policy.max_timeout_seconds,
+            'source': policy.source,
+            'path': str(execution_policy._policy_path()),
+        }
+
+    def create_execution_policy(self, agents=None, roots=None, days: int = 7,
+                                max_timeout_seconds: int = 300,
+                                approved: bool = False) -> dict:
+        """Cria a política de execução **somente** com autorização humana explícita.
+
+        Sem isso o usuário teria de escrever um JSON à mão em `~/.ai-bridge` para
+        sair do estado desligado — foi o atrito que travou o uso real.
+        """
+        from datetime import date, timedelta
+
+        from . import execution_policy, runtime
+
+        if not approved:
+            return {'ok': False,
+                    'error': 'autorização humana obrigatória: marque "Autorizo criar esta política"'}
+        names = [str(item).strip() for item in (agents or []) if str(item).strip()]
+        if not names:
+            return {'ok': False, 'error': 'escolha ao menos um agente'}
+
+        try:
+            known = {entry['id'] for entry in self.get_agents().get('agents', [])
+                     if entry.get('state') == 'discovered'}
+        except Exception:  # noqa: BLE001 - sem descoberta, valida só o formato
+            known = set(names)
+        unknown = [name for name in names if known and name not in known]
+        if unknown:
+            return {'ok': False, 'error': 'agente não descoberto: ' + ', '.join(unknown)}
+
+        folders = []
+        for item in (roots or []):
+            path = Path(str(item)).expanduser()
+            if not path.is_absolute():
+                return {'ok': False, 'error': f'diretório precisa ser absoluto: {item}'}
+            if not path.is_dir():
+                return {'ok': False, 'error': f'diretório não existe: {item}'}
+            folders.append(str(path.resolve()))
+        if not folders:
+            return {'ok': False, 'error': 'autorize ao menos um diretório'}
+
+        days = int(days or 0)
+        if not 1 <= days <= 90:
+            return {'ok': False, 'error': 'validade deve ficar entre 1 e 90 dias'}
+        timeout = int(max_timeout_seconds or 0)
+        if not 30 <= timeout <= execution_policy.MAX_TIMEOUT_CEILING:
+            return {'ok': False, 'error': 'timeout fora do limite da política'}
+
+        payload = {
+            'schema': execution_policy.SCHEMA,
+            'enabled': True,
+            'agents': names,
+            'workspace_roots': folders,
+            'max_timeout_seconds': timeout,
+            'max_output_bytes': 200_000,
+            'max_concurrent': 1,
+            'max_queue': 50,
+            'expires_at': (date.today() + timedelta(days=days)).isoformat(),
+        }
+        target = execution_policy._policy_path()
+        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        temp = target.with_name(target.name + '.tmp')
+        import json as _json
+        import os as _os
+        descriptor = _os.open(temp, _os.O_WRONLY | _os.O_CREAT | _os.O_TRUNC, 0o600)
+        with _os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(_json.dumps(payload, indent=2))
+        temp.replace(target)
+
+        policy = runtime.current_policy(refresh=True)
+        return {'ok': True, 'path': str(target), 'enabled': policy.allows(),
+                'expires_at': policy.expires_at, 'agents': list(policy.agents),
+                'workspace_roots': list(policy.workspace_roots),
+                'reason': policy.reason}
+
     def submit_agent_run(self, agent: str, mode: str, workspace: str, prompt: str,
                          approved: bool = False, timeout: int = 0,
                          max_output: int = 0) -> dict:

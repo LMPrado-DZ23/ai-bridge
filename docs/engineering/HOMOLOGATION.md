@@ -211,3 +211,29 @@ resultado que pareceria completo.
 
 Limite: os achados foram sintéticos, apontando para arquivos deste repositório;
 nenhum agente real gerou as revisões (ver G11).
+
+## Execução ponta a ponta: política criada pela UI (2026-11-30)
+
+Antes, sair do estado "execução desligada" exigia escrever um JSON à mão em
+`~/.ai-bridge/execution-policy.json`. Agora a tela Tarefas tem o card **Habilitar
+execução**: escolhe agentes descobertos, diretório autorizado, validade e teto, com
+a caixa "Autorizo criar esta política" obrigatória.
+
+Fluxo exercitado pela interface, contra o backend real:
+
+| Passo | Resultado |
+|---|---|
+| Card com política ausente | "política ausente: …\.tmpdir\policy-test.json" |
+| Criar (codex, diretório do repo, 5 dias, 120 s) | "Execução habilitada até 2026-12-05" |
+| `execution_policy_status` (API) | `enabled: true` |
+| Prévia de execução | `execution_enabled: true`, `argv` com `node …codex.js exec -`, prompt por stdin |
+| Autorizo esta execução + Executar | job `fbca0a27d2ee` enfileirado e executado |
+| Resultado do job | `failed` · `permission` · "sem permissão de escrita no diretório do agente (ex.: ~/.codex)" |
+
+A cadeia inteira funciona: política, gravação em disco (0600), gate, fila,
+supervisor, execução do processo e **classificação da falha**. O job não concluiu
+porque o processo deste agente não pode escrever em `~/.codex` (ACL do host) — e o
+app reportou exatamente isso, em vez de fingir sucesso ou travar.
+
+Limite: nenhuma execução **bem-sucedida** de agente real foi obtida neste host; o
+bloqueio é o ambiente (G11), não o código.

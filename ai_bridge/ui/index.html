@@ -266,7 +266,31 @@
           <div id="jobs-summary" class="ab-stat-row"></div>
           <div id="jobs-list" class="ab-provider-list" aria-live="polite" aria-busy="false"></div>
 
-          <div class="ab-card ab-run-form">
+          <div id="policy-card" class="ab-card" hidden>
+    <h2 class="ab-label">Habilitar execução</h2>
+    <p class="ab-hint">Executar exige uma política criada por você: quais agentes,
+      quais diretórios, qual teto e até quando vale. Sem ela nada roda.</p>
+    <div class="ab-grid-2">
+      <div class="ab-field"><span class="ab-label">Agentes descobertos</span>
+        <div id="policy-agents" class="ab-agent-caps"></div></div>
+      <label class="ab-field"><span class="ab-label">Diretório autorizado</span>
+        <input id="policy-root" type="text" list="workspaces" placeholder="C:\caminho\do\repo" /></label>
+      <label class="ab-field"><span class="ab-label">Validade (dias)</span>
+        <input id="policy-days" type="number" min="1" max="90" value="7" /></label>
+      <label class="ab-field"><span class="ab-label">Timeout máximo (s)</span>
+        <input id="policy-timeout" type="number" min="30" max="1800" value="300" /></label>
+    </div>
+    <div class="ab-row">
+      <label class="ab-check">
+        <input id="policy-approve" type="checkbox" />
+        Autorizo criar esta política de execução
+      </label>
+      <button id="btn-create-policy" class="ab-btn ab-btn--primary ab-btn--sm" type="button">Criar política</button>
+    </div>
+    <p class="ab-hint" id="policy-status" aria-live="polite"></p>
+  </div>
+
+  <div class="ab-card ab-run-form">
             <h2 class="ab-label">Prévia de execução</h2>
             <div class="ab-grid-2">
               <label class="ab-field"><span class="ab-label">Agente</span>

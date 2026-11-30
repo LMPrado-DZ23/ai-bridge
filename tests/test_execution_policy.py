@@ -424,3 +424,40 @@ def test_corrupt_policy_disables_execution(tmp_path, monkeypatch):
     target.write_text('{"enabled": true,', encoding='utf-8')
     monkeypatch.setenv(policy_mod.POLICY_ENV, str(target))
     assert runtime.current_policy().enabled is False
+
+
+# ── Criar política pela UI (com confirmação humana) ──────────────────────
+
+def test_policy_requires_explicit_human_approval(tmp_path, monkeypatch):
+    from ai_bridge import bridge, execution_policy
+    monkeypatch.setenv(execution_policy.POLICY_ENV, str(tmp_path / 'p.json'))
+    api = bridge.Bridge()
+    res = api.create_execution_policy(['codex'], [str(tmp_path)], 7, 300, False)
+    assert res['ok'] is False and 'autoriza' in res['error'].lower()
+    assert not (tmp_path / 'p.json').exists()
+
+
+def test_policy_rejects_unknown_agent_and_missing_root(tmp_path, monkeypatch):
+    from ai_bridge import bridge, execution_policy
+    monkeypatch.setenv(execution_policy.POLICY_ENV, str(tmp_path / 'p.json'))
+    api = bridge.Bridge()
+    assert api.create_execution_policy([], [str(tmp_path)], 7, 300, True)['ok'] is False
+    assert api.create_execution_policy(['codex'], [], 7, 300, True)['ok'] is False
+    missing = tmp_path / 'nao-existe'
+    assert api.create_execution_policy(['codex'], [str(missing)], 7, 300, True)['ok'] is False
+    assert api.create_execution_policy(['codex'], ['relativo'], 7, 300, True)['ok'] is False
+
+
+def test_policy_written_enables_execution_and_expires(tmp_path, monkeypatch):
+    from ai_bridge import bridge, execution_policy, runtime
+    target = tmp_path / 'p.json'
+    monkeypatch.setenv(execution_policy.POLICY_ENV, str(target))
+    runtime.reset_cache()
+    api = bridge.Bridge()
+    res = api.create_execution_policy(['codex'], [str(tmp_path)], 5, 120, True)
+    assert res['ok'] is True, res
+    assert target.is_file()
+    policy = execution_policy.load_policy(str(target))
+    assert policy.enabled and policy.allows()
+    assert policy.agents == ('codex',)
+    assert policy.max_timeout_seconds == 120

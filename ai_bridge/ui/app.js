@@ -592,6 +592,60 @@ function jobBadge(state) {
   return `<span class="ab-badge ${cls}">${escHtml(state)}</span>`;
 }
 
+async function renderPolicyCard() {
+  const card = document.getElementById('policy-card');
+  const status = document.getElementById('policy-status');
+  const box = document.getElementById('policy-agents');
+  if (!card) return;
+
+  const state = await api('execution_policy_status');
+  const enabled = !!(state && state.enabled);
+  // Com política ativa, o card só informa (não some: o usuário precisa saber a validade).
+  card.hidden = false;
+  if (box && !box.dataset.filled) {
+    const agents = (await api('get_agents')) || {};
+    const discovered = (agents.agents || []).filter(a => a.state === 'discovered');
+    box.innerHTML = discovered.length
+      ? discovered.map(a => `
+        <label class="ab-check">
+          <input type="checkbox" class="policy-agent" value="${escHtml(a.id)}" checked />
+          ${escHtml(a.label || a.id)}
+        </label>`).join('')
+      : '<span class="ab-hint">Nenhum agente descoberto.</span>';
+    box.dataset.filled = '1';
+  }
+  if (status) {
+    status.textContent = enabled
+      ? `Execução habilitada: ${(state.agents || []).join(', ')} em ${(state.workspace_roots || []).join(', ')} até ${state.expires_at || '—'}`
+      : (state && state.reason) || 'Execução desligada: crie a política abaixo.';
+    status.classList.toggle('ab-hint--ok', enabled);
+  }
+}
+
+async function createPolicyFromForm() {
+  const approve = document.getElementById('policy-approve');
+  const status = document.getElementById('policy-status');
+  if (!approve || !approve.checked) {
+    if (status) status.textContent = 'Marque "Autorizo criar esta política de execução".';
+    return;
+  }
+  const agents = [...document.querySelectorAll('.policy-agent:checked')].map(i => i.value);
+  const root = document.getElementById('policy-root')?.value || '';
+  const days = parseInt(document.getElementById('policy-days')?.value || '7', 10);
+  const timeout = parseInt(document.getElementById('policy-timeout')?.value || '300', 10);
+  const res = await api('create_execution_policy', agents, [root], days, timeout, true);
+  if (res && res.ok) {
+    toast('Política de execução criada.', 'ok');
+    if (status) status.textContent = `Execução habilitada até ${res.expires_at}.`;
+    document.getElementById('policy-approve').checked = false;
+    await renderRunPreview();
+  } else {
+    const msg = (res && res.error) || 'Não foi possível criar a política.';
+    toast(msg, 'error');
+    if (status) status.textContent = msg;
+  }
+}
+
 async function renderJobs() {
   stopJobsRefresh();
   const list = document.getElementById('jobs-list');
@@ -600,6 +654,7 @@ async function renderJobs() {
   const errorMsg = document.getElementById('jobs-error-msg');
   if (!list) return;
 
+  renderPolicyCard();
   list.setAttribute('aria-busy', 'true');
   list.innerHTML = '<div class="ab-empty">Lendo tarefas…</div>';
   if (errorBox) errorBox.hidden = true;
@@ -1429,6 +1484,10 @@ function wireControls() {
   document.getElementById('btn-consensus')?.addEventListener('click', () => synthesizeConsensus());
   document.getElementById('btn-refresh-jobs')?.addEventListener('click', () => renderJobs());
   document.getElementById('btn-preview-run')?.addEventListener('click', () => renderRunPreview());
+
+  document.getElementById('btn-create-policy')?.addEventListener('click', () => {
+    createPolicyFromForm();
+  });
   document.getElementById('btn-execute-run')?.addEventListener('click', () => submitRun());
   document.getElementById('run-approve')?.addEventListener('change', (event) => {
     const execute = document.getElementById('btn-execute-run');
