@@ -215,6 +215,26 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Gate de release endurecido (2026-11-29)
+
+O workflow de publicação tinha dois furos e a checagem do wheel repetia o ponto
+cego que deixou `ai_bridge.adapters` de fora:
+
+| Antes | Depois |
+|---|---|
+| publicava sem rodar a suíte | `pytest tests/` roda **antes** do build |
+| conferia UI e registry, não subpacotes | exige `adapters/execution.py`, `process_runner.py`, `runtime.py`, `supervisor.py`, `execution_policy.py` e falha se `adapters` não estiver na lista de subpacotes |
+| nenhum smoke do artefato | instala o wheel num venv limpo e roda `ai-bridge doctor --json` |
+
+10 testes de contrato (`tests/test_release_workflow.py`) travam: nome do arquivo
+(o Trusted Publisher depende dele), environment `pypi`, `id-token: write`,
+actions com SHA de 40 caracteres, suíte antes do build, checagem de subpacotes,
+smoke de instalação e consistência com `docs/RELEASE.md`.
+
+Também atualizado o corpo do PR #2 com escopo, evidências, riscos e checklist do
+V4 — o PR estava descrevendo apenas o ciclo A.
+
 ## Oitava passada — instalação limpa do wheel (2026-11-29)
 
 | # | Defeito | Sev. | Correção |
