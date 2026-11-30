@@ -241,7 +241,8 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
     tool_block_map: dict = {}   # oai_idx → {'blk_idx', 'id', 'name', 'args'}
     input_tokens = 0
     output_tokens = 0
-    finish_reason = 'stop'
+    finish_reason = None
+    saw_done = False
 
     for line in oai_lines:
         if isinstance(line, bytes):
@@ -251,6 +252,7 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
             continue
         raw = line[6:]
         if raw == '[DONE]':
+            saw_done = True
             break
         try:
             chunk = json.loads(raw)
@@ -364,13 +366,23 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
             'index': tool_block_map[oai_idx]['blk_idx'],
         })
 
-    yield _sse('message_delta', {
-        'type': 'message_delta',
-        'delta': {
-            'stop_reason': _STOP_MAP.get(finish_reason, 'end_turn'),
-            'stop_sequence': None,
-        },
-        'usage': {'output_tokens': output_tokens},
-    })
+    # Terminou de verdade só quando o destino disse como terminou (`finish_reason`)
+    # ou fechou com `[DONE]`. Sem um dos dois, o stream foi cortado: avisar em vez
+    # de inventar `end_turn` (sucesso) para uma resposta incompleta.
+    if finish_reason is None and not saw_done:
+        yield _sse('error', {
+            'type': 'error',
+            'error': {'type': 'api_error',
+                      'message': 'o stream do destino terminou sem finish_reason nem [DONE]'},
+        })
+    else:
+        yield _sse('message_delta', {
+            'type': 'message_delta',
+            'delta': {
+                'stop_reason': _STOP_MAP.get(finish_reason or 'stop', 'end_turn'),
+                'stop_sequence': None,
+            },
+            'usage': {'output_tokens': output_tokens},
+        })
 
     yield _sse('message_stop', {'type': 'message_stop'})

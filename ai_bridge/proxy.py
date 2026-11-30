@@ -158,6 +158,16 @@ def reset_metrics():
 
 # ─── Upstream helpers ──────────────────────────────────────────────────────────
 
+def _redact_log(text: str) -> str:
+    """Texto de log nunca carrega credencial colada em mensagem de destino."""
+    try:
+        from .context_exchange import redact
+
+        return redact(str(text))[:300]
+    except Exception:  # noqa: BLE001 - log não pode derrubar o pedido
+        return ''
+
+
 def _bad_request(exc) -> tuple:
     """Pedido malformado é 400 — nunca 500 com página HTML."""
     log.warning('pedido inválido: %s', exc)
@@ -507,7 +517,7 @@ def messages():
                     # Qualquer outra falha (protocolo, leitura, bug na tradução)
                     # sairia do gerador e cortaria o stream sem evento terminal:
                     # o cliente exibiria a resposta parcial como se fosse final.
-                    log.warning('stream interrompido: %s', exc)
+                    log.warning('stream interrompido: %s', _redact_log(str(exc)))
                     err = json.dumps({'type': 'error',
                                       'error': {'type': 'api_error', 'message': str(exc)}})
                     yield f"event: error\ndata: {err}\n\n"
@@ -748,13 +758,29 @@ def chat_completions():
                             yield 'data: [DONE]\n\n'
                             return
                         saw_done = False
+                        saw_finish = False
                         for line in r.iter_lines():
                             if not line:
                                 continue
-                            if line.strip() == 'data: [DONE]':
+                            stripped = line.strip()
+                            if stripped == 'data: [DONE]':
                                 saw_done = True
+                            elif stripped.startswith('data: '):
+                                try:
+                                    payload = json.loads(stripped[6:])
+                                except ValueError:
+                                    payload = {}
+                                for choice in (payload.get('choices') or []):
+                                    if isinstance(choice, dict) and choice.get('finish_reason'):
+                                        saw_finish = True
                             yield line + '\n\n'
                         if not saw_done:
+                            if not saw_finish:
+                                # Stream cortado sem sinal de término: avisar antes
+                                # do [DONE], senão o cliente trata o parcial como final.
+                                yield 'data: ' + json.dumps({'error': {
+                                    'type': 'api_error',
+                                    'message': 'o stream do destino terminou sem finish_reason'}}) + '\n\n'
                             # Sem [DONE] o cliente OpenAI fica esperando para sempre.
                             yield 'data: [DONE]\n\n'
                 except Exception as exc:

@@ -577,3 +577,26 @@ def test_empty_stream_still_produces_a_terminal_sequence():
     assert events, 'stream vazio não emitiu nada'
     assert events[0][0] == 'message_start'
     assert events[-1][0] == 'message_stop'
+
+
+def test_premature_eof_is_not_reported_as_end_turn():
+    """Stream que acaba sem finish_reason e sem [DONE] foi truncado: não é sucesso."""
+    import json as _json
+
+    lines = ['data: ' + _json.dumps({'choices': [{'delta': {'content': 'meia'}}]})]
+    events = _parse(list(translate.stream_to_anthropic(iter(lines), 'm')))
+    assert any(name == 'error' for name, _payload in events), events
+    stop = next(payload for name, payload in events if name == 'message_delta') \
+        if any(name == 'message_delta' for name, _ in events) else None
+    assert stop is None or stop['delta']['stop_reason'] != 'end_turn'
+
+
+def test_done_without_finish_reason_is_still_a_normal_end():
+    """Alguns provedores mandam [DONE] sem finish_reason: aí terminou de verdade."""
+    import json as _json
+
+    lines = ['data: ' + _json.dumps({'choices': [{'delta': {'content': 'ok'}}]}),
+             'data: [DONE]']
+    events = _parse(list(translate.stream_to_anthropic(iter(lines), 'm')))
+    assert not any(name == 'error' for name, _ in events)
+    assert events[-1][0] == 'message_stop'

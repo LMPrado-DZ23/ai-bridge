@@ -245,6 +245,20 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Fase final — streaming auditado e skips reduzidos (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C25: EOF sem `finish_reason` virava `end_turn` | `error` quando não houve sinal de término |
+| C26: caminho OpenAI não detectava truncamento | `data: {"error"}` antes do `[DONE]` |
+| C27: exceção ia ao log sem redação | `_redact_log()` |
+
+Skips: **5 → 2**. Os dois de symlink passaram a rodar no Windows via junction;
+o de `review` exercita o guarda simulando a resolução. Os 2 restantes são POSIX e
+rodam no CI; os 6 do CI são Windows-only. Inventário em
+`docs/engineering/SKIPPED_TESTS.md`.
+
 ## F9 — auditoria rodada 25: gateway do Claude Desktop (2026-11-30)
 
 Rodada **sem achado**. Cinco invariantes novos travam o comportamento que já

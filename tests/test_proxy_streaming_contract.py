@@ -90,3 +90,80 @@ def test_streaming_client_receives_sse_even_when_upstream_fails(client, monkeypa
     body = response.get_data(as_text=True)
     assert response.headers["Content-Type"].startswith("text/event-stream"), body[:120]
     assert "error" in body
+
+
+class _TruncatedStream:
+    """Destino que entrega deltas e fecha sem finish_reason e sem [DONE]."""
+
+    status_code = 200
+
+    def __init__(self, *a, **k):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def iter_lines(self):
+        yield 'data: {"choices":[{"delta":{"content":"meia"}}]}'
+
+    def iter_bytes(self):
+        yield b'data: {"choices":[{"delta":{"content":"meia"}}]}\n\n'
+
+    def read(self):
+        return b''
+
+
+def test_truncated_upstream_is_flagged_on_the_openai_path(client, monkeypatch):
+    """Chat Completions: sem finish_reason nem [DONE], o parcial não é sucesso."""
+    _wire(monkeypatch)
+    monkeypatch.setattr(proxy.httpx, "stream", lambda *a, **k: _TruncatedStream())
+    response = client.post('/v1/chat/completions',
+                           data=json.dumps({'model': 'm', 'messages': [], 'stream': True}),
+                           content_type='application/json')
+    body = response.get_data(as_text=True)
+    assert '"error"' in body, body[-200:]
+    assert body.rstrip().endswith('data: [DONE]')
+
+
+class _CancelProbe:
+    """Registra se o contexto do upstream foi fechado (liberação de recurso)."""
+
+    closed = False
+
+    def __init__(self, *a, **k):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        type(self).closed = True
+        return False
+
+    status_code = 200
+
+    def iter_lines(self):
+        for _ in range(50):
+            yield 'data: {"choices":[{"delta":{"content":"x"},"finish_reason":null}]}'
+
+    def read(self):
+        return b''
+
+
+def test_client_cancel_closes_the_upstream(monkeypatch):
+    """Cliente desconectou: o gerador é fechado e a conexão do destino também."""
+    _wire(monkeypatch)
+    _CancelProbe.closed = False
+    monkeypatch.setattr(proxy.httpx, "stream", lambda *a, **k: _CancelProbe())
+    proxy.app.config["TESTING"] = True
+    response = proxy.app.test_client().post(
+        '/v1/chat/completions',
+        data=json.dumps({'model': 'm', 'messages': [], 'stream': True}),
+        content_type='application/json', buffered=False)
+    iterator = response.response
+    next(iterator)                      # consome um evento
+    iterator.close()                    # simula desconexão do cliente
+    assert _CancelProbe.closed, 'conexão do destino não foi fechada'

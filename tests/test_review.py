@@ -149,13 +149,30 @@ def test_missing_file_is_flagged(workspace):
     assert len(result['findings']) == 1          # continua visível
 
 
-def test_escape_via_symlink_is_flagged(workspace):
+def test_escape_via_symlink_is_flagged(workspace, monkeypatch):
+    """Symlink real quando o sistema permite; senão simula a resolução para fora.
+
+    No Windows sem privilégio de symlink o guarda continua sendo exercitado: o
+    que importa é que `verify_lines` recuse um caminho resolvido para fora do
+    workspace, não como o sistema criou o link.
+    """
     outside = workspace.parent / 'fora.py'
     outside.write_text('x\n', encoding='utf-8')
+    link = workspace / 'link.py'
     try:
-        (workspace / 'link.py').symlink_to(outside)
+        link.symlink_to(outside)
     except (OSError, NotImplementedError):
-        pytest.skip('sistema sem suporte a symlink')
+        import pathlib
+
+        original = pathlib.Path.resolve
+
+        def fake_resolve(self, *args, **kwargs):
+            if self.name == 'link.py':
+                return outside.resolve()
+            return original(self, *args, **kwargs)
+
+        monkeypatch.setattr(pathlib.Path, 'resolve', fake_resolve)
+        link.write_text('x\n', encoding='utf-8')
     result = review.analyze([raw(file='link.py')], workspace)
     assert result['findings'][0]['line_status'] == 'escapes_workspace'
 

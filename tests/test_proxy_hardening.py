@@ -330,3 +330,48 @@ def test_midstream_protocol_error_still_signals_the_client(monkeypatch):
     body = response.get_data(as_text=True)
     assert 'event: message_start' in body
     assert 'event: error' in body, body[-200:]
+
+
+def test_logs_do_not_carry_credentials(monkeypatch, caplog):
+    """Redação nos logs: mensagem de destino pode trazer segredo colado."""
+    import logging
+
+    from ai_bridge import proxy
+
+    assert 'sk-ant-SEGREDO1234567890ABCDEF' not in proxy._redact_log('falhou: sk-ant-SEGREDO1234567890ABCDEF')
+    assert 'REDACTED' in proxy._redact_log('falhou: sk-ant-SEGREDO1234567890ABCDEF')
+
+    with caplog.at_level(logging.WARNING, logger='ai_bridge.proxy'):
+        from ai_bridge import oauth, proxy as proxy_mod
+
+        provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+        monkeypatch.setattr(proxy_mod, '_select_target', lambda model, wanted: (provider, model))
+        monkeypatch.setattr(proxy_mod, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+            headers={}, base_url='https://x', protocol='openai'))
+
+        class Boom:
+            status_code = 200
+
+            def __init__(self, *a, **k):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def iter_lines(self):
+                yield 'data: {}'
+                raise RuntimeError('token sk-ant-SEGREDO1234567890ABCDEF no corpo')
+
+            def read(self):
+                return b''
+
+        monkeypatch.setattr(proxy_mod.httpx, 'stream', lambda *a, **k: Boom())
+        proxy_mod.app.config['TESTING'] = True
+        proxy_mod.app.test_client().post(
+            '/v1/messages', data=json.dumps({'model': 'm', 'messages': [], 'stream': True}),
+            content_type='application/json').get_data()
+
+    assert 'sk-ant-SEGREDO1234567890ABCDEF' not in caplog.text

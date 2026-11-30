@@ -9,6 +9,20 @@ import pytest
 from ai_bridge import workspaces
 
 
+def _make_dir_link(link, target) -> bool:
+    """Cria um link de diretório: symlink ou, no Windows sem privilégio, junction."""
+    try:
+        link.symlink_to(target, target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        pass
+    if sys.platform == 'win32':
+        completed = subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(target)],
+                                   capture_output=True, text=True)
+        return completed.returncode == 0
+    return False
+
+
 def _git(repo, *args):
     subprocess.run(['git', '-C', str(repo), '-c', 'user.email=t@t',
                     '-c', 'user.name=t', *args], check=True,
@@ -62,10 +76,8 @@ def test_quoted_path_is_accepted(repo):
 
 def test_symlink_is_stored_resolved(repo, tmp_path):
     link = tmp_path / 'link'
-    try:
-        link.symlink_to(repo, target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip('sistema sem suporte a symlink')
+    if not _make_dir_link(link, repo):
+        pytest.skip('sem privilégio para symlink/junction neste sistema')
     assert workspaces.normalize_path(link) == repo.resolve()
 
 
@@ -128,10 +140,8 @@ def test_duplicate_is_refused(store, repo):
 def test_duplicate_via_symlink_is_refused(store, repo, tmp_path):
     workspaces.add(repo)
     link = tmp_path / 'atalho'
-    try:
-        link.symlink_to(repo, target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip('sistema sem suporte a symlink')
+    if not _make_dir_link(link, repo):
+        pytest.skip('sem privilégio para symlink/junction neste sistema')
     with pytest.raises(workspaces.WorkspaceError, match='já cadastrado'):
         workspaces.add(link)
 

@@ -529,3 +529,33 @@ comportamento certo por construção, verificado agora por teste.
 Nota de processo: uma das cinco falhou na primeira execução e era **erro do meu
 teste** (criei `meta` apontando para um entry que eu não havia criado). Corrigi o
 cenário, não o código.
+
+## Rodada 26 — auditoria completa de streaming (fase final) (2026-11-30)
+
+Escopo: Anthropic Messages, OpenAI Chat, Responses, SSE, tradução entre
+protocolos, encerramento prematuro, ausência de terminal, erro após parcial,
+cancelamento pelo cliente, desconexão do destino, liberação de recursos e redação
+nos logs.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C25 | `stream_to_anthropic` inicializava `finish_reason='stop'`. Um upstream que **fecha o stream sem `finish_reason` e sem `[DONE]`** era encerrado como `end_turn` — truncamento reportado como sucesso | **alto** | `finish_reason=None` + `saw_done`; sem nenhum dos dois, emite `event: error` em vez de inventar `end_turn` |
+| C26 | caminho OpenAI (`/v1/chat/completions`) repassava deltas e acrescentava `[DONE]`: truncamento virava fim normal | **alto** | cada `data:` é lido; sem `finish_reason` e sem `[DONE]` do destino, um `data: {"error": …}` é emitido antes do `[DONE]` |
+| C27 | texto de exceção ia para o log sem redação (`stream interrompido: ...`) | médio | `_redact_log()` usa a redaction do handoff; teste com token realista garante que não vaza |
+
+### Matriz de verificação por protocolo/propriedade
+
+| Propriedade | Anthropic (/v1/messages) | OpenAI Chat | Responses | Verificação |
+|---|---|---|---|---|
+| Evento terminal sempre presente | `message_stop` | `data: [DONE]` | `response.completed`/`incomplete`/`failed` | contrato em `test_proxy_streaming_contract.py` |
+| Truncamento ≠ sucesso | **C25** (EOF sem sinal → `error`) | **C26** (idem, via `data: {"error"}`) | status derivado de `finish_reason` (C17) | testes dedicados |
+| Erro após resposta parcial | `event: error` (C23) | `data: {"error"}` | `_sse_failure` (C24) | testes de stream quebrado |
+| Cancelamento pelo cliente | gerador fechado → `with httpx.stream` sai e fecha a conexão | idem | n/a (resposta sintetizada) | `test_client_cancel_closes_the_upstream` |
+| Desconexão do destino | exceção capturada → evento terminal | idem | `502`/`_sse_failure` | testes de falha de conexão |
+| Liberação de recursos | `with` + `close()` no gerador | idem | n/a | teste de cancelamento |
+| Redação nos logs | `_redact_log` | idem | idem | `test_logs_do_not_carry_credentials` |
+
+**Conclusão do escopo**: nenhum stream incompleto é interpretado como sucesso nas
+três rotas. Limite declarado: quando o cliente fala OpenAI **passthrough** (destino
+também OpenAI), o proxy encaminha os eventos do destino; ele agora detecta a
+ausência de `finish_reason`, mas não reescreve deltas já emitidos.
