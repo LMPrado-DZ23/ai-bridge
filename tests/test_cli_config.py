@@ -122,3 +122,28 @@ def test_providers_check_unknown_name_is_not_found(sandbox, capsys):
     root, target = sandbox
     config.save({'providers': [], 'targets': [], 'settings': {}})
     assert cli.main(['providers', 'check', 'nao-existe', '--json']) == cli.EXIT_NOT_FOUND
+
+
+def test_import_permission_error_is_clean_not_a_traceback(monkeypatch, tmp_path, capsys):
+    """Sem permissão para gravar: exit 4 e mensagem, nunca traceback."""
+    from ai_bridge import cli, config
+
+    incoming = tmp_path / 'in.json'
+    incoming.write_text(json.dumps({'providers': [{'name': 'x', 'base_url': 'https://x'}]}),
+                        encoding='utf-8')
+    monkeypatch.setattr(config, '_config_file', lambda: tmp_path / 'sub' / 'config.json')
+
+    def explode(data):
+        raise PermissionError('acesso negado')
+
+    monkeypatch.setattr(config, 'save', explode)
+    assert cli.main(['config', 'import', str(incoming), '--json']) == cli.EXIT_BLOCKED
+
+
+def test_export_permission_error_is_clean(monkeypatch, tmp_path, capsys):
+    from ai_bridge import cli, config
+
+    monkeypatch.setattr(config, 'load', lambda: {'providers': [], 'targets': [],
+                                                 'settings': {}})
+    target = tmp_path / 'sem' / 'permissao' / 'out.json'
+    assert cli.main(['config', 'export', '--out', str(target)]) == cli.EXIT_BLOCKED

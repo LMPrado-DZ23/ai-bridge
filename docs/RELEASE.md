@@ -144,3 +144,10 @@ Exemplo nesta máquina (2026-11-30):
 codex          responses  válida      modelos= 1  https://chatgpt.com/backend-api/codex/responses
 claude         anthropic  válida      modelos= 1  https://api.anthropic.com/v1/messages
 ```
+
+### Falha de gravação tem código próprio
+
+`config import`/`config export` que não conseguem gravar (permissão, caminho
+inexistente) devolvem **exit 4** com mensagem e o caminho do arquivo — antes saía um
+traceback do Python. `4` é o mesmo código de "bloqueado por política", usado aqui para
+"o ambiente não permitiu concluir".

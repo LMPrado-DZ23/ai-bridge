@@ -611,9 +611,16 @@ def cmd_config_export(args) -> int:
     }
     text = _json.dumps(payload, indent=2, ensure_ascii=False)
     if args.out:
-        Path(args.out).expanduser().write_text(text, encoding='utf-8')
-        _emit({'ok': True, 'path': args.out, 'providers': len(payload['providers'])},
-              False, [f"{len(payload['providers'])} provedor(es) exportado(s) para {args.out}"])
+        target = Path(args.out).expanduser()
+        try:
+            target.write_text(text, encoding='utf-8')
+        except OSError as exc:
+            _emit({'ok': False, 'error': f'sem permissão para gravar em {target}: {exc}'},
+                  getattr(args, 'json', False),
+                  [f'erro: não foi possível gravar em {target}'])
+            return EXIT_BLOCKED
+        _emit({'ok': True, 'path': str(target), 'providers': len(payload['providers'])},
+              False, [f"{len(payload['providers'])} provedor(es) exportado(s) para {target}"])
     else:
         print(text)
     return EXIT_OK
@@ -671,7 +678,14 @@ def cmd_config_import(args) -> int:
         current['settings'] = merged
     if incoming.get('targets') and isinstance(incoming['targets'], list):
         current['targets'] = incoming['targets']
-    config.save(current)
+    try:
+        config.save(current)
+    except OSError as exc:
+        _emit({'ok': False, 'error': f'sem permissão para gravar a configuração: {exc}',
+               'backup': backup}, args.json,
+              ['erro: não foi possível gravar a configuração',
+               'arquivo: ' + str(config._config_file())])
+        return EXIT_BLOCKED
 
     payload = {'ok': True, 'added': added, 'skipped': skipped, 'backup': backup,
                'total': len(kept)}
