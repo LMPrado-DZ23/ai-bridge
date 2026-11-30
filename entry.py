@@ -93,12 +93,28 @@ def _run_browser_fallback(bridge, reason: str) -> int:
     """
     import webbrowser
 
+    from ai_bridge import single_instance
     from ai_bridge.browser_mode import BrowserHost
 
     logging.getLogger('ai_bridge').warning(
         'janela nativa indisponível (%s); abrindo no navegador', reason)
+
+    # Abrir o app duas vezes não deve criar duas instâncias: reaproveita a viva.
+    adopted = single_instance.adopt_existing()
+    if adopted:
+        print(f'AI Bridge já está rodando em {adopted}', flush=True)
+        try:
+            webbrowser.open(adopted)
+        except Exception:  # noqa: BLE001 - a URL já foi impressa
+            pass
+        return 0
+
     host = BrowserHost(bridge)
     url = host.start()
+    try:
+        single_instance.write_state(port=host.port, token=host.token)
+    except Exception:  # noqa: BLE001 - sem o arquivo ainda funciona, só não deduplica
+        logging.getLogger('ai_bridge').debug('não foi possível gravar runtime.json')
     print(f'AI Bridge rodando em {url}', flush=True)
     print('Feche esta janela (Ctrl+C) para encerrar.', flush=True)
     try:
@@ -109,6 +125,7 @@ def _run_browser_fallback(bridge, reason: str) -> int:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
+        single_instance.clear_state()
         host.stop()
         return 0
 

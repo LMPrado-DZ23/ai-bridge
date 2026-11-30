@@ -17,6 +17,7 @@ Segurança, porque aqui existe uma superfície HTTP:
 from __future__ import annotations
 
 import inspect
+import os
 import secrets
 import threading
 from pathlib import Path
@@ -64,7 +65,9 @@ def create_ui_app(bridge, token: str) -> Flask:
 
     @app.get('/healthz')
     def healthz():
-        return jsonify({'ok': True, 'mode': 'browser'})
+        # O pid permite a outra instância confirmar que quem responde é a mesma
+        # dona do runtime.json, sem depender de API de processo do sistema.
+        return jsonify({'ok': True, 'mode': 'browser', 'pid': os.getpid()})
 
     @app.get('/')
     def index():
