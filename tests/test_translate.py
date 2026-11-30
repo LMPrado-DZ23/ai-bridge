@@ -258,8 +258,9 @@ class TestToAnthropicResponse:
         ]
         oai = self._make_oai(tool_calls=tool_calls)
         result = to_anthropic_response(oai, 'm')
-        # should not raise; input falls back to {}
-        assert result['content'][0]['input'] == {}
+        # não pode levantar, e não pode esvaziar: o texto quebrado é preservado
+        # para o erro aparecer em vez de chamar a ferramenta sem argumento (C20).
+        assert result['content'][0]['input'] == {'_unparsed_arguments': 'NOT JSON'}
 
 
 # ── stream_to_anthropic ─────────────────────────────────────────────────────
@@ -496,3 +497,83 @@ def test_tool_error_is_flagged_in_text():
         {'type': 'tool_result', 'tool_use_id': 'c1', 'content': 'falhou', 'is_error': True}]}]}
     msgs = _messages(req)
     assert msgs[0]['content'].startswith('Erro:')
+
+
+# ─── invariantes de resposta e stream Anthropic (round 21) ───────────────
+
+def _oai(content='ok', tool_calls=None, finish='stop'):
+    message = {'role': 'assistant', 'content': content}
+    if tool_calls:
+        message['tool_calls'] = tool_calls
+    return {'choices': [{'message': message, 'finish_reason': finish}],
+            'usage': {'prompt_tokens': 7, 'completion_tokens': 3}}
+
+
+def test_stop_reason_is_mapped_to_anthropic_vocabulary():
+    assert translate.to_anthropic_response(_oai(finish='length'), 'm')['stop_reason'] == 'max_tokens'
+    assert translate.to_anthropic_response(_oai(finish='tool_calls'), 'm')['stop_reason'] == 'tool_use'
+    assert translate.to_anthropic_response(_oai(finish='stop'), 'm')['stop_reason'] == 'end_turn'
+
+
+def test_malformed_tool_arguments_are_not_silently_emptied():
+    """Argumento quebrado (stream cortado no meio) não pode virar `{}`."""
+    broken = [{'id': 'c1', 'type': 'function',
+               'function': {'name': 'soma', 'arguments': '{"a": 1'}}]
+    result = translate.to_anthropic_response(_oai(None, broken, finish='length'), 'm')
+    tool = next(block for block in result['content'] if block['type'] == 'tool_use')
+    assert tool['input'], 'argumento inválido virou input vazio'
+
+
+def _stream(chunks):
+    lines = [f'data: {__import__("json").dumps(c)}' for c in chunks] + ['data: [DONE]']
+    return list(translate.stream_to_anthropic(iter(lines), 'm'))
+
+
+def _parse(chunks):
+    import json as _json
+
+    events = []
+    for raw in chunks:
+        head, _, body = raw.partition('\n')
+        assert head.startswith('event: '), raw[:40]
+        events.append((head[7:], _json.loads(body.split('data: ', 1)[1].strip())))
+    return events
+
+
+def test_stream_starts_and_ends_with_terminal_events():
+    events = _parse(_stream([{'choices': [{'delta': {'content': 'oi'}}]}]))
+    assert events[0][0] == 'message_start'
+    assert events[-1][0] == 'message_stop'
+
+
+def test_stream_opens_and_closes_every_block():
+    events = _parse(_stream([{'choices': [{'delta': {'content': 'oi'}}]}]))
+    started = {p['index'] for n, p in events if n == 'content_block_start'}
+    stopped = {p['index'] for n, p in events if n == 'content_block_stop'}
+    assert started == stopped and started
+
+
+def test_stream_deltas_reference_an_opened_block():
+    events = _parse(_stream([
+        {'choices': [{'delta': {'content': 'a'}}]},
+        {'choices': [{'delta': {'content': 'b'}}]},
+    ]))
+    opened = {p['index'] for n, p in events if n == 'content_block_start'}
+    for name, payload in events:
+        if name == 'content_block_delta':
+            assert payload['index'] in opened
+
+
+def test_stream_reports_the_mapped_stop_reason():
+    events = _parse(_stream([{'choices': [{'delta': {'content': 'x'},
+                                          'finish_reason': 'length'}]}]))
+    delta = next(p for n, p in events if n == 'message_delta')
+    assert delta['delta']['stop_reason'] == 'max_tokens'
+
+
+def test_empty_stream_still_produces_a_terminal_sequence():
+    """Upstream sem nenhum chunk não pode devolver corpo vazio: o cliente trava."""
+    events = _parse(_stream([]))
+    assert events, 'stream vazio não emitiu nada'
+    assert events[0][0] == 'message_start'
+    assert events[-1][0] == 'message_stop'

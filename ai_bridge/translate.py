@@ -193,10 +193,17 @@ def to_anthropic_response(oai: dict, model: str) -> dict:
 
     for tc in (message.get('tool_calls') or []):
         fn = tc.get('function', {})
+        raw_args = fn.get('arguments')
         try:
-            inp = json.loads(fn.get('arguments', '{}'))
-        except json.JSONDecodeError:
-            inp = {}
+            inp = json.loads(raw_args or '{}')
+        except (json.JSONDecodeError, TypeError):
+            inp = None
+        if not isinstance(inp, dict):
+            # Argumento quebrado (tipicamente resposta cortada no meio do JSON do
+            # stream) não pode virar `{}`: a ferramenta rodaria sem argumento
+            # nenhum, calada. Preservar o texto faz o erro aparecer.
+            inp = {'_unparsed_arguments': raw_args if isinstance(raw_args, str)
+                   else str(raw_args)}
         content.append({
             'type': 'tool_use',
             'id': tc.get('id', f'call_{uuid.uuid4().hex[:8]}'),

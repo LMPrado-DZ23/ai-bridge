@@ -240,6 +240,16 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 21: resposta Anthropic (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C20: argumento de ferramenta inválido virava `input: {}` e a ferramenta rodaria sem argumento | texto preservado em `_unparsed_arguments` |
+
+Invariantes de stream verificados sem achado: eventos terminais, blocos abertos e
+fechados, `stop_reason` mapeado e stream vazio não deixa o cliente pendurado.
+
 ## F9 — auditoria rodada 20: stream SSE (2026-11-30)
 
 | Achado | Correção |

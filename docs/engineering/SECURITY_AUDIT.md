@@ -447,3 +447,20 @@ depois:  último evento: event: response.incomplete
 `event:`+`data:` e o `data` é JSON com o mesmo `type`, começa em `created`, termina
 em evento terminal, `created` não vaza texto e os deltas referenciam o item que foi
 anunciado.
+
+## Rodada 21 — invariantes da resposta Anthropic (2026-11-30)
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C20 | `to_anthropic_response` convertia JSON inválido de `tool_calls` em `input: {}`. O caso real é stream cortado no meio dos argumentos (`finish_reason: length`): a ferramenta seria chamada **sem argumento nenhum**, em silêncio, e o usuário veria um resultado errado sem saber por quê | médio | preserva o texto bruto em `{' _unparsed_arguments': ...}` (sem o espaço): o erro aparece em vez de virar execução vazia |
+
+Prova: `arguments='{"a": 1'` → `{' _unparsed_arguments': '{"a": 1'}` (com a chave sem espaço, óbvio).
+
+**Verificado sem achado** (invariantes novos, todos passando de primeira):
+`message_start`/`message_stop` nas pontas, todo `content_block_delta` referencia um
+bloco aberto, cada bloco aberto é fechado, `message_delta` leva o `stop_reason`
+mapeado (`length` → `max_tokens`), e **stream vazio ainda produz a sequência
+terminal** (o cliente não fica pendurado).
+
+Nota: 5 das 6 falhas iniciais foram **erro do meu próprio teste** (parser cortando
+`data: ` no lugar errado) — corrigi o teste, não o código.
