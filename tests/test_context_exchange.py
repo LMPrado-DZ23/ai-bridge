@@ -203,3 +203,34 @@ def test_build_without_diff_still_validates(repo):
     payload = cx.build('objetivo', repo, include_diff=False)
     assert payload['diff'] == ''
     assert cx.validate(payload) is payload
+
+
+# ─── invariantes de round-trip (round 19) ───────────────────────────────
+
+def test_roundtrip_preserves_the_digest(repo):
+    payload = cx.build('objetivo', repo, decisions=['a'], pending=['b'])
+    restored = cx.from_json(cx.to_json(payload))
+    assert restored['sha256'] == payload['sha256']
+    assert cx.canonical(restored) == cx.canonical(payload)
+
+
+def test_redaction_is_idempotent():
+    text = 'chave sk-ant-abcdefgh token=xyz Bearer abc.def'
+    once = cx.redact(text)
+    assert cx.redact(once) == once
+
+
+def test_truncation_flag_survives_the_roundtrip(repo):
+    """Diff acima do limite é cortado com sinal explícito, e o sinal persiste."""
+    bulky = repo / 'bulky.py'
+    bulky.write_text('inicio = 0\n', encoding='utf-8')
+    _git(repo, 'add', 'bulky.py')
+    _git(repo, 'commit', '-q', '-m', 'bulky')
+    # O diff de trabalho só mostra o que mudou depois do commit.
+    bulky.write_text('\n'.join(f'linha_{i} = {i}' for i in range(20_000)) + '\n',
+                     encoding='utf-8')
+    payload = cx.build('objetivo', repo)
+    assert payload['diff_truncated'] is True
+    restored = cx.from_json(cx.to_json(payload))
+    assert restored['diff_truncated'] is True
+    assert restored['objective'] == 'objetivo'

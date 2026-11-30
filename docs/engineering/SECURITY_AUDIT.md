@@ -401,3 +401,27 @@ depois: 3 mensagens, a do documento substituída por texto explícito
 Invariantes agora permanentes: `test_assistant_turn_never_becomes_an_empty_message`
 (3 tipos de bloco) e `test_user_turn_is_never_dropped` (2 tipos), mais preservação
 de `tool_use`/`tool_use_id` ponta a ponta e prefixo `Erro:` de `is_error`.
+
+## Rodada 19 — invariantes em Responses API e handoff (2026-11-30)
+
+Mesmo método da rodada anterior: invariantes que podem falhar.
+
+| # | Achado | Gravidade | Correção |
+|---|---|---|---|
+| C17 | `from_chat_response` fixava `"status": "completed"` e **ignorava `finish_reason`**. Um destino que para por limite (`length`/`max_tokens`) era reportado ao cliente como resposta **completa** — truncamento disfarçado de sucesso | médio | `status` derivado do `finish_reason`; `incomplete_details = {reason: max_output_tokens}` quando cortado |
+
+Prova:
+
+```
+finish_reason=length -> incomplete  | {'reason': 'max_output_tokens'}
+finish_reason=stop   -> completed   | None
+```
+
+Invariantes agora permanentes (7 em `tests/test_responses_api_unit.py`):
+ids de tool call sobrevivem à ida e volta, `output_text` casa com o item de
+mensagem, upstream degenerado (`{}`, `choices: []`) não estoura, `usage` mapeado,
+`function_call_output` continua ligado ao seu `call_id`, `instructions` vira
+mensagem de sistema.
+
+Handoff: round-trip preserva o digest, redaction é idempotente e o sinal de
+truncamento do diff sobrevive à serialização.

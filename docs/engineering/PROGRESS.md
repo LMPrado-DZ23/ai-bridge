@@ -238,6 +238,16 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## F9 — auditoria rodada 19: invariantes em Responses API (2026-11-30)
+
+| Achado | Correção |
+|---|---|
+| C17: `finish_reason` ignorado — resposta truncada reportada como `completed` | `status` derivado (`incomplete`) + `incomplete_details` |
+
+7 invariantes novos em `test_responses_api_unit.py` e 3 no round-trip do handoff
+(digest preservado, redaction idempotente, truncamento sinalizado).
+
 ## F9 — auditoria rodada 18: invariantes de tradução (2026-11-30)
 
 Escrevi invariantes (não casos) sobre a tradução Anthropic→OpenAI; duas falharam:

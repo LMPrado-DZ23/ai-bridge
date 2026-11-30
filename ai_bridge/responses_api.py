@@ -123,6 +123,12 @@ def to_chat_request(data: dict, upstream_model: str, supports_reasoning: bool = 
 def from_chat_response(data: dict, requested_model: str) -> dict:
     choice = (data.get("choices") or [{}])[0]
     message = choice.get("message") or {}
+    # `finish_reason` diz se o destino parou por limite. Ignorar isso faz uma
+    # resposta cortada parecer completa para o cliente.
+    finish_reason = str(choice.get("finish_reason") or "stop")
+    truncated = finish_reason in ("length", "max_tokens")
+    status = "incomplete" if truncated else "completed"
+    incomplete_details = {"reason": "max_output_tokens"} if truncated else None
     output = []
     text = message.get("content")
     if isinstance(text, list):
@@ -131,7 +137,7 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
         output.append({
             "id": "msg_" + uuid.uuid4().hex,
             "type": "message",
-            "status": "completed",
+            "status": status,
             "role": "assistant",
             "content": [{"type": "output_text", "text": str(text), "annotations": []}],
         })
@@ -140,7 +146,7 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
         output.append({
             "id": str(call.get("id") or "fc_" + uuid.uuid4().hex),
             "type": "function_call",
-            "status": "completed",
+            "status": status,
             "call_id": str(call.get("id") or uuid.uuid4().hex),
             "name": str(function.get("name", "")),
             "arguments": str(function.get("arguments", "{}")),
@@ -150,9 +156,9 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
         "id": "resp_" + uuid.uuid4().hex,
         "object": "response",
         "created_at": int(time.time()),
-        "status": "completed",
+        "status": status,
         "error": None,
-        "incomplete_details": None,
+        "incomplete_details": incomplete_details,
         "model": requested_model,
         "output": output,
         "output_text": str(text or ""),
