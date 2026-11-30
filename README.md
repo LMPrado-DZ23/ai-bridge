@@ -141,6 +141,7 @@ pip install "dz23aibridge[mcp]"
 ai-bridge mcp serve          # stdout é exclusivamente protocolo
 ai-bridge handoff export --objective "revisar X" --out h.json   # contexto redigido
 ai-bridge handoff validate h.json
+ai-bridge review check findings.json --workspace . --fail-on high   # dedup + verificação de linha
 ```
 
 Ferramentas (todas com prefixo `bridge_`):

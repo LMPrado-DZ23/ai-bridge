@@ -79,7 +79,7 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 4 | Agentes | **PASS** (ciclo A) |
 | 5 | Tarefas | **PASS** (UX1): fila, estados, cancelamento, auto-refresh |
 | 6 | Delegar/orquestrar | **PASS** parcial: prévia + aprovação; execução depende de política/host |
-| 7 | Revisões | **NOT_IN_SCOPE** (F5, ainda sem UI): findings estruturados já existem no módulo de contexto |
+| 7 | Revisões | **PASS parcial** (F5, sem UI ainda): findings estruturados, dedup e verificação de linha via `ai-bridge review check` |
 | 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
 | 9 | Workflows/consenso | **NOT_IN_SCOPE** (F5, próxima fatia) |
 | 10 | MCP (painel) | **NOT_IN_SCOPE**: servidor existe; painel de servidores é F6 |
@@ -99,7 +99,10 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | Redaction | **PASS** | chaves `sk-`/`sk-ant-`/`ghp_`/AWS, Bearer, chave privada, `token=…`, URL com credencial; home vira `~` |
 | Consentimento de destino | **PASS** | `for_destination(..., consent=True)` + allowlist; destino novo re-assina o hash |
 | Não copiar histórico/sessão | **PASS** | só os campos declarados; nenhuma leitura de sessão de CLI |
-| Review com findings estruturados, dedup, verificação de linha | **NOT_RUN** | próxima fatia |
+| Review com findings estruturados (severity, file, line, evidence, remediation, confidence) | **PASS** | `ai_bridge.review/v1` em `review.py`; sinônimos PT/EN normalizados |
+| Deduplicação de findings | **PASS** | impressão digital + similaridade (≥0,85, linhas a ≤2 de distância); mantém a maior gravidade/confiança e registra `merged_from` e origens |
+| Verificação de linhas e evidências | **PASS** | `verified` / `line_out_of_range` / `missing_file` / `escapes_workspace` / `unreadable` — nunca descarta |
+| Adversarial review independente | **NOT_RUN** | fatia seguinte |
 | Consenso e workflows (DAG) | **NOT_IN_SCOPE** | fatias seguintes |
 
 ## Requisitos de entrega

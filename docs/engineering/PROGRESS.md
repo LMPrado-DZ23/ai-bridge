@@ -218,6 +218,22 @@ não) · após marcar autorização (executar habilita). Nenhum erro de console.
 
 
 
+
+## Ciclo C/F5 — fatia 2: revisão estruturada (2026-11-30)
+
+| Entrega | Evidência |
+|---|---|
+| `ai_bridge.review/v1` com severity/file/line/evidence/remediation/confidence | `tests/test_review.py` (52) |
+| Sinônimos de gravidade e confiança normalizados (PT/EN, `P0`–`P3`, `80%`, `alta`) | testes parametrizados |
+| Caminho de arquivo seguro: relativo, sem `..`, sem absoluto, separador normalizado | `test_unsafe_paths_are_rejected` |
+| Dedup por impressão digital + similaridade textual com linhas vizinhas | `test_identical_findings_are_merged`, `test_near_duplicates_on_adjacent_lines_are_merged` |
+| Verificação de linha **sem descartar**: `verified`, `line_out_of_range`, `missing_file`, `escapes_workspace`, `unreadable` | `test_line_beyond_the_file_is_flagged_not_dropped` |
+| Relatório markdown com rótulos PT (Bloqueador/Obrigatório/Observação) e aviso de achados não verificados | `test_render_mentions_unverified_findings` |
+| CLI `review check --workspace --fail-on --markdown` (exit 0/1/3) | `tests/test_cli.py` (+6) |
+
+Demonstração real: 3 findings → 2 após dedup (confiança 0,9 preservada), linha 9999
+marcada `line_out_of_range`, `--fail-on critical` sai com 1 e sem a flag sai com 0.
+
 ## Ciclo C/F5 — fatia 1: context exchange portátil (2026-11-30)
 
 Primeira fatia do ciclo C, iniciada após autorização genérica do operador.

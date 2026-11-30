@@ -212,3 +212,71 @@ def test_handoff_export_rejects_empty_objective(db, tmp_path):
                      '--out', str(tmp_path / 'x.json'), '--json', db=db)
     assert result.returncode == 1
     assert 'objetivo' in json.loads(result.stdout)['error']
+
+
+# ─── revisão estruturada (F5) ─────────────────────────────────────────────
+
+def _findings_file(tmp_path, findings):
+    target = tmp_path / 'findings.json'
+    target.write_text(json.dumps(findings), encoding='utf-8')
+    return target
+
+
+def test_review_check_dedupes_and_reports(db, tmp_path):
+    target = _findings_file(tmp_path, [
+        {'severity': 'high', 'file': 'app.py', 'line': 1,
+         'evidence': 'return a - b', 'confidence': 0.8, 'message': 'soma'},
+        {'severity': 'high', 'file': 'app.py', 'line': 1,
+         'evidence': 'return a - b', 'confidence': 0.9, 'message': 'soma'},
+    ])
+    result = run_cli('review', 'check', str(target), '--workspace', str(tmp_path),
+                     '--json', db=db)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload['total'] == 1                    # duplicado agregado
+    assert payload['findings'][0]['confidence'] == 0.9
+
+
+def test_review_check_flags_unverified_line(db, tmp_path):
+    (tmp_path / 'app.py').write_text('a\nb\n', encoding='utf-8')
+    target = _findings_file(tmp_path, [
+        {'severity': 'medium', 'file': 'app.py', 'line': 99, 'evidence': 'x'}])
+    result = run_cli('review', 'check', str(target), '--workspace', str(tmp_path),
+                     '--json', db=db)
+    payload = json.loads(result.stdout)
+    assert payload['counts']['unverified'] == 1
+    assert payload['findings'][0]['line_status'] == 'line_out_of_range'
+
+
+def test_review_check_fail_on_critical(db, tmp_path):
+    target = _findings_file(tmp_path, [
+        {'severity': 'critical', 'file': 'app.py', 'line': 1, 'evidence': 'x'}])
+    failing = run_cli('review', 'check', str(target), '--workspace', str(tmp_path),
+                      '--fail-on', 'critical', '--json', db=db)
+    assert failing.returncode == 1
+    passing = run_cli('review', 'check', str(target), '--workspace', str(tmp_path),
+                      '--json', db=db)
+    assert passing.returncode == 0
+
+
+def test_review_check_rejects_invalid_finding(db, tmp_path):
+    target = _findings_file(tmp_path, [
+        {'severity': 'high', 'file': 'app.py', 'line': 0, 'evidence': 'x'}])
+    result = run_cli('review', 'check', str(target), '--workspace', str(tmp_path), db=db)
+    assert result.returncode == 1
+    assert 'linha' in result.stdout.lower() or 'invalid' in result.stdout.lower()
+
+
+def test_review_check_missing_file_exits_3(db, tmp_path):
+    assert run_cli('review', 'check', str(tmp_path / 'nada.json'), db=db).returncode == 3
+
+
+def test_review_check_markdown_output(db, tmp_path):
+    target = _findings_file(tmp_path, [
+        {'severity': 'low', 'file': 'app.py', 'line': 1, 'evidence': 'x',
+         'remediation': 'ajustar'}])
+    result = run_cli('review', 'check', str(target), '--workspace', str(tmp_path),
+                     '--markdown', db=db)
+    assert result.returncode == 0
+    assert '## Revisão' in result.stdout
+    assert 'ajustar' in result.stdout

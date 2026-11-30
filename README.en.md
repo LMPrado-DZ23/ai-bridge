@@ -68,6 +68,7 @@ ai-bridge jobs prune --older-than 30 --dry-run
 ai-bridge mcp serve               # stdio MCP server (stdout is protocol only)
 ai-bridge handoff export --objective "review X" --out h.json   # redacted handoff
 ai-bridge handoff validate h.json
+ai-bridge review check findings.json --workspace . --fail-on high   # dedupe + line check
 ```
 
 ## Execution is opt-in

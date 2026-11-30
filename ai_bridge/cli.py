@@ -269,6 +269,48 @@ def cmd_handoff_validate(args) -> int:
     return EXIT_OK
 
 
+def cmd_review_check(args) -> int:
+    """Valida, deduplica e verifica findings de revisão contra o workspace."""
+    from . import review
+
+    path = Path(args.file)
+    if not path.is_file():
+        _emit({'ok': False, 'error': 'arquivo não encontrado', 'file': str(path)},
+              args.json, [f'arquivo não encontrado: {path}'])
+        return EXIT_NOT_FOUND
+    try:
+        raw = json.loads(path.read_text(encoding='utf-8'))
+    except ValueError as exc:
+        _emit({'ok': False, 'error': f'JSON inválido: {exc}'}, args.json, [])
+        return EXIT_ERROR
+
+    findings = raw.get('findings') if isinstance(raw, dict) else raw
+    try:
+        result = review.analyze(findings, args.workspace)
+    except review.ReviewError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [f'findings inválidos: {exc}'])
+        return EXIT_ERROR
+
+    payload = {'ok': True, 'schema': result['schema'], 'total': result['total'],
+               'counts': result['counts'], 'findings': result['findings']}
+    if args.markdown:
+        print(review.render(result))
+    else:
+        _emit(payload, args.json, [
+            f"{result['total']} achado(s) · "
+            + ' · '.join(f"{level}: {count}" for level, count in result['counts']['by_severity'].items() if count)
+            + (f" · {result['counts']['unverified']} sem linha confirmada"
+               if result['counts']['unverified'] else '')])
+
+    if args.fail_on:
+        threshold = review.SEVERITY_ORDER.index(args.fail_on)
+        offenders = [f for f in result['findings']
+                     if review.SEVERITY_ORDER.index(f['severity']) <= threshold]
+        if offenders:
+            return EXIT_ERROR
+    return EXIT_OK
+
+
 def cmd_mcp_serve(args) -> int:
     from . import mcp_server
     return mcp_server.main([])
@@ -347,6 +389,18 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument('file')
     validate.add_argument('--json', action='store_true')
     validate.set_defaults(func=cmd_handoff_validate)
+
+    review_parser = sub.add_parser('review', help='revisão estruturada de findings')
+    review_sub = review_parser.add_subparsers(dest='review_command', required=True)
+    check = review_sub.add_parser('check', help='valida, deduplica e verifica linhas')
+    check.add_argument('file', help='JSON com a lista de findings')
+    check.add_argument('--workspace', default='.', help='raiz usada para verificar linhas')
+    check.add_argument('--markdown', action='store_true', help='saída em markdown')
+    from .review import SEVERITY_ORDER
+    check.add_argument('--fail-on', choices=list(SEVERITY_ORDER), default=None,
+                       help='sai com código 1 se houver achado nesta gravidade ou pior')
+    check.add_argument('--json', action='store_true')
+    check.set_defaults(func=cmd_review_check)
 
     mcp = sub.add_parser('mcp', help='servidor MCP')
     mcp_sub = mcp.add_subparsers(dest='mcp_command', required=True)
