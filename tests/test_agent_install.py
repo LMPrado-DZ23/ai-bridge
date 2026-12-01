@@ -214,6 +214,9 @@ def test_login_requires_confirmation_and_never_captures(monkeypatch):
             aberto['kwargs'] = kwargs
 
     monkeypatch.setattr('ai_bridge.bridge.subprocess.Popen', FakePopen)
+    # Ramo do Windows fixado: o CI de Linux/macOS não tem terminal emulator instalado e
+    # aquele ramo é coberto pelo teste seguinte.
+    monkeypatch.setattr('ai_bridge.bridge.sys.platform', 'win32')
     monkeypatch.setattr(agent_registry, 'login_plan', lambda aid: {
         'kind': 'interactive', 'available': True, 'argv': ['claude', 'auth', 'login'],
         'note': ''})
@@ -230,6 +233,32 @@ def test_login_requires_confirmation_and_never_captures(monkeypatch):
 
 
 # ── a ponte não devolve segredo ──────────────────────────────────────────
+
+def test_login_opens_a_terminal_on_posix(monkeypatch):
+    """Sem terminal na máquina, o app diz para rodar no shell — não finge que abriu."""
+    aberto = {}
+
+    class FakePopen:
+        def __init__(self, argv, **kwargs):
+            aberto['argv'] = argv
+            aberto['kwargs'] = kwargs
+
+    monkeypatch.setattr('ai_bridge.bridge.subprocess.Popen', FakePopen)
+    monkeypatch.setattr('ai_bridge.bridge.sys.platform', 'linux')
+    monkeypatch.setattr('ai_bridge.bridge.shutil.which', lambda nome: '/usr/bin/xterm'
+                        if nome == 'xterm' else None)
+    monkeypatch.setattr(agent_registry, 'login_plan', lambda aid: {
+        'kind': 'interactive', 'available': True, 'argv': ['claude', 'auth', 'login'],
+        'note': ''})
+    resultado = _bridge().open_agent_login('claude', confirm=True)
+    assert resultado['opened'] is True
+    assert aberto['argv'] == ['/usr/bin/xterm', '-e', 'claude', 'auth', 'login']
+
+    monkeypatch.setattr('ai_bridge.bridge.shutil.which', lambda nome: None)
+    sem_terminal = _bridge().open_agent_login('claude', confirm=True)
+    assert sem_terminal['opened'] is False
+    assert 'terminal' in sem_terminal['error']
+
 
 def test_bridge_returns_only_command_url_and_state():
     for agent_id in ('codex', 'kimi', 'qoder'):

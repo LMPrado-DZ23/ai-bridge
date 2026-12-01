@@ -1761,9 +1761,12 @@ class Bridge:
                 subprocess.Popen(argv, shell=False, creationflags=flags,
                                  close_fds=True)
             else:
-                terminal = next((nome for nome in ('x-terminal-emulator', 'gnome-terminal',
-                                                   'konsole', 'xterm')
-                                 if shutil.which(nome)), '')
+                # Caminho resolvido, não o nome: o Popen não deve depender do PATH de novo.
+                terminal = next((caminho for caminho in
+                                 (shutil.which(nome) for nome in ('x-terminal-emulator',
+                                                                  'gnome-terminal',
+                                                                  'konsole', 'xterm'))
+                                 if caminho), '')
                 if not terminal:
                     return {'ok': False, 'id': agent_id, 'opened': False,
                             'error': 'nenhum terminal disponível; rode no seu shell',
