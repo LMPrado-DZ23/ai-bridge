@@ -386,3 +386,19 @@ def test_ci_status_matches_short_head_against_branch_listing(monkeypatch, tmp_pa
     monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, saida))
     assert rc.ci_status(tmp_path, 'abcdef1')['state'] == 'PASS'
     assert rc.ci_status(tmp_path, 'abcdef1')['sha'] == 'abcdef1'
+
+
+def test_publication_report_separates_draft_from_published(monkeypatch, tmp_path):
+    """Rascunho não é publicação, mas também não é release pré-existente do dono."""
+    monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')
+    monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, json.dumps([
+        {'tagName': 'v1.0.0-rc.1', 'name': 'candidato', 'isDraft': True,
+         'publishedAt': '0001-01-01T00:00:00Z'},
+        {'tagName': 'latest', 'name': 'antigo', 'isDraft': False,
+         'publishedAt': '2026-10-28T10:32:50Z'},
+    ])))
+    resultado = rc.publication_state(tmp_path, 'abcdef1')
+    assert resultado['state'] == 'PASS'
+    assert 'rascunho' in resultado['reason']
+    assert 'v1.0.0-rc.1' in resultado['reason']
+    assert 'publicado nesta sessão' not in resultado['reason']

@@ -188,3 +188,17 @@ Resultado: as quatro transições mantiveram `config.json` byte a byte igual (me
 a versão reportada mudou como esperado. Desinstalação também preserva o config (medido
 acima). O que continua **não** medido é rollback a partir de um canal público — não existe
 canal publicado, por decisão do proprietário.
+
+## Rascunho no GitHub (não público)
+
+Existe um **release em rascunho** com os quatro artefatos e o `SHA256SUMS.txt` anexados:
+
+```
+tag pretendida: v1.0.0-rc.1 (a tag NÃO existe no repositório enquanto for rascunho)
+alvo: commit 0706093
+estado: draft — 404 para quem não tem permissão, 0 downloads
+```
+
+Nada foi publicado: sem tag pública, sem PyPI, `main` intacta. Publicar é decisão do
+proprietário; o checklist passa a distinguir `rascunho (não público)` de
+`publicado nesta sessão` para não confundir os dois.

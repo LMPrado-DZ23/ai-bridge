@@ -303,22 +303,30 @@ def publication_state(raiz: Path, head: str) -> dict:
     """
     releases = []
     if shutil.which('gh'):
+        # `isDraft` importa: rascunho não é publicação (ninguém vê), e também não é
+        # "pré-existente do proprietário" — o relatório precisa dizer qual é qual.
         codigo, saida = _run(['gh', 'release', 'list', '--limit', '20',
-                              '--json', 'tagName,publishedAt,name'], raiz)
+                              '--json', 'tagName,publishedAt,name,isDraft'], raiz)
         if codigo == 0 and saida.strip():
             try:
                 releases = json.loads(saida)
             except ValueError:
                 releases = []
     novas = [item for item in releases
-             if str(item.get('publishedAt') or '') >= SESSAO_INICIO]
+             if not item.get('isDraft')
+             and str(item.get('publishedAt') or '') >= SESSAO_INICIO]
+    rascunhos = [item for item in releases if item.get('isDraft')]
     _, latest = _run(['git', 'rev-parse', '--short', 'latest'], raiz)
     latest = latest.strip()
     movida = bool(latest) and latest == head
     ok = not novas and not movida
     detalhe = []
+    if rascunhos:
+        detalhe.append('rascunho (não público): '
+                       + ', '.join(str(item.get('tagName')) for item in rascunhos))
     if releases:
-        antigas = [item.get('tagName') for item in releases if item not in novas]
+        antigas = [item.get('tagName') for item in releases
+                   if item not in novas and item not in rascunhos]
         if antigas:
             detalhe.append('release pré-existente: ' + ', '.join(str(x) for x in antigas))
     if latest:
