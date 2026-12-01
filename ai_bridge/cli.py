@@ -547,6 +547,40 @@ def build_parser() -> argparse.ArgumentParser:
     wsp_rm.add_argument('--json', action='store_true')
     wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
+    plugin_parser = sub.add_parser('plugin', help='plugin opcional do Claude Code (R3)')
+    plugin_sub = plugin_parser.add_subparsers(dest='plugin_command', required=True)
+
+    plugin_status = plugin_sub.add_parser('status', help='estado do plugin instalado')
+    plugin_status.add_argument('--json', action='store_true')
+    plugin_status.set_defaults(func=cmd_plugin_status)
+
+    for nome, funcao, ajuda in (
+            ('build', cmd_plugin_build, 'gera o plugin numa pasta (sem instalar)'),
+            ('install', cmd_plugin_install, 'instala em ~/.claude/plugins/ai-bridge'),
+            ('uninstall', cmd_plugin_uninstall, 'remove o plugin instalado')):
+        comando = plugin_sub.add_parser(nome, help=ajuda)
+        comando.add_argument('--out', default=None, help='pasta alternativa')
+        comando.add_argument('--hooks', action='store_true',
+                             help='inclui hooks de SessionStart/Stop (opt-in)')
+        if nome != 'uninstall':
+            comando.add_argument('--executable', default='ai-bridge')
+        if nome == 'install':
+            comando.add_argument('--force', action='store_true')
+        comando.add_argument('--json', action='store_true')
+        comando.set_defaults(func=funcao)
+
+    gate_parser = sub.add_parser('gate', help='review gate opt-in (R3)')
+    gate_sub = gate_parser.add_subparsers(dest='gate_command', required=True)
+    gate_check = gate_sub.add_parser('check', help='decide continuar ou parar')
+    gate_check.add_argument('--iteration', type=int, default=0)
+    gate_check.add_argument('--elapsed', type=float, default=0.0)
+    gate_check.add_argument('--tokens', type=int, default=0)
+    gate_check.add_argument('--findings', type=int, default=0)
+    gate_check.add_argument('--stop-hook', action='store_true',
+                            help='modo hook: não falha o host')
+    gate_check.add_argument('--json', action='store_true')
+    gate_check.set_defaults(func=cmd_gate_check)
+
     results_parser = sub.add_parser('results', help='resultados de tarefa (R2, opt-in)')
     results_sub = results_parser.add_subparsers(dest='results_command', required=True)
 
@@ -1051,6 +1085,80 @@ def cmd_results_purge(args) -> int:
     quantos = task_results.purge_expired()
     _emit({'ok': True, 'purged': quantos}, args.json,
           [f'{quantos} resultado(s) fora da retenção removido(s)'])
+    return EXIT_OK
+
+
+
+# ── R3: plugin opcional para Claude Code ────────────────────────────────────
+
+
+def cmd_plugin_status(args) -> int:
+    from . import claude_plugin
+
+    destino = claude_plugin.plugin_dir()
+    instalado = (destino / '.claude-plugin' / 'plugin.json').is_file()
+    linhas = [f"plugin: {destino}", f"instalado: {'sim' if instalado else 'não'}"]
+    if instalado:
+        try:
+            manifesto = json.loads((destino / '.claude-plugin' / 'plugin.json')
+                                   .read_text(encoding='utf-8'))
+            linhas.append(f"versão: {manifesto.get('version')}")
+        except (OSError, ValueError):
+            linhas.append('manifesto ilegível')
+    gate = claude_plugin.gate_config()
+    linhas.append(f"gate: máximo {gate['max_iterations']} iterações, "
+                  f"{gate['timeout_seconds']}s, {gate['budget_tokens']} tokens")
+    _emit({'ok': True, 'path': str(destino), 'installed': instalado, 'gate': gate},
+          args.json, linhas)
+    return EXIT_OK
+
+
+def cmd_plugin_build(args) -> int:
+    from . import claude_plugin
+
+    resultado = claude_plugin.build(Path(args.out), hooks=args.hooks,
+                                    executable=args.executable)
+    _emit(resultado, args.json,
+          [f"plugin gerado em {resultado['path']} ({resultado['count']} comandos, "
+           f"hooks: {'sim' if resultado['hooks'] else 'não'})"])
+    return EXIT_OK
+
+
+def cmd_plugin_install(args) -> int:
+    from . import claude_plugin
+
+    resultado = claude_plugin.install(Path(args.out) if args.out else None,
+                                     hooks=args.hooks, force=args.force,
+                                     executable=args.executable)
+    if resultado.get('ok') is not True:
+        _emit(resultado, args.json, [resultado.get('error', 'falha ao instalar')])
+        return EXIT_ERROR
+    _emit(resultado, args.json,
+          [f"instalado em {resultado['path']} — reinicie o Claude Code para carregar"])
+    return EXIT_OK
+
+
+def cmd_plugin_uninstall(args) -> int:
+    from . import claude_plugin
+
+    resultado = claude_plugin.uninstall(Path(args.out) if args.out else None)
+    if resultado.get('ok') is not True:
+        _emit(resultado, args.json, [resultado.get('error', 'falha ao remover')])
+        return EXIT_ERROR
+    _emit(resultado, args.json,
+          ['plugin removido' if resultado.get('removed') else
+           f"nada a remover ({resultado.get('reason', '')})"])
+    return EXIT_OK
+
+
+def cmd_gate_check(args) -> int:
+    from . import claude_plugin
+
+    resultado = claude_plugin.gate_check(args.iteration, args.elapsed,
+                                         args.tokens, args.findings)
+    _emit(resultado, args.json,
+          [f"gate: {resultado['decision']}"
+           + (f" ({resultado['stop_reason']})" if resultado['stop_reason'] else '')])
     return EXIT_OK
 
 

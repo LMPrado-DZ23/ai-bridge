@@ -1,0 +1,64 @@
+# ADR-0003 — Plugin do Claude Code (R3)
+
+- **Data:** 2026-12-01
+- **Estado:** aceita (fatia 1)
+- **Fase:** R3 de `PRODUCT_COMPLETION.md`
+- **Contexto:** o produto precisa de paridade funcional com
+  [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc) **sem** virar um
+  plugin de host: o app desktop e o gateway continuam sendo o núcleo. O plugin é
+  integração **opcional**, processo separado.
+
+## Decisão
+
+1. **Plugin gerado, não escrito à mão.** `ai_bridge/claude_plugin.py` produz a estrutura
+   oficial — `.claude-plugin/plugin.json`, `commands/*.md`, `.mcp.json` e, quando pedido,
+   `hooks/hooks.json` — a partir de uma tabela de comandos. Uma fonte de verdade, N
+   arquivos derivados.
+2. **Comando é wrapper fino.** Cada `.md` chama `ai-bridge <verbo>` e devolve a saída.
+   Nenhum arquivo contém lógica de consenso, revisão, fila ou supervisor: o teste
+   `test_commands_do_not_reimplement_orchestration` falha se alguém colar orquestração
+   dentro do plugin.
+3. **Onze verbos** com paridade ao `codex-plugin-cc`: `setup`, `doctor`, `status`,
+   `result`, `cancel`, `delegate`, `review`, `adversarial-review`, `consensus`, `rescue`,
+   `transfer`.
+4. **MCP embutido**: `.mcp.json` aponta `ai-bridge mcp serve`, então o host também
+   alcança as ferramentas `bridge_*` sem instalar nada além do app.
+5. **Hooks são opt-in** (`--hooks`). O `Stop` chama `ai-bridge gate check --stop-hook`,
+   que nunca falha o host (`|| true`): integração não pode quebrar a sessão do usuário.
+6. **Review gate com limites duros**: `max_iterations`, `timeout_seconds`,
+   `budget_tokens`; para com motivo explícito (`max_iterations`/`timeout`/`budget`/`clean`)
+   e sempre reporta `interruptible: true`. Sem limite configurado, não é gate.
+7. **Instalação reversível e conservadora**: instala em `~/.claude/plugins/ai-bridge`
+   (ou `--out`); recusa sobrescrever pasta que não tenha o manifesto do AI Bridge sem
+   `--force`; `uninstall` só remove o que prova ser nosso (nome no manifesto).
+
+## Alternativas descartadas
+
+| Alternativa | Por que não |
+|---|---|
+| Escrever o plugin em outro repositório e copiar | Divergência garantida entre núcleo e plugin; o teste de "sem orquestração duplicada" deixa de valer |
+| Plugin com lógica própria chamando as CLIs diretamente | Duplica consenso/revisão, contra a instrução explícita |
+| Hooks ligados por padrão | Hook que falha quebra a sessão do usuário; precisa ser escolha |
+| Gate sem orçamento | "Revisão até limpar" nunca termina em repositório grande |
+| Instalar apagando a pasta existente | Pode destruir plugin de terceiro do usuário |
+
+## Consequências
+
+- O usuário instala com `ai-bridge plugin install` (ou `build` para inspecionar antes) e
+  reinicia o Claude Code.
+- `delegate` e `rescue` continuam dependendo da política de execução (R1/UX1): o plugin
+  não afrouxa o gate, ele só envia o pedido.
+- Review gate não roda sozinho: é o host que chama, e só quando o hook foi instalado.
+
+## Verificação
+
+`tests/test_claude_plugin.py` (10): estrutura oficial, 11 comandos, ausência de
+orquestração copiada, `.mcp.json`, hooks opt-in, recusa de sobrescrita alheia,
+instalação/remoção idempotentes, recusa de remover plugin de terceiro, cada limite do
+gate e leitura de limites do arquivo.
+
+## Pendente nesta fase
+
+Homologação **dentro** do Claude Code (slash command executando pelo host) exige a CLI
+instalada no PATH do host e uma sessão real: fica `NOT_RUN` até execução comprovada. Não
+declaro o R3 concluído por ter gerado arquivos.

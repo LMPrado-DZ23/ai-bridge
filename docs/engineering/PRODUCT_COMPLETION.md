@@ -42,7 +42,10 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R3 — Plugin separado para Claude Code, com paridade ao `codex-plugin-cc`
 
-- **Estado:** não iniciada.
+- **Estado:** **em andamento** — fatia 1 (ADR-0003): gerador do plugin no formato oficial,
+  11 comandos como wrappers da CLI, `.mcp.json` com o servidor embutido, hooks opt-in e
+  review gate com iteração/timeout/orçamento/interrupção; instalar e remover validados em
+  pasta descartável. Homologação dentro do host segue **NOT_RUN**.
 - **Aceite:** plugin roda como processo separado, fala com o núcleo por interface
   pública, cobre os comandos do `codex-plugin-cc` mapeados em
   `PARITY_CODEX_PLUGIN_CC.md` e não exige o app desktop aberto.

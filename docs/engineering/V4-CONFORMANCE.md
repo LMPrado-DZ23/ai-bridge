@@ -240,3 +240,17 @@ chamado de autenticado ou homologado.
 | Exportação segura | **PASS** | `export` com redação e `sha256`; CLI grava arquivo |
 | Consultável por desktop/CLI/MCP | **PASS** | CLI `results`, cartão na tela Tarefas e 3 ferramentas MCP (list/get/delete) |
 | Retomada de sessão (nativa vs. supervisor vs. handoff) | **NOT_RUN** | depende de suporte oficial por agente; diferenciação documentada, não implementada |
+
+
+## R3 — plugin do Claude Code (2026-12-01)
+
+| Critério de aceite | Estado | Evidência |
+|---|---|---|
+| Integração opcional e separada do app | **PASS** | `ai_bridge/claude_plugin.py`; o app não depende dele |
+| Comandos com paridade ao `codex-plugin-cc` | **PASS (gerado)** | 11 arquivos Markdown: setup, doctor, status, result, cancel, delegate, review, adversarial-review, consensus, rescue, transfer |
+| Sem duplicar o núcleo | **PASS** | comandos chamam `ai-bridge`; teste falha se aparecer lógica de orquestração no plugin |
+| Usa o núcleo por CLI/MCP/API | **PASS** | wrappers da CLI + `.mcp.json` com `ai-bridge mcp serve` |
+| Hooks de ciclo de vida | **PARCIAL** | `SessionStart`/`Stop` gerados apenas com `--hooks`; dependem do host |
+| Review gate opt-in com limites | **PASS** | `max_iterations`, `timeout_seconds`, `budget_tokens`, `interruptible: true` |
+| Instalação e remoção em ambiente descartável | **PASS** | idempotentes; recusa sobrescrever/remover o que não é nosso |
+| Execução real dentro do Claude Code | **NOT_RUN** | exige sessão do host com a CLI no PATH |
