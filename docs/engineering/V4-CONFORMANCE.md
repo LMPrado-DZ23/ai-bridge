@@ -293,7 +293,7 @@ chamado de autenticado ou homologado.
 | Portátil, wheel, sdist, SBOM, SHA-256 | **PASS** | `scripts/build_release_candidate.py` (a reconstruir no SHA final) |
 | Instalador Windows NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente; nenhum instalador de terceiros baixado |
 | Atualização e desinstalação em ambiente descartável | **PASS** | venv novo: reinstall preserva `config.json` (sha256 idêntico) e uninstall remove o pacote preservando o config |
-| Rollback para versão anterior | **NOT_RUN** | só existe o wheel 1.0.0; sem artefato anterior não há rollback a medir |
+| Rollback para versão anterior | **PASS** | ciclo 0.9.0 → 1.0.0 → 0.9.0 (rollback) → 1.0.0 em venv descartável, com `config.json` preservado byte a byte em todas as transições |
 | Desktop Linux e macOS | **NOT_RUN** | CI roda pytest; o app não foi aberto nesses sistemas |
 
 

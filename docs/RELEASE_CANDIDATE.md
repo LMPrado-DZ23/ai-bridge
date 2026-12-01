@@ -161,6 +161,22 @@ do proprietário:
 dá falso positivo, porque o `dz23aibridge.egg-info` do diretório entra no `sys.path` — a
 verificação tem de ser feita fora da árvore do repositório.
 
-`Atualização entre versões diferentes` (0.9.0 → 1.0.0) **não** foi medida: só existe o
-wheel 1.0.0 neste build. Rollback por versão anterior fica `NOT_RUN` até haver artefato
-anterior no canal.
+## Ciclo completo de versões, incluindo rollback (medido 2026-12-01)
+
+Artefato anterior construído **descartável** para exercitar downgrade: cópia do pacote com
+`APP_VERSION = '0.9.0'`, wheel em pasta temporária (não entra no release).
+
+```powershell
+# 1) artefato 0.9.0 descartável
+pip wheel . --no-deps --no-build-isolation --wheel-dir .tmpdir/wheels090
+# 2) ciclo no venv descartável (config.json com sha256 5AA91D1C7D81C95D)
+pip install --no-index --no-deps --force-reinstall dz23aibridge-0.9.0-...whl   -> 0.9.0
+pip install --no-index --no-deps --force-reinstall dz23aibridge-1.0.0-...whl   -> 1.0.0  config preservado
+pip install --no-index --no-deps --force-reinstall dz23aibridge-0.9.0-...whl   -> 0.9.0  config preservado  (ROLLBACK)
+pip install --no-index --no-deps --force-reinstall dz23aibridge-1.0.0-...whl   -> 1.0.0  config preservado
+```
+
+Resultado: as quatro transições mantiveram `config.json` byte a byte igual (mesmo sha256) e
+a versão reportada mudou como esperado. Desinstalação também preserva o config (medido
+acima). O que continua **não** medido é rollback a partir de um canal público — não existe
+canal publicado, por decisão do proprietário.
