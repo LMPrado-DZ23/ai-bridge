@@ -577,3 +577,36 @@ mcp serve            -> initialize respondido: {"name":"ai-bridge","version":"1.
 | Janela nativa / bandeja | NOT_RUN | pywebview não inicia aqui |
 | App desktop em Linux/macOS | NOT_RUN | CI roda pytest; o app não foi aberto |
 | Chamada real de inferência | NOT_RUN | consome cota do proprietário |
+
+
+## R5 — homologação medida (2026-12-01, host local)
+
+Relatório bruto: `docs/engineering/homologation/2026-12-01.json`.
+Comando: `ai-bridge homologate run --out docs/engineering/homologation/2026-12-01.json`.
+
+O harness roda **tudo o que não custa** (descoberta, versão, hash do binário, `--help`,
+viabilidade do plano) e tenta a submissão **sem aprovação** só para registrar o motivo do
+bloqueio. Sem `--allow-cost`, nada é executado.
+
+| Agente | Versão | Binário (sha256) | Plano | Execução | Estado |
+|---|---|---|---|---|---|
+| codex | codex-cli 0.172.0 | `c54db6755e71` | ok | aprovação humana explícita é obrigatória | **BLOCKED_BY_EXTERNAL** |
+| claude | 2.1.332 (Claude Code) | `7999fba95dbf` | ok | aprovação humana explícita é obrigatória | **BLOCKED_BY_EXTERNAL** |
+| cursor | None | `9244cdfcf1f4` | sem adaptador de execução implementado | agente não autorizado pela política: 'cursor' | **NOT_RUN** |
+| copilot | GitHub Copilot CLI 1.0.1 | `d16682dd7dc7` | ok | agente não autorizado pela política: 'copilot' | **BLOCKED_BY_EXTERNAL** |
+| gemini | 0.71.1 | `ed3d5b269ace` | sem adaptador de execução implementado | agente não autorizado pela política: 'gemini' | **NOT_RUN** |
+| opencode | 1.19.6 | `b53b698473bf` | ok | agente não autorizado pela política: 'opencode' | **BLOCKED_BY_EXTERNAL** |
+| aider | aider.EXE 0.86.2 | `4ba24f0de90c` | sem adaptador de execução implementado | agente não autorizado pela política: 'aider' | **NOT_RUN** |
+| qwen | 0.29.1 | `a5c19d0c0346` | ok | agente não autorizado pela política: 'qwen' | **BLOCKED_BY_EXTERNAL** |
+| rea-agents | 6.10.1 | `5b2639f2f141` | sem adaptador de execução implementado | agente não autorizado pela política: 'rea-agents' | **NOT_RUN** |
+| mistral | vibe 3.1.5 | `e4f83cf5e9d5` | sem adaptador de execução implementado | agente não autorizado pela política: 'mistral' | **NOT_RUN** |
+| kimi | 2.8.1 | `4cd4d361c3c1 (parcial)` | ok | agente não autorizado pela política: 'kimi' | **BLOCKED_BY_EXTERNAL** |
+
+**Leitura honesta:** `testados=11`, `homologados=0`, `bloqueados=6`, `sem_adaptador=5`,
+`nao_instalados=8`. Os seis bloqueados têm motivo nominal (`aprovação humana explícita é
+obrigatória` ou `agente não autorizado pela política`) — política vigente autoriza apenas
+`codex` e `claude`, e mesmo eles exigem aprovação por pedido.
+
+Nenhum agente foi declarado homologado. Para fechar o R5 é preciso executar um job real
+por agente em host com home gravável e, para inferência, com cota autorizada pelo
+proprietário.

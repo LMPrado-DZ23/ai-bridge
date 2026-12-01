@@ -268,3 +268,14 @@ chamado de autenticado ou homologado.
 | Separação inferência × agente autônomo | **PASS** | DeepSeek continua provedor de inferência; não é listado como agente |
 | Adaptadores novos (copilot/opencode/qwen/kimi) | **PASS (plano)** | `delegate` planejado a partir da flag observada; recusa quando a flag desaparece; execução real segue BLOCKED_BY_EXTERNAL |
 | Execução real por agente | **BLOCKED_BY_EXTERNAL** | ACL do host para escrita em `~/.codex` |
+
+
+## R5 — homologação real (2026-12-01)
+
+| Critério de aceite | Estado | Evidência |
+|---|---|---|
+| Roteiro por agente com versão e hash | **PASS** | `ai-bridge homologate run`; relatório em `docs/engineering/homologation/2026-12-01.json` |
+| Testes offline sem custo executados | **PASS** | 11 agentes instalados: descoberta, versão, sha256 do binário, help, viabilidade do plano |
+| Nada declarado homologado sem execução real | **PASS** | `homologados=0`; bloqueios com motivo nominal |
+| Execução real por agente | **BLOCKED_BY_EXTERNAL** | política autoriza `codex`/`claude` e exige aprovação por pedido; host sem escrita em `~/.codex` |
+| Inferência real | **NOT_RUN** | exige cota autorizada pelo proprietário |

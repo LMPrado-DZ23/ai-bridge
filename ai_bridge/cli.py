@@ -553,6 +553,17 @@ def build_parser() -> argparse.ArgumentParser:
     wsp_rm.add_argument('--json', action='store_true')
     wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
+    homologate_parser = sub.add_parser('homologate', help='homologação por agente (R5)')
+    homologate_sub = homologate_parser.add_subparsers(dest='homologate_command', required=True)
+    homologate_run = homologate_sub.add_parser('run', help='roda o que não custa e registra bloqueios')
+    homologate_run.add_argument('--agent', action='append', default=[],
+                                help='agente específico (repetível)')
+    homologate_run.add_argument('--allow-cost', action='store_true',
+                                help='permite execução real (exige política e aprovação)')
+    homologate_run.add_argument('--out', default=None, help='salva o relatório JSON')
+    homologate_run.add_argument('--json', action='store_true')
+    homologate_run.set_defaults(func=cmd_homologate_run)
+
     plugin_parser = sub.add_parser('plugin', help='plugin opcional do Claude Code (R3)')
     plugin_sub = plugin_parser.add_subparsers(dest='plugin_command', required=True)
 
@@ -1188,6 +1199,32 @@ def cmd_agents_matrix(args) -> int:
                   f"instalados={payload['counts']['installed']} "
                   f"com_launch={payload['counts']['with_launch']} "
                   f"com_adaptador={payload['counts']['with_adapters']}")
+    _emit(payload, False, linhas)
+    return EXIT_OK
+
+
+# ── R5: homologação por agente ──────────────────────────────────────────────
+
+
+def cmd_homologate_run(args) -> int:
+    from . import homologation
+
+    agentes = args.agent or None
+    payload = homologation.run(agentes, allow_cost=bool(args.allow_cost))
+    if args.out:
+        escrito = homologation.write_report(payload, Path(args.out))
+        payload['report'] = escrito
+    if args.json:
+        _emit(payload, True, [])
+        return EXIT_OK
+    linhas = homologation.markdown_rows(payload)
+    linhas.append(f"testados={payload['counts']['tested']} "
+                  f"homologados={payload['counts']['homologated']} "
+                  f"bloqueados={payload['counts']['blocked']} "
+                  f"sem_adaptador={payload['counts']['not_run']} "
+                  f"nao_instalados={payload['counts']['not_installed']}")
+    if args.out:
+        linhas.append(f"relatório: {args.out}")
     _emit(payload, False, linhas)
     return EXIT_OK
 
