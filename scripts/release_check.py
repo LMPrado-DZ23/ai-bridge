@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -119,10 +120,12 @@ def wheel_contents(raiz: Path) -> dict:
             'entry_points': bool(entry)}
 
 
-def _run_cli(cli: Path, args: list[str], timeout: int = 120) -> tuple[int, str]:
+def _run_cli(cli: Path, args: list[str], env: dict | None = None,
+             timeout: int = 120) -> tuple[int, str]:
     try:
         proc = subprocess.run([str(cli), *args], capture_output=True, text=True,
-                              timeout=timeout, encoding='utf-8', errors='replace')
+                              timeout=timeout, encoding='utf-8', errors='replace',
+                              env=env)
     except (OSError, subprocess.SubprocessError) as exc:
         return 1, f'{type(exc).__name__}: {exc}'
     return proc.returncode, (proc.stdout or '') + (proc.stderr or '')
@@ -145,6 +148,19 @@ def portable_smoke(raiz: Path, runner=None) -> dict:
         return {'ok': False, 'state': 'FAIL', 'reason': 'zip portátil ausente'}
     rodar = runner or _run_cli
     pasta = Path(tempfile.mkdtemp(prefix='ab-portable-'))
+    # Ambiente próprio: o smoke não pode ler nem escrever o ~/.ai-bridge do dono.
+    sandbox = pasta / 'sandbox'
+    sandbox.mkdir(parents=True, exist_ok=True)
+    ambiente = dict(os.environ)
+    ambiente.update({
+        'AI_BRIDGE_CONFIG': str(sandbox / 'config.json'),
+        'AI_BRIDGE_TOKENS_FILE': str(sandbox / 'tokens.json'),
+        'AI_BRIDGE_JOBS_DB': str(sandbox / 'jobs.db'),
+        'AI_BRIDGE_RESULTS_DB': str(sandbox / 'results.db'),
+        'AI_BRIDGE_RESULTS_KEY': str(sandbox / 'results.key'),
+        'AI_BRIDGE_VERSION_CACHE': str(sandbox / 'versions.json'),
+        'TEMP': str(sandbox), 'TMP': str(sandbox), 'TMPDIR': str(sandbox),
+    })
     checagens = []
     try:
         with zipfile.ZipFile(zips[-1]) as pacote:
@@ -154,7 +170,7 @@ def portable_smoke(raiz: Path, runner=None) -> dict:
             return {'ok': False, 'state': 'FAIL', 'reason': 'cli ausente no zip'}
         cli = clis[0]
 
-        codigo, saida = rodar(cli, ['doctor', '--json'])
+        codigo, saida = rodar(cli, ['doctor', '--json'], ambiente)
         try:
             corpo = json.loads(saida[saida.index('{'):]) if '{' in saida else {}
         except ValueError:
@@ -165,7 +181,7 @@ def portable_smoke(raiz: Path, runner=None) -> dict:
             checagens.append({'check': 'doctor_version', 'ok': bool(corpo.get('version')),
                               'detail': corpo.get('version', '')})
 
-        codigo, saida = rodar(cli, ['sessions', 'kinds', '--json'])
+        codigo, saida = rodar(cli, ['sessions', 'kinds', '--json'], ambiente)
         try:
             sessoes = json.loads(saida[saida.index('{'):]) if '{' in saida else {}
         except ValueError:
@@ -173,7 +189,7 @@ def portable_smoke(raiz: Path, runner=None) -> dict:
         checagens.append({'check': 'sessions_kinds',
                           'ok': codigo == 0 and len(sessoes.get('kinds') or []) == 4})
 
-        codigo, saida = rodar(cli, ['auth', 'status'])
+        codigo, saida = rodar(cli, ['auth', 'status'], ambiente)
         checagens.append({'check': 'auth_status', 'ok': codigo == 0 and 'cofre' in saida})
     finally:
         import shutil as _shutil

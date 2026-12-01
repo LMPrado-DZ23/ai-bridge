@@ -226,8 +226,10 @@ def test_portable_smoke_runs_the_extracted_cli(tmp_path, monkeypatch):
     }
     chamadas = []
 
-    def runner(cli, args):
+    def runner(cli, args, env=None):
         chamadas.append(tuple(args))
+        assert env and env['AI_BRIDGE_CONFIG'].endswith('config.json')
+        assert 'tokens.json' in env['AI_BRIDGE_TOKENS_FILE']
         return respostas[tuple(args)]
 
     resultado = rc.portable_smoke(tmp_path, runner=runner)
@@ -241,7 +243,7 @@ def test_portable_smoke_fails_when_doctor_breaks(tmp_path, monkeypatch):
     _portable(tmp_path)
     monkeypatch.setattr(rc.sys, 'platform', 'win32')
 
-    def runner(cli, args):
+    def runner(cli, args, env=None):
         return (1, 'erro qualquer')
 
     resultado = rc.portable_smoke(tmp_path, runner=runner)
