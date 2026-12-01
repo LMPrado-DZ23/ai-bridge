@@ -190,3 +190,31 @@ def test_english_readme_mentions_the_same_shortcut():
     text = (ROOT / 'README.en.md').read_text(encoding='utf-8')
     assert 'existing login' in text
     assert 'providers check' in text
+
+
+def test_readme_to_pdf_converter_handles_the_real_readme(tmp_path, monkeypatch):
+    """O conversor precisa dar conta do README real: tabelas, imagens e links."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        'readme_to_pdf', ROOT / 'scripts' / 'readme_to_pdf.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    html_out = module.convert((ROOT / 'README.md').read_text(encoding='utf-8'))
+    assert '<table>' in html_out
+    assert html_out.count('<img ') >= 5
+    assert '\x00' not in html_out
+    assert '<h1>' in html_out and '<h2>' in html_out
+    assert '<pre><code>' in html_out
+    # tabela crua não pode sobreviver
+    assert not any(line.startswith('|') for line in html_out.splitlines())
+
+
+def test_pdf_exists_and_is_a_pdf():
+    """O PDF entregue ao revisor tem de ser um PDF de verdade, com as imagens."""
+    pdf = ROOT / 'docs' / 'AI-Bridge-README-2026-11-30.pdf'
+    assert pdf.is_file()
+    data = pdf.read_bytes()
+    assert data[:5] == b'%PDF-'
+    assert data.count(b'/Subtype /Image') + data.count(b'/Subtype/Image') >= 5

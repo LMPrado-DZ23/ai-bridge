@@ -9,6 +9,9 @@
   <img src="docs/images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card 'usar um login que já existe'" width="880" />
 </p>
 
+<sub>**Versão para revisão em PDF:** [docs/AI-Bridge-README-2026-11-30.pdf](docs/AI-Bridge-README-2026-11-30.pdf)
+(12 páginas, imagens embutidas; gerada de `README.md` por `scripts/readme_to_pdf.py`).</sub>
+
 <sub>Telas capturadas em **2026-11-30**, commit `c309397`, da UI real servida pelo app
 (mesmo HTML/CSS/JS do executável, renderizado em Chromium). A janela nativa depende de
 WebView2/pythonnet e não abre neste ambiente; o app cai para o modo navegador — ver

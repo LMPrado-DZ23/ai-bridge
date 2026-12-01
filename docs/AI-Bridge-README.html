@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>AI Bridge — README (2026-11-30)</title>
+<style>
+@page { size: A4; margin: 16mm 14mm; }
+:root { --ink:#111; --muted:#555; --line:#d8d8d8; --accent:#5b4bd6; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink);
+       font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1 { font-size: 26pt; margin: 0 0 4pt; letter-spacing: -0.02em; }
+h2 { font-size: 15pt; margin: 22pt 0 8pt; padding-bottom: 4pt;
+     border-bottom: 1px solid var(--line); page-break-after: avoid; }
+h3 { font-size: 12pt; margin: 16pt 0 6pt; page-break-after: avoid; }
+p, li { margin: 0 0 7pt; }
+blockquote { margin: 0 0 10pt; padding: 6pt 10pt; border-left: 3px solid var(--accent);
+             background: #f6f5ff; color: var(--muted); }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9pt;
+       background: #f2f2f2; padding: 1pt 3pt; border-radius: 3px; }
+pre { background: #f7f7f7; border: 1px solid var(--line); border-radius: 4px;
+      padding: 8pt; overflow-x: auto; page-break-inside: avoid; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 12pt;
+        page-break-inside: avoid; font-size: 9.5pt; }
+th, td { border: 1px solid var(--line); padding: 5pt 7pt; text-align: left;
+         vertical-align: top; }
+th { background: #f4f4f4; }
+img { max-width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+figure { margin: 10pt 0 14pt; page-break-inside: avoid; }
+figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 3pt; }
+sub, .meta { font-size: 8.5pt; color: var(--muted); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 16pt 0; }
+a { color: var(--accent); text-decoration: none; }
+ul { margin: 0 0 8pt 18pt; }
+</style>
+</head>
+<body>
+<h1>AI Bridge</h1>
+<blockquote>Proxy local que conecta Claude Code, Claude Desktop e Codex Desktop a <strong>qualquer provedor de IA</strong> — por API key, variável de ambiente ou <strong>OAuth reaproveitando o login da CLI</strong>.</blockquote>
+<p><a href="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml"><img src="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a> <a href="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml"><img src="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg" alt="Build" /></a></p>
+<figure><img src="images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card &#x27;usar um login que já existe&#x27;" /><figcaption>AI Bridge — tela inicial com destinos e o card &#x27;usar um login que já existe&#x27;</figcaption></figure>
+<p class="meta">Telas capturadas em <strong>2026-11-30</strong>, commit <code>c309397</code>, da UI real servida pe</p>
+<p>(mesmo HTML/CSS/JS do executável, renderizado em Chromium). A janela nativa depende de WebView2/pythonnet e não abre neste ambiente; o app cai para o modo navegador — ver <a href="docs/engineering/HOMOLOGATION.md">docs/engineering/HOMOLOGATION.md</a>.&lt;/sub&gt;</p>
+<hr />
+<h2>O que é</h2>
+<p>Aplicativo desktop (Windows, macOS e Linux) que roda um proxy HTTP em <code>127.0.0.1</code> e fala o protocolo de cada cliente:</p>
+<pre><code>Claude Code / Claude Desktop ──(Anthropic Messages)──┐
+Codex Desktop ───────────────(OpenAI Responses)──────┤──►  AI Bridge  ──►  Provedor
+Outros clientes ─────────────(OpenAI Chat)───────────┘    127.0.0.1</code></pre>
+<h2>Telas de hoje</h2>
+<h3>Destinos — só aparece o que existe na máquina</h3>
+<figure><img src="images/01-home-destinos.png" alt="Destinos instalados e card de login existente" /><figcaption>Destinos instalados e card de login existente</figcaption></figure>
+<p>O card <strong>“Usar um login que já existe”</strong> cria um provedor sem pedir chave, aproveitando a sessão que a CLI já gravou. Destino não instalado não vira card: fica numa linha de contexto.</p>
+<h3>Agentes — descoberta automática</h3>
+<figure><img src="images/02-agentes.png" alt="Tela Agentes: 10 encontrados de 19 verificados" /><figcaption>Tela Agentes: 10 encontrados de 19 verificados</figcaption></figure>
+<p><strong>10 encontrados</strong> nesta máquina, de 19 verificados. A varredura olha PATH, npm global, pnpm, <code>Programs</code>, <code>WindowsApps</code>, <code>~/.local/bin</code>, cargo, bun, deno <strong>e</strong> <code>~/.&lt;app&gt;/bin</code> (é onde o Kimi Code se instala). Nomes que são auxiliares de outro programa (<code>codex-command-runner</code>, <code>vibe-app-server</code>) ou runtime de modelo (<code>ollama</code>, <code>lmstudio</code>) não entram como agente.</p>
+<h3>Provedores — diagnóstico antes de tentar</h3>
+<figure><img src="images/05-provedores-diagnostico.png" alt="Provedores com credencial, validade e URL do request" /><figcaption>Provedores com credencial, validade e URL do request</figcaption></figure>
+<p>Cada provedor mostra <strong>credencial (válida/expirada/ausente)</strong>, <strong>validade</strong> e a <strong>URL exata</strong> do request — sem fazer chamada de inferência para isso.</p>
+<h3>Tarefas — política real, não texto de versão</h3>
+<figure><img src="images/03-tarefas-politica.png" alt="Tarefas com política ativa e prévia de execução" /><figcaption>Tarefas com política ativa e prévia de execução</figcaption></figure>
+<p>Executar exige um arquivo de política criado pelo humano (agentes, diretórios, tetos e validade) <strong>e</strong> a caixa &quot;Autorizo esta execução&quot; por pedido. Com política válida, a tela diz o que ela libera; sem política, diz o que falta.</p>
+<h3>Monitoramento — tráfego real medido</h3>
+<figure><img src="images/04-monitoramento.png" alt="Monitoramento com requisições, erros, top provedor e latência" /><figcaption>Monitoramento com requisições, erros, top provedor e latência</figcaption></figure>
+<p>Contadores, latência e eventos recentes <strong>sem prompts, tokens ou credenciais</strong>. Sem requisição, latência e top provedor ficam em <code>—</code> com aviso — não em <code>0 ms</code>.</p>
+<h2>Estado desta versão (2026-11-30, commit <code>c309397</code>)</h2>
+<p>Publicado e verificado são coisas diferentes, e vale não confundi-las:</p>
+<table>
+<thead><tr>
+<th>O quê</th>
+<th>Estado</th>
+</tr></thead><tbody>
+<tr><td><strong>Release <code>latest</code></strong></td><td>build de <strong>2026-11-06</strong>, anterior a este ciclo (sem as telas e comandos abaixo)</td></tr>
+<tr><td><strong>Esta branch</strong> (<code>feat/agent-orchestration</code>)</td><td>snapshot de 2026-11-30: 139 commits sobre <code>main</code>, 1087 testes, dois binários, <strong>não publicado</strong></td></tr>
+<tr><td><strong>PyPI</strong></td><td>nada publicado (<code>dz23aibridge</code> responde 404)</td></tr>
+<tr><td><strong>Instalador NSIS</strong></td><td>script pronto, não construído (falta <code>makensis</code>)</td></tr>
+</tbody></table>
+<h2>Estado verificado</h2>
+<table>
+<thead><tr>
+<th>Item</th>
+<th>Valor medido</th>
+</tr></thead><tbody>
+<tr><td>Testes</td><td><strong>1087 passed, 2 skipped</strong> (offline, sem rede e sem credenciais reais)</td></tr>
+<tr><td>CI</td><td>8 jobs verdes (3 SOs × 2 versões de Python)</td></tr>
+<tr><td>Commits nesta branch</td><td><strong>139</strong> sobre <code>main</code></td></tr>
+<tr><td>Agentes</td><td><strong>10 encontrados</strong> de 19 no catálogo</td></tr>
+<tr><td>Modelos por sessão</td><td><strong>12</strong> do Codex (<code>models_cache.json</code>), <strong>25</strong> do Claude (binário da CLI)</td></tr>
+<tr><td>Execução</td><td>política ativa até <strong>2026-12-07</strong> → <strong>2 executáveis</strong> (<code>codex</code>, <code>claude</code>)</td></tr>
+<tr><td>Artefatos</td><td><code>AI-Bridge.exe</code>, <code>ai-bridge-cli.exe</code>, portátil, wheel, sdist, SBOM, checksums</td></tr>
+</tbody></table>
+<p>Agentes encontrados nesta máquina:</p>
+<table>
+<thead><tr>
+<th>Agente</th>
+<th>Versão</th>
+<th>Caminho</th>
+</tr></thead><tbody>
+<tr><td>Codex CLI</td><td>0.172.0</td><td><code>%APPDATA%\npm\codex.CMD</code></td></tr>
+<tr><td>Claude Code</td><td>2.1.332</td><td><code>%APPDATA%\npm\claude.CMD</code></td></tr>
+<tr><td>GitHub Copilot CLI</td><td>1.0.117</td><td><code>Programs\Microsoft VS Code\bin\copilot-shim</code></td></tr>
+<tr><td>Gemini CLI</td><td>0.71.1</td><td><code>%APPDATA%\npm\gemini.CMD</code></td></tr>
+<tr><td>OpenCode</td><td>1.19.6</td><td><code>%APPDATA%\npm\opencode.CMD</code></td></tr>
+<tr><td>Aider</td><td>0.86.2</td><td><code>~\.local\bin\aider.EXE</code></td></tr>
+<tr><td>Qwen Code</td><td>0.29.1</td><td><code>%APPDATA%\npm\qwen.CMD</code></td></tr>
+<tr><td>REA Agents</td><td>6.10.1</td><td><code>%APPDATA%\npm\rea-agents.CMD</code></td></tr>
+<tr><td>Mistral Vibe</td><td>3.1.5</td><td><code>Python312\Scripts\vibe.EXE</code></td></tr>
+<tr><td>Kimi CLI</td><td>2.8.1</td><td><code>~\.kimi-code\bin\kimi.exe</code></td></tr>
+</tbody></table>
+<h2>Recursos</h2>
+<ul><li><strong>Provedor em um clique, sem chave</strong>: se você já entrou com <code>codex</code> ou <code>claude</code>, a tela</li></ul>
+<p>inicial oferece &quot;usar um login que já existe&quot;. O provedor nasce com os modelos que a própria CLI conhece — 12 do Codex (do <code>models_cache.json</code>, com nome de exibição) e 25 do Claude (lidos do binário instalado) — e a credencial vem do seu login</p>
+<ul><li><strong>Descoberta automática de agentes</strong>: PATH + diretórios de instalação + <code>~/.&lt;app&gt;/bin</code>;</li></ul>
+<p>catálogo curado só para nome e documentação, a tela mostra o que a varredura achar</p>
+<ul><li><strong>Diagnóstico antes de tentar</strong>: credencial, validade e URL do request por provedor, na</li></ul>
+<p>tela e em <code>ai-bridge providers check</code></p>
+<ul><li><strong>Autenticação em três modos por provedor</strong></li></ul>
+<p>- API key no keyring do sistema (nunca em arquivo) - variável de ambiente (<code>env_key</code>, estilo DeepSeek Harness) - <strong>OAuth</strong>: reutiliza a sessão de <code>codex</code>, <code>claude</code>, <code>gemini</code>, <code>gcloud</code>, <code>hf</code>, <code>wrangler</code> e <code>gh</code>, renova no mesmo endpoint da CLI e grava de volta; sem sessão, faz login PKCE com callback local</p>
+<ul><li><strong>Descoberta automática de modelos</strong> (<code>GET /models</code>, fallback <code>/api/tags</code> do Ollama) com</li></ul>
+<p>filtro <strong>só gratuitos</strong></p>
+<ul><li><strong>Importação do DeepSeek Harness</strong> (<code>~/.dsh/profiles/&lt;perfil&gt;/cordis.patch.yml</code>)</li><li><strong>Catálogo unificado para o Codex Desktop</strong>: um seletor só, misturando assinaturas OAuth</li></ul>
+<p>e API keys, com conexão/desconexão reversível</p>
+<ul><li><strong>Protocolos</strong>: Anthropic Messages, OpenAI Chat Completions e OpenAI Responses, com</li></ul>
+<p>*passthrough* de SSE sem retradução</p>
+<ul><li><strong>Gate de execução auditável</strong>: política criada pelo humano (<code>~/.ai-bridge/execution-policy.json</code>)</li></ul>
+<p>mais autorização por pedido. Sem política, nada executa — ver <a href="docs/engineering/EXECUTION_POLICY.md">docs/engineering/EXECUTION_POLICY.md</a></p>
+<ul><li><strong>Tela Tarefas</strong>: fila persistente, estado por tarefa, cancelamento e **prévia de</li></ul>
+<p>execução** (<code>argv</code>, diretório, limites, prompt por stdin). O texto de execução segue a política ao vivo; a tela de agentes distingue <code>execução liberada</code>, <code>fora da política</code> e <code>sem adaptador de execução</code></p>
+<ul><li><strong>Telas de orquestração</strong>: <strong>Revisões</strong> (dedup e verificação de linha), <strong>Workflows</strong></li></ul>
+<p>(DAG em ondas, sem executar), <strong>MCP</strong> (ferramentas e estado do SDK) e <strong>workspaces</strong> autorizados</p>
+<ul><li><strong>Contexto portátil e consenso</strong>: <code>handoff</code> com redaction e hash; consenso com</li></ul>
+<p>divergência registrada e <strong>sem auto-merge</strong></p>
+<ul><li><strong>Dois executáveis</strong>: <code>AI-Bridge.exe</code> (janela) e <code>ai-bridge-cli.exe</code> (console), porque</li></ul>
+<p>binário de janela não tem <code>stdout</code> confiável</p>
+<ul><li><strong>Log de eventos com falha visível</strong>: se o diretório de log não for gravável, a tela diz</li></ul>
+<p>o motivo em vez de ficar vazia</p>
+<h2>Download</h2>
+<p>Binários publicados pelo GitHub Actions na release <code>latest</code>:</p>
+<table>
+<thead><tr>
+<th>Plataforma</th>
+<th>Arquivo</th>
+<th>Requisitos</th>
+</tr></thead><tbody>
+<tr><td><strong>Windows 10/11 (x64) — instalador</strong></td><td><a href="https://github.com/LMPrado-DZ23/ai-bridge/releases/latest/download/AI-Bridge-Setup.exe">AI-Bridge-Setup.exe</a></td><td>instala por usuário, atalhos no Menu Iniciar, desinstalador e autostart opcional</td></tr>
+<tr><td><strong>Windows 10/11 (x64) — portátil</strong></td><td><a href="https://github.com/LMPrado-DZ23/ai-bridge/releases/latest/download/AI-Bridge-Windows.exe">AI-Bridge-Windows.exe</a></td><td>executável portátil; usa o <strong>WebView2</strong> (já presente no Windows 10/11)</td></tr>
+<tr><td><strong>Linux (x64)</strong></td><td><a href="https://github.com/LMPrado-DZ23/ai-bridge/releases/latest/download/AI-Bridge-Linux">AI-Bridge-Linux</a></td><td>build em Ubuntu 22.04; precisa de <strong>GTK3 + WebKitGTK 4.1</strong> (ex.: <code>libwebkit2gtk-4.1-0</code>)</td></tr>
+<tr><td><strong>macOS (Apple Silicon)</strong></td><td><a href="https://github.com/LMPrado-DZ23/ai-bridge/releases/latest/download/AI-Bridge-macOS">AI-Bridge-macOS</a></td><td>build em <code>macos-latest</code> (arm64), <strong>não assinado</strong></td></tr>
+</tbody></table>
+<blockquote><strong>Atenção ao que está publicado:</strong> a release <code>latest</code> ainda aponta para um build anterior a este ciclo. O que está descrito aqui é a branch <code>feat/agent-orchestration</code>, com artefatos gerados localmente em <code>release/</code> (hashes em <a href="docs/RELEASE_CANDIDATE.md">docs/RELEASE_CANDIDATE.md</a>). PyPI segue sem publicação.</blockquote>
+<blockquote>Não são instaladores (<code>.msi</code>/<code>.dmg</code>/<code>.deb</code>) e sim <strong>executáveis portáteis</strong>: baixe, coloque em qualquer pasta e execute.</blockquote>
+<h3>Observações por sistema</h3>
+<ul><li><strong>Windows</strong>: o <code>.exe</code> não é assinado, então o SmartScreen pode avisar</li></ul>
+<p>(&quot;Mais informações → Executar assim mesmo&quot;). O ícone de bandeja funciona e a janela fecha de verdade ao clicar em X.</p>
+<ul><li><strong>macOS (Apple Silicon)</strong>: binário sem assinatura/notarização. Na primeira execução use</li></ul>
+<p><strong>clique com botão direito → Abrir</strong>, ou <code>xattr -d com.apple.quarantine AI-Bridge-macOS</code>. Em Macs <strong>Intel</strong>, compile do código-fonte.</p>
+<ul><li><strong>Linux</strong>: se o WebKitGTK 4.1 não estiver instalado:</li></ul>
+<p><code>sudo apt install libwebkit2gtk-4.1-0</code> (Ubuntu/Debian) ou o equivalente da sua distro.</p>
+<ul><li><strong>Outras arquiteturas</strong> (Windows ARM, Linux ARM): rode do código-fonte.</li></ul>
+<h2>Qual arquivo executar</h2>
+<table>
+<thead><tr>
+<th>Arquivo</th>
+<th>O que abre</th>
+<th>Use quando</th>
+</tr></thead><tbody>
+<tr><td><code>AI-Bridge.exe</code></td><td><strong>nada de console</strong>; a interface abre no navegador (ou janela nativa, se o .NET permitir)</td><td>é este o aplicativo</td></tr>
+<tr><td><code>ai-bridge-cli.exe</code></td><td>console</td><td>scripts, <code>doctor</code>, <code>providers check</code>, <code>mcp serve</code></td></tr>
+</tbody></table>
+<p>Se aparecer uma janela de terminal preta ao abrir, o arquivo está errado: binário de diagnóstico (<code>AI-Bridge-debug.exe</code>) não faz parte da entrega e é recusado pelo empacotador. Rode <code>AI-Bridge.exe</code>.</p>
+<p>Se o executável falhar antes de abrir, ele grava o traceback em <code>~/.ai-bridge/crash.log</code> (ou em <code>AI_BRIDGE_CRASH_LOG</code>, se definido) — build de janela não tem <code>stderr</code> para ler.</p>
+<h2>Modo navegador (quando a janela nativa não abre)</h2>
+<p><code>pywebview</code> precisa do runtime .NET que o <code>pythonnet</code> carrega. Em máquina onde ele falta, o AI Bridge <strong>não morre</strong>: sobe a mesma UI por HTTP em <code>127.0.0.1</code> (porta efêmera, token na URL, cabeçalho <code>X-Bridge-Token</code> na API) e abre o navegador.</p>
+<pre><code>WARNING:ai_bridge:janela nativa indisponível (RuntimeError: Failed to resolve
+Python.Runtime.Loader.Initialize); abrindo no navegador
+AI Bridge rodando em http://127.0.0.1:60198/?t=...</code></pre>
+<p>Mesma interface, mesmos métodos do backend, mesma política: nada executa sem política e aprovação. Diferença: os botões de janela viram no-op.</p>
+<p>Para forçar esse modo:</p>
+<pre><code>.\.venv\Scripts\python.exe entry.py --browser</code></pre>
+<h2>Rodar do código-fonte (qualquer SO com Python 3.10+)</h2>
+<pre><code>git clone https://github.com/LMPrado-DZ23/ai-bridge.git
+cd ai-bridge
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt     # Windows
+# source .venv/bin/activate &amp;&amp; pip install -r requirements.txt   # macOS/Linux
+.venv\Scripts\python entry.py</code></pre>
+<p>Testes:</p>
+<pre><code>python -m pytest tests -q     # 1087 passed, 2 skipped (snapshot 2026-11-30, commit c309397)</code></pre>
+<h2>Fallback entre provedores (opt-in)</h2>
+<p>Por padrão o proxy tenta <strong>um</strong> provedor. Para permitir fallback em falha transitória (5xx/429/timeout):</p>
+<pre><code>{ &quot;routing&quot;: { &quot;allow_fallback&quot;: true, &quot;max_attempts&quot;: 2 } }</code></pre>
+<p>Erro de autenticação/pedido (4xx) <strong>nunca</strong> troca de destino; streaming não faz fallback.</p>
+<h2>Linha de comando</h2>
+<p>São <strong>dois binários</strong>: <code>AI-Bridge.exe</code> abre a janela (sem console) e <code>ai-bridge-cli.exe</code> roda a CLI. Instalado pelo pip, o comando é <code>ai-bridge</code>. Tentar CLI pelo binário de janela não funciona: sem console não há <code>stdout</code> confiável (medido: <code>doctor --json</code> travou com <strong>exit -1</strong> e zero bytes).</p>
+<pre><code>ai-bridge doctor                  # ambiente, versões e agentes descobertos
+ai-bridge agents list --json      # descoberta (sem executar nada)
+ai-bridge providers check         # credencial, validade e URL do request
+ai-bridge providers check codex --json
+ai-bridge config export --out backup.json   # provedores e preferências (sem chaves)
+ai-bridge config import backup.json         # mescla, com backup do atual
+ai-bridge jobs list --json        # fila persistente
+ai-bridge jobs status &lt;id&gt;        # estado de um job
+ai-bridge jobs result &lt;id&gt;        # resultado (a saída não é persistida por padrão)
+ai-bridge jobs cancel &lt;id&gt;        # pede cancelamento
+ai-bridge jobs prune --older-than 30 --dry-run</code></pre>
+<p>Exit codes: <code>0</code> sucesso · <code>1</code> erro · <code>2</code> uso inválido · <code>3</code> não encontrado · <code>4</code> bloqueado por política. A saída é sempre UTF-8 e nunca contém credenciais.</p>
+<h2>Instalador (Windows)</h2>
+<pre><code>pyinstaller build.spec                 # dist/AI-Bridge.exe      (janela)
+pyinstaller build_cli.spec             # dist/ai-bridge-cli.exe  (console)
+python scripts/build_installer.py      # dist/AI-Bridge-Setup.exe
+python scripts/build_release_candidate.py --out release   # portátil + SBOM + checksums</code></pre>
+<p>Requer <strong>NSIS 3</strong> (<code>winget install NSIS.NSIS</code>). Sem ele, o script termina com <code>exit 4</code> e a instrução de instalação — nunca gera artefato pela metade. Instalação por usuário (<code>%LOCALAPPDATA%\Programs</code>), atalhos, desinstalador e autostart opcional; as configurações em <code>~/.ai-bridge</code> são preservadas.</p>
+<h2>MCP (opcional)</h2>
+<pre><code>pip install &quot;dz23aibridge[mcp]&quot;
+ai-bridge mcp serve          # stdout é exclusivamente protocolo
+ai-bridge handoff export --objective &quot;revisar X&quot; --out h.json
+ai-bridge review check findings.json --workspace . --fail-on high
+ai-bridge consensus check opinions.json --markdown
+ai-bridge workflow validate workflow.json --markdown
+ai-bridge workspaces add . --label &quot;Projeto&quot;</code></pre>
+<p>Ferramentas (todas com prefixo <code>bridge_</code>): <code>bridge_health</code>, <code>bridge_list_agents</code>, <code>bridge_agent_capabilities</code>, <code>bridge_jobs_list</code>, <code>bridge_job_status</code>, <code>bridge_job_result</code>, <code>bridge_job_cancel</code> (mutação) e <code>bridge_submit_job</code> (mutação, bloqueado sem política).</p>
+<h2>Provedores suportados</h2>
+<p><strong>API key / variável de ambiente</strong>: DeepSeek, OpenAI, Anthropic, Google Gemini, Groq, Mistral, OpenRouter, Together, Ollama (local), Ollama Cloud, Xiaomi MiMo, Moonshot/Kimi, Zhipu GLM, xAI Grok, LiteLLM Gateway e <strong>qualquer endpoint OpenAI/Anthropic-compatible</strong>.</p>
+<p><strong>OAuth (reaproveita a CLI)</strong>: Codex/ChatGPT, Claude Code, Gemini CLI, gcloud ADC, Hugging Face, Cloudflare Wrangler e GitHub Copilot.</p>
+<h2>Destinos suportados</h2>
+<table>
+<thead><tr>
+<th>Destino</th>
+<th>Protocolo</th>
+<th>Como conecta</th>
+</tr></thead><tbody>
+<tr><td><strong>Claude Code</strong></td><td>Anthropic</td><td><code>ANTHROPIC_BASE_URL</code> + <code>ANTHROPIC_API_KEY</code></td></tr>
+<tr><td><strong>Claude Desktop</strong></td><td>gateway 3P</td><td>perfil reversível em <code>%LOCALAPPDATA%\Claude-3p\configLibrary</code></td></tr>
+<tr><td><strong>Codex Desktop</strong></td><td>OpenAI Responses</td><td>provider local + catálogo JSON unificado, alternável em um clique</td></tr>
+</tbody></table>
+<h2>Segurança</h2>
+<ul><li>Chaves nunca vão para <code>~/.ai-bridge/config.json</code>; ficam no keyring, em variável de</li></ul>
+<p>ambiente ou no arquivo da própria CLI (OAuth).</p>
+<ul><li>Proxy exclusivamente em <code>127.0.0.1</code>; em modo navegador, token por execução em</li></ul>
+<p><code>runtime.json</code> (0600) e cabeçalho <code>X-Bridge-Token</code>.</p>
+<ul><li>A UI recebe apenas booleanos de estado (<code>has_key</code>, <code>connected</code>), nunca o segredo.</li><li>Login OAuth restrito a loopback, <code>state</code> de uso único e servidor encerrado ao final.</li><li>Log de requisição guarda método, caminho, status e duração — <strong>nunca</strong> prompt, token ou</li></ul>
+<p>cookie.</p>
+<h2>Limites conhecidos (o que ainda não foi provado)</h2>
+<table>
+<thead><tr>
+<th>Limite</th>
+<th>Situação</th>
+</tr></thead><tbody>
+<tr><td><strong>Primeira chamada real ao provedor</strong></td><td>validei o *formato* do request (cabeçalhos e corpo conferidos por upstream local), mas nenhuma inferência real foi feita com sua sessão — isso consome cota do proprietário</td></tr>
+<tr><td><strong>Execução de agente até o fim</strong></td><td>o job enfileira, o supervisor roda, mas o processo falha com <code>permission</code> porque o ambiente desta sessão não pode escrever em <code>~/.codex</code></td></tr>
+<tr><td><strong>Instalador NSIS</strong></td><td>script pronto, não construído (falta <code>makensis</code> nesta máquina)</td></tr>
+<tr><td><strong>Publicação</strong></td><td>PyPI sem publicação; release <code>latest</code> aponta para build anterior</td></tr>
+<tr><td><strong>Janela nativa</strong></td><td>pywebview 6.2.1 incompatível com o runtime .NET disponível; o app cai para modo navegador</td></tr>
+</tbody></table>
+<h2>Documentação</h2>
+<ul><li><a href="docs/engineering/HOMOLOGATION.md">docs/engineering/HOMOLOGATION.md</a> — cada verificação</li></ul>
+<p>feita, com resultado e limite do que ela prova</p>
+<ul><li><a href="docs/OAUTH.md">docs/OAUTH.md</a> — fontes OAuth, refresh, PKCE e como criar um adaptador</li><li><a href="docs/AUDITORIA.md">docs/AUDITORIA.md</a> — guia para auditoria independente</li><li><a href="docs/engineering/EXECUTION_POLICY.md">docs/engineering/EXECUTION_POLICY.md</a> — política de execução</li><li><a href="docs/engineering/COMPATIBILITY_MATRIX.md">docs/engineering/COMPATIBILITY_MATRIX.md</a> — matriz por agente</li><li><a href="docs/RELEASE_CANDIDATE.md">docs/RELEASE_CANDIDATE.md</a> — artefatos e hashes</li><li><a href="docs/PROGRESS.md">docs/PROGRESS.md</a> — ondas, evidências e critérios de aceite</li></ul>
+<h2>Estrutura</h2>
+<pre><code>ai_bridge/
+├── proxy.py          # rotas Anthropic/OpenAI e passthrough SSE
+├── oauth.py          # fontes de credencial (codex, claude, gemini, gcloud, hf, cf, copilot)
+├── cli_models.py     # modelos que a CLI já conhece (codex cache, binário do claude)
+├── agent_registry.py # descoberta de CLIs (PATH + diretórios de instalação + ~/.&lt;app&gt;/bin)
+├── execution_policy.py # política que libera execução (fail-closed)
+├── agent_jobs.py     # fila SQLite (WAL, migrações, cancelamento)
+├── bridge.py         # API JS↔Python da interface
+├── config.py         # provedores, keyring, env_key
+├── eventlog.py       # log de requisições com falha visível
+└── ui/               # index.html, app.css, app.js
+tests/                # 1087 testes offline (+2 skips de plataforma)
+docs/images/          # capturas de 2026-11-30</code></pre>
+<h2>Licença</h2>
+<p>MIT</p>
+</body>
+</html>
