@@ -104,7 +104,7 @@ def test_install_runs_fixed_argv_without_shell(monkeypatch):
         return Proc()
 
     monkeypatch.setattr('ai_bridge.bridge.subprocess.run', fake_run)
-    monkeypatch.setattr(agent_registry, 'install_plan', lambda aid: {
+    monkeypatch.setattr(agent_registry, 'install_plan', lambda aid, *a, **k: {
         'kind': 'executable', 'available': True, 'argv': ['npm', 'install', '-g', 'x'],
         'url': 'https://exemplo'})
     resultado = _bridge().run_agent_install('codex', confirm=True)
@@ -155,7 +155,7 @@ def test_removing_the_binary_keeps_the_card_uninstalled(monkeypatch):
     assert next(a for a in antes['agents'] if a['id'] == 'codex')['installed'] is True
 
     # "instalador rodou" (sucesso fictício) e o binário não apareceu
-    monkeypatch.setattr(agent_registry, 'install_plan', lambda aid: {
+    monkeypatch.setattr(agent_registry, 'install_plan', lambda aid, *a, **k: {
         'kind': 'executable', 'available': True, 'argv': ['npm', 'install', '-g', 'x']})
 
     class Proc:
@@ -252,3 +252,28 @@ def test_ui_escapes_every_catalogue_string():
         assert f'escHtml({campo}' in bloco or campo == 'info.url', f'{campo} sem escHtml'
     assert 'escHtml(info.script' in bloco
     assert 'escHtml(info.reason' in bloco
+
+
+def test_discovery_payload_carries_install_and_login(monkeypatch):
+    """A ficha que a tela recebe TEM de trazer install/login.
+
+    Sem esta asserção o defeito real passou: as funções funcionavam, o payload não
+    levava os campos e toda ficha dizia "sem comando oficial".
+    """
+    def which(nome):
+        return '/usr/local/bin/npm' if nome == 'npm' else None
+
+    payload = agent_registry.discover(
+        force=True, which=which,
+        probe=lambda *a, **k: {'status': 'ok', 'version': '1.0', 'detail': ''})
+    codex = next(a for a in payload['agents'] if a['id'] == 'codex')
+    assert 'install' in codex and 'login' in codex
+    assert codex['install']['kind'] == 'executable'
+    assert codex['install']['argv'] == ['npm', 'install', '-g', '@openai/codex']
+    assert codex['install']['url'].startswith('https://')
+    assert codex['login']['argv'] == ['codex', 'login']
+
+    # Ficha sem documentação oficial chega à tela como "sem comando oficial".
+    qoder = next(a for a in payload['agents'] if a['id'] == 'qoder')
+    assert qoder['install']['kind'] == 'none'
+    assert qoder['install']['argv'] == []

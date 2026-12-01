@@ -584,6 +584,9 @@ def _blank_entry(spec: AgentSpec, which=shutil.which) -> dict:
             'review': 'unverified',
             'delegate': 'unverified',
         },
+        # Instalação facilitada: só comando oficial, URL e estado.
+        'install': install_plan(spec.id, what_platform(), which=which),
+        'login': login_plan(spec.id, which=which),
         'state': 'unavailable',
         'reason': '',
     }
@@ -591,7 +594,7 @@ def _blank_entry(spec: AgentSpec, which=shutil.which) -> dict:
 
 def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version,
               force: bool = False) -> dict:
-    entry = _blank_entry(spec)
+    entry = _blank_entry(spec, which=which)
 
     if not spec.supports_current_platform():
         entry['state'] = 'unsupported_platform'

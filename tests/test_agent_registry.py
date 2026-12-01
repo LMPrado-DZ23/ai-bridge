@@ -12,6 +12,9 @@ AGENT_KEYS = {
     'id', 'label', 'description', 'docs', 'platforms', 'platform_supported',
     'installed', 'path', 'launch', 'version', 'version_status', 'version_detail',
     'auth', 'connected', 'tested', 'execution', 'capabilities', 'state', 'reason',
+    # Instalação facilitada (2026-12-01): a ficha carrega o comando oficial de instalar
+    # e o de login, com URL. Nenhum segredo — só argv, URL e estado.
+    'install', 'login',
 }
 
 PAYLOAD_KEYS = {
