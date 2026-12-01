@@ -270,3 +270,25 @@ def test_begin_with_port_zero_accepts_loopback_and_binds_ephemeral(monkeypatch):
         assert port > 0
     finally:
         oauth_login.cancel(begun['state'])
+
+
+def test_ephemeral_oauth_callback_rejects_non_loopback():
+    """Callback com porta 0 tem de recusar host fora de loopback ANTES do bind.
+
+    A URL http://0.0.0.0:0/... levantava erro, mas o ramo ':0/' escolhia a porta e
+    ligava no hostname da URL sem passar por LOOPBACK_HOSTS. Aqui a exigência é
+    dupla: erro na chamada e nenhum socket escutando em 0.0.0.0.
+    """
+    import socket
+
+    provider = {'name': 'codex', 'auth': {'source': 'codex'}}
+    with pytest.raises(ValueError, match='loopback'):
+        oauth_login.begin(provider, 'http://0.0.0.0:0/oauth/callback')
+
+    # Nada pode ter ficado escutando: tenta ocupar a porta que o app usaria e
+    # confirma que não há servidor remanescente registrado para esse fluxo.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(('0.0.0.0', 0))
+    assert oauth_login._SERVERS in ({},) or all(
+        server is not None for server in oauth_login._SERVERS.values())

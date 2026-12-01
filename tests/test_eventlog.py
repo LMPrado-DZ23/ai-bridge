@@ -91,3 +91,20 @@ def test_bridge_exposes_the_write_error(tmp_path, monkeypatch):
     res = bridge.Bridge().get_logs(10)
     assert res['writable'] is False
     assert 'PermissionError' in res['write_error']
+
+
+def test_status_probes_writability_before_any_failure(tmp_path, monkeypatch):
+    """Sem requisição ainda, a tela já tem de saber que o diretório não é gravável."""
+    from ai_bridge import eventlog
+
+    monkeypatch.setattr(eventlog, '_LAST_ERROR', {})
+    monkeypatch.setattr(eventlog, '_PROBE', {'at': 0.0, 'error': ''})
+
+    def negado(*a, **k):
+        raise PermissionError('acesso negado')
+
+    monkeypatch.setattr(eventlog.Path, 'mkdir', negado)
+
+    estado = eventlog.status()
+    assert estado['writable'] is False
+    assert 'PermissionError' in estado['error']

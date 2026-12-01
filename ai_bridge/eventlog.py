@@ -45,10 +45,34 @@ def last_error() -> dict:
     return dict(_LAST_ERROR)
 
 
+_PROBE: dict = {'at': 0.0, 'error': ''}
+PROBE_TTL_SECONDS = 30.0
+
+
+def _probe_writable() -> str:
+    """Testa a gravação de verdade (mkdir + append) e devolve o erro, se houver.
+
+    Esperar a primeira requisição falhar deixaria a tela dizendo "nenhum evento" para
+    sempre quando o diretório não é gravável — foi o que aconteceu neste host.
+    """
+    now = time.time()
+    if (now - _PROBE['at']) < PROBE_TTL_SECONDS:
+        return _PROBE['error']
+    error = ''
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with _path(0).open('a', encoding='utf-8'):
+            pass
+    except OSError as exc:
+        error = f'{type(exc).__name__}: {exc}'
+    _PROBE.update({'at': now, 'error': error})
+    return error
+
+
 def status() -> dict:
     """Se o log é gravável agora — para a tela não ficar vazia sem explicação."""
-    return {'dir': str(LOG_DIR), 'writable': not _LAST_ERROR,
-            'error': _LAST_ERROR.get('error', '')}
+    error = _LAST_ERROR.get('error', '') or _probe_writable()
+    return {'dir': str(LOG_DIR), 'writable': not error, 'error': error}
 
 
 def append(record: dict) -> None:

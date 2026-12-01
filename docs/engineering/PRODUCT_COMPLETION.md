@@ -1,0 +1,95 @@
+# Product Completion — R1 a R7
+
+Roadmap escrito, **nada implementado nesta sessão**. Cada fase tem só quatro linhas:
+estado, aceite, teste e dependência. Todas começam em **não iniciada**.
+
+Regra que vale para o documento inteiro: enquanto R1–R6 não estiverem aceitos (ou com
+bloqueio externo escrito), o produto **não** pode ser declarado concluído.
+
+---
+
+## R1 — Autenticação do proxy local, compatível com os clientes atuais
+
+- **Estado:** não iniciada.
+- **Aceite:** todo request ao proxy exige credencial que o próprio cliente envia sem
+  bypass; Claude Code, Claude Desktop e Codex Desktop funcionam com a configuração
+  documentada; loopback sozinho **não** conta como autorização; recusa é 401 com motivo.
+- **Teste:** teste de contrato por cliente (três configurações reais) + teste que
+  requisição sem credencial, de qualquer origem incluindo 127.0.0.1, é recusada.
+- **Dependência:** decisão de desenho do proprietário sobre como o segredo chega ao
+  cliente sem virar arquivo em texto puro.
+
+## R2 — Resultado de tarefa opcional e retomada de sessão
+
+- **Estado:** não iniciada.
+- **Aceite:** persistir saída é opt-in por job, com consentimento explícito, retenção
+  definida, redação, controle de acesso, exclusão sob pedido, cota e criptografia quando
+  o conteúdo exigir; modo sem persistência continua o padrão; retomada de sessão de agente
+  tem estado explícito e não finge recuperação.
+- **Teste:** teste de retenção/exclusão/cota, teste de redação em saída real de agente e
+  teste de retomada com processo morto no meio.
+- **Dependência:** R1 aceito (não faz sentido guardar conteúdo antes de autenticar quem
+  lê) e definição de prazo de retenção pelo proprietário.
+
+## R3 — Plugin separado para Claude Code, com paridade ao `codex-plugin-cc`
+
+- **Estado:** não iniciada.
+- **Aceite:** plugin roda como processo separado, fala com o núcleo por interface
+  pública, cobre os comandos do `codex-plugin-cc` mapeados em
+  `PARITY_CODEX_PLUGIN_CC.md` e não exige o app desktop aberto.
+- **Teste:** suíte do plugin contra o núcleo real + mesma matriz de paridade executada,
+  com cada linha PASS provada por execução.
+- **Dependência:** R1 aceito (o plugin precisa autenticar) e empacotamento do núcleo como
+  biblioteca estável.
+
+## R4 — Adaptadores oficiais
+
+- **Estado:** não iniciada.
+- **Aceite:** Codex, Cursor, GitHub Copilot, Gemini CLI, DeepSeek, OpenCode e demais
+  agentes descobertos têm adaptador com `--help` medido, modo suportado e falha
+  classificada; agente sem adaptador aparece como tal, nunca como disponível.
+- **Teste:** por agente, teste de capabilities contra o binário instalado e teste de
+  execução com saída controlada; matriz por agente atualizada por execução.
+- **Dependência:** binários instalados no host de homologação (não instalar no do
+  proprietário sem autorização) e R1 para execução autenticada.
+
+## R5 — Homologação ponta a ponta
+
+- **Estado:** não iniciada.
+- **Aceite:** cada agente com adaptador executa uma tarefa real pelo app e o resultado é
+  registrado com versão, host, saída e classificação de falha; quem não rodou aparece
+  como não homologado.
+- **Teste:** roteiro por agente executado no host de homologação, com evidência anexada
+  (versão, hash do binário, saída truncada).
+- **Dependência:** host com home gravável e cota de inferência autorizada pelo
+  proprietário; R4 concluído.
+
+## R6 — Instalador, atualização, rollback e desktop por sistema
+
+- **Estado:** não iniciada.
+- **Aceite:** instalador Windows construído e testado (instalar, atualizar preservando
+  `~/.ai-bridge`, desinstalar, rollback), e app desktop aberto de verdade em Windows,
+  Linux e macOS — cada um só depois da execução correspondente.
+- **Teste:** instalação/atualização/desinstalação em máquina descartável; abertura do app
+  nativo em cada SO com screenshot e versão registrados.
+- **Dependência:** `makensis` disponível, hosts macOS/Linux para execução real e R1
+  aceito (instalador não deve distribuir proxy sem autenticação).
+
+## R7 — Release estável
+
+- **Estado:** não iniciada.
+- **Aceite:** autorização explícita do proprietário e R1–R6 aceitos, ou bloqueio externo
+  escrito para cada um que não estiver; tag e publicação só então.
+- **Teste:** checklist de release conferido item a item, com o estado de cada R no dia da
+  publicação.
+- **Dependência:** R1–R6 e decisão do proprietário.
+
+---
+
+## O que **não** está neste roadmap
+
+Não são fases pendentes, são decisões de produto já tomadas e registradas em
+`PARITY_CODEX_PLUGIN_CC.md`: sem slash commands no app, sem hooks `SessionStart`/`Stop`
+dentro do app desktop, sem persistir saída de agente por padrão, sem plugin nativo
+embutido (ele é R3, separado). Essas linhas ficam **NOT_IN_SCOPE** — não são
+`UNSUPPORTED` nem rejeição de produto.

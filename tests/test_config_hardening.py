@@ -135,3 +135,22 @@ def test_remove_provider_only_touches_the_named_provider(isolated, monkeypatch):
 
     assert deleted == ['a', 'cookie::a']
     assert [p['name'] for p in config.load()['providers']] == ['b']
+
+
+def test_remove_provider_deletes_cookie_from_keyring(isolated, monkeypatch):
+    """Depois de remove_provider, get_cookie(nome) tem de vir vazio."""
+    guardado = {}
+    monkeypatch.setattr(config, '_set_key', lambda key, value: guardado.__setitem__(key, value))
+    monkeypatch.setattr(config, '_get_key', lambda key: guardado.get(key, ''))
+    monkeypatch.setattr(config, '_delete_key', lambda key: guardado.pop(key, None))
+    config.save({'providers': [{'name': 'com-cookie', 'models': []}], 'settings': {}})
+
+    config.add_provider(name='com-cookie', base_url='https://x.example/v1', api_key='',
+                        models=[], auth={'kind': 'cookie'}, cookie='session=abc')
+    assert config.get_cookie('com-cookie') == 'session=abc'
+
+    config.remove_provider('com-cookie')
+
+    assert config.get_cookie('com-cookie') == ''
+    assert config._cookie_key('com-cookie') not in guardado
+    assert all(p['name'] != 'com-cookie' for p in config.load()['providers'])

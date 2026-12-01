@@ -198,3 +198,31 @@ def test_import_rejects_non_http_destination(sandbox, capsys, tmp_path):
     payload = json.loads(capsys.readouterr().out)
     assert [p['name'] for p in config.load()['providers']] == ['bom']
     assert payload['skipped'] and 'ruim' in payload['skipped'][0]
+
+
+def test_config_import_force_replaces_and_strips_api_key(sandbox, capsys, tmp_path):
+    """--force substitui (nome aparece uma vez), sem api_key e sem esquema inválido."""
+    root, target = sandbox
+    config.save({'providers': [{'name': 'codex', 'base_url': 'https://antigo.example/v1',
+                                'models': []}], 'settings': {}})
+    incoming = tmp_path / 'in.json'
+    incoming.write_text(json.dumps({'providers': [
+        {'name': 'codex', 'base_url': 'https://novo.example/v1',
+         'api_key': 'sk-vazou', 'models': [{'id': 'm'}]},
+        {'name': 'arquivo', 'base_url': 'file:///etc/passwd', 'models': []},
+    ]}), encoding='utf-8')
+
+    assert cli.main(['config', 'import', str(incoming), '--force', '--json']) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+
+    provedores = config.load()['providers']
+    nomes = [p['name'] for p in provedores]
+    assert nomes.count('codex') == 1, nomes
+    assert 'arquivo' not in nomes            # file:// recusado pelo safe_base_url
+    assert provedores[0]['base_url'] == 'https://novo.example/v1'
+    assert payload['replaced'] == ['codex']
+
+    bruto = (root / 'config.json').read_text(encoding='utf-8')
+    assert 'sk-vazou' not in bruto
+    assert 'api_key' not in bruto
+    assert 'file://' not in bruto
