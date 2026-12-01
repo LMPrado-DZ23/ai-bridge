@@ -124,3 +124,49 @@ def test_server_speaks_only_protocol_on_stdout(tmp_path):
     finally:
         process.kill()
         process.wait(timeout=10)
+
+
+def test_mcp_results_tools_round_trip_through_the_protocol(tmp_path):
+    """As ferramentas de resultado, chamadas como o host chama (tools/call), não só em Python."""
+    pytest.importorskip('mcp', reason='SDK MCP não instalado neste ambiente')
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    env = dict(os.environ)
+    env['PYTHONPATH'] = str(ROOT)
+    env['AI_BRIDGE_JOBS_DB'] = str(tmp_path / 'jobs.db')
+    env['AI_BRIDGE_RESULTS_DB'] = str(tmp_path / 'results.db')
+    env['AI_BRIDGE_RESULTS_KEY'] = str(tmp_path / 'results.key')
+    env['AI_BRIDGE_CONFIG'] = str(tmp_path / 'config.json')
+
+    params = StdioServerParameters(command=sys.executable,
+                                   args=['-m', 'ai_bridge.mcp_server'],
+                                   env=env, cwd=str(ROOT))
+
+    async def scenario():
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                tools = await session.list_tools()
+                desligado = await session.call_tool('bridge_results_list', {})
+                inexistente = await session.call_tool('bridge_result_get',
+                                                      {'result_id': 'nao-existe'})
+                apagar = await session.call_tool('bridge_result_delete',
+                                                 {'result_id': 'nao-existe'})
+                return tools, desligado, inexistente, apagar
+
+    async def bounded():
+        return await asyncio.wait_for(scenario(), timeout=150)
+
+    tools, desligado, inexistente, apagar = asyncio.run(bounded())
+
+    nomes = {tool.name for tool in tools.tools}
+    assert {'bridge_results_list', 'bridge_result_get', 'bridge_result_delete'} <= nomes
+
+    # armazenamento desligado por padrão: recusa explícita, não lista vazia silenciosa
+    payload = json.loads(desligado.content[0].text)
+    assert payload['ok'] is False
+    assert payload['enabled'] is False
+
+    assert json.loads(inexistente.content[0].text)['ok'] is False
+    assert json.loads(apagar.content[0].text)['ok'] is False

@@ -29,7 +29,7 @@ declarado.
 | Session lifecycle | **PARCIAL** | estados explícitos `queued/running/succeeded/failed/timed_out/cancelled/interrupted`; `run_once` marca `interrupted` após reinício. **Não** retoma sessão de agente |
 | Hooks | **AUSENTE** | não há integração com `SessionStart`/`Stop` de Claude Code |
 | Integração por comandos | **PARCIAL** | CLI completa (`doctor`, `agents`, `jobs`, `mcp`, `handoff`, `review`, `consensus`, `workflow`, `workspaces`) + binário `ai-bridge-cli.exe`; **não** há plugin de slash commands |
-| Integração MCP | **PASS** | `mcp_server.py`, 8 ferramentas `bridge_*`, stdio; interop test com SDK real |
+| Integração MCP | **PASS** | `mcp_server.py`, 11 ferramentas `bridge_*` (inclui as 3 de resultado), stdio; interop real via `ClientSession`, com `tools/call` das ferramentas de resultado |
 | Delegação entre agentes | **PASS** | `handoff` + jobs com `agent` por tarefa + `workflow` DAG |
 | Isolamento de workspaces | **PASS** | `workspaces.py` (cadastro validado) + `execution_policy.workspace_roots` + `prepare_request` (recusa UNC e fora das raízes) |
 

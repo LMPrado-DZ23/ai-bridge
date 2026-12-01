@@ -24,7 +24,7 @@ foi executado aqui está `NOT_RUN` ou `BLOCKED_BY_EXTERNAL`, nunca `PASS`.
 | **G1 regressão** | **PASS** | `pytest tests -q` → **608 passed, 1 skipped**; CI run do HEAD com 8/8 jobs `success` (ubuntu/windows/macos × py3.10/3.12, lint, package) |
 | **G2 segurança** | **PASS** | 18 defeitos corrigidos em 8 revisões (`REVIEW-2026-11-29.md`); gate de execução fail-closed (`execution_policy` 100% coberto); credenciais 0600; CSRF fechado no proxy; sem `shell=True` (teste de contrato) |
 | **G3 execução** | **PASS** mecânica · **BLOCKED_BY_EXTERNAL** homologação | fila/lease/heartbeat/recovery/cancelamento confirmado/backpressure testados (`test_supervisor.py`, `test_process_runner.py`); execução ao vivo pelo app bloqueada por ACL do host (`HOMOLOGATION.md`) |
-| **G4 MCP** | **PASS** | interop com `ClientSession` do SDK oficial por stdio; 8 ferramentas `bridge_*`; stdout só protocolo |
+| **G4 MCP** | **PASS** | interop com `ClientSession` do SDK oficial por stdio; 11 ferramentas `bridge_*`, incluindo chamada real de `bridge_results_list`/`get`/`delete`; stdout só protocolo |
 | **G5 adaptadores** | **PASS parcial** | Codex e Claude Code com versão, `--help` e flags observados; Cursor/Gemini/OpenCode `unavailable`; Copilot descoberto mas offline. Demais P0 sem CLI instalada → **BLOCKED_BY_EXTERNAL** |
 | **G6 UX** | **PASS** DOM / **BLOCKED_BY_EXTERNAL** janela nativa | telas Agentes e Tarefas verificadas em DOM real (incluindo auto-refresh com relógio); pywebview não inicia neste host (`TROUBLESHOOTING.md`) |
 | **G7 distribuição** | **PASS** pacote · **NOT_RUN** instalador | wheel instalado em venv limpo e **usado**; CI instala e roda a CLI; `AI-Bridge.exe` 29,7 MB com módulos novos; NSIS ausente (`build_installer.py` exit 4) |
@@ -90,7 +90,7 @@ BLOCKED_BY_EXTERNAL**. Não declaro produto pronto.
 | 7 | Revisões | **PASS**: tela com análise de findings (dedup + verificação de linha) e consenso, mais CLI equivalente |
 | 8 | Sessões e contexto | **PASS parcial**: handoff portátil versionado com redaction, hash, limite e consentimento de destino (`context_exchange.py`, CLI `handoff export/validate`). Importação nativa de sessão segue fora do escopo |
 | 9 | Workflows/consenso | **PASS**: tela Workflows valida o DAG e mostra ondas; consenso na tela Revisões. Acompanhamento de execução real fica para quando a execução estiver habilitada |
-| 10 | MCP (painel) | **PASS parcial**: painel mostra servidor embutido, 8 ferramentas e estado do SDK; registro de servidores externos (client manager) não está implementado e o V4 proíbe executá-los automaticamente |
+| 10 | MCP (painel) | **PASS parcial**: painel mostra servidor embutido, 11 ferramentas e estado do SDK; registro de servidores externos (client manager) não está implementado e o V4 proíbe executá-los automaticamente |
 | 11 | Workspaces | **PASS parcial**: cadastro validado, estado git somente leitura (branch, sha, dirty, worktrees) e seletor nas telas; diffs na UI e criação de worktree ficam para depois |
 | 12 | Segurança (política na UI) | **PASS** parcial: motivo visível + `EXECUTION_POLICY.md`; editor de política é F6 |
 | 13 | Monitoramento/Logs/Configurações | **PASS** (pré-existentes, preservadas) |
