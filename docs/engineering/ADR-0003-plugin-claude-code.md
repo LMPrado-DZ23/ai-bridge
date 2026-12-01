@@ -62,3 +62,21 @@ gate e leitura de limites do arquivo.
 Homologação **dentro** do Claude Code (slash command executando pelo host) exige a CLI
 instalada no PATH do host e uma sessão real: fica `NOT_RUN` até execução comprovada. Não
 declaro o R3 concluído por ter gerado arquivos.
+
+
+## Correções após a validação do próprio host (2026-12-01)
+
+O host tem um validador offline (`claude plugin validate <path>`). Rodado no plugin
+gerado, ele **reprovou** — dois defeitos reais que os testes locais não pegariam:
+
+1. **Frontmatter YAML inválido.** Descrições com dois-pontos (`Saúde do AI Bridge: proxy,
+   política…`) quebravam o parser: o host avisava que o comando carregaria "com metadados
+   vazios". Passou a ser gerado por `yaml.safe_dump`, que cita o valor.
+2. **Ícone ausente.** O validador emite `ICON_MISSING`; o build agora gera
+   `.claude-plugin/icon.png` (512×512, PNG, < 2 MB).
+
+Lição registrada: `claude --plugin-dir X --help` **não** carrega plugin (controle negativo
+com plugin quebrado saiu exit 0) — validar por `plugin validate`, não por `--help`.
+
+Depois das correções: `Validation passed` e `These checks found nothing to report`.
+O que continua sem prova é a **execução** de um comando dentro de uma sessão real.

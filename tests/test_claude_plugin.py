@@ -118,3 +118,64 @@ def test_gate_config_reads_limits_from_file(tmp_path, monkeypatch):
                                    'budget_tokens': 50}), encoding='utf-8')
     conf = cp.gate_config(arquivo)
     assert conf == {'max_iterations': 1, 'timeout_seconds': 3, 'budget_tokens': 50}
+
+
+def test_frontmatter_is_valid_yaml_even_with_colons(destino):
+    """Descrição com ':' quebrava o parser do host e o comando carregava vazio."""
+    import yaml
+
+    cp.build(destino)
+    for arquivo in (destino / 'commands').glob('*.md'):
+        texto = arquivo.read_text(encoding='utf-8')
+        assert texto.startswith('---\n')
+        front = texto.split('---\n')[1]
+        dados = yaml.safe_load(front)
+        assert isinstance(dados, dict), arquivo.name
+        assert dados['description'], arquivo.name
+        assert dados['allowed-tools'] == 'Bash'
+
+
+def test_descriptions_with_colon_are_quoted(destino):
+    cp.build(destino)
+    doutor = (destino / 'commands' / 'doctor.md').read_text(encoding='utf-8')
+    assert "Saúde do AI Bridge:" in doutor
+    assert "description: '" in doutor or 'description: "' in doutor
+
+
+def test_build_writes_a_square_png_icon(destino):
+    resultado = cp.build(destino)
+    assert resultado['icon']['ok'] is True
+    icone = destino / '.claude-plugin' / 'icon.png'
+    assert icone.is_file()
+    with icone.open('rb') as handle:
+        assert handle.read(8) == b'\x89PNG\r\n\x1a\n'
+    assert icone.stat().st_size < 2 * 1024 * 1024
+
+
+def test_host_validation_reports_not_run_without_the_binary(destino, monkeypatch):
+    cp.build(destino)
+    monkeypatch.setattr('shutil.which', lambda nome: None)
+    resultado = cp.validate(destino)
+    assert resultado['state'] == 'NOT_RUN'
+    assert 'PATH' in resultado['reason']
+
+
+def test_host_validation_maps_exit_codes(destino, monkeypatch):
+    cp.build(destino)
+
+    class Proc:
+        def __init__(self, code, texto):
+            self.returncode = code
+            self.stdout = texto
+            self.stderr = ''
+
+    monkeypatch.setattr('shutil.which', lambda nome: 'claude')
+    monkeypatch.setattr('subprocess.run', lambda *a, **k: Proc(0, 'Validation passed'))
+    assert cp.validate(destino)['state'] == 'PASS'
+
+    monkeypatch.setattr('subprocess.run',
+                        lambda *a, **k: Proc(1, 'Found 1 error:\n\n> frontmatter: quebrado\n'))
+    falhou = cp.validate(destino)
+    assert falhou['state'] == 'FAIL'
+    assert any('frontmatter' in erro for erro in falhou['errors'])
+    assert falhou['errors'][0].startswith('Found 1 error')

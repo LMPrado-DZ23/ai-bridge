@@ -577,6 +577,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     plugin_parser = sub.add_parser('plugin', help='plugin opcional do Claude Code (R3)')
     plugin_sub = plugin_parser.add_subparsers(dest='plugin_command', required=True)
+    plugin_validate = plugin_sub.add_parser('validate', help='valida com o host (claude plugin validate)')
+    plugin_validate.add_argument('--out', default=None, help='pasta alternativa')
+    plugin_validate.add_argument('--json', action='store_true')
+    plugin_validate.set_defaults(func=cmd_plugin_validate)
+
 
     plugin_status = plugin_sub.add_parser('status', help='estado do plugin instalado')
     plugin_status.add_argument('--json', action='store_true')
@@ -1238,6 +1243,20 @@ def cmd_homologate_run(args) -> int:
         linhas.append(f"relatório: {args.out}")
     _emit(payload, False, linhas)
     return EXIT_OK
+
+
+def cmd_plugin_validate(args) -> int:
+    from . import claude_plugin
+
+    resultado = claude_plugin.validate(Path(args.out) if args.out else None)
+    linhas = [f"validação do plugin: {resultado['state']}"]
+    if resultado.get('errors'):
+        linhas += [f"  {erro}" for erro in resultado['errors']]
+    if resultado.get('reason'):
+        linhas.append('  ' + resultado['reason'])
+    _emit(resultado, args.json, linhas)
+    return EXIT_OK if resultado['state'] == 'PASS' else (
+        EXIT_ERROR if resultado['state'] == 'FAIL' else EXIT_OK)
 
 def main(argv=None) -> int:
     _force_utf8()

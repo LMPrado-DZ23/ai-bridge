@@ -255,6 +255,7 @@ chamado de autenticado ou homologado.
 | Hooks de ciclo de vida | **PARCIAL** | `SessionStart`/`Stop` gerados apenas com `--hooks`; dependem do host |
 | Review gate opt-in com limites | **PASS** | `max_iterations`, `timeout_seconds`, `budget_tokens`, `interruptible: true` |
 | Instalação e remoção em ambiente descartável | **PASS** | idempotentes; recusa sobrescrever/remover o que não é nosso |
+| Validação pelo host (`claude plugin validate`) | **PASS** | `ai-bridge plugin validate`: **Validation passed**, sem erro nem aviso; controle negativo (manifesto inválido) reprova com o erro do host |
 | Execução real dentro do Claude Code | **NOT_RUN** | exige sessão do host com a CLI no PATH |
 
 
