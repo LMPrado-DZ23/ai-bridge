@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
-<title>AI Bridge — README (2026-11-30)</title>
+<title>AI Bridge — README (2026-12-01)</title>
 <style>
 @page { size: A4; margin: 16mm 14mm; }
 :root { --ink:#111; --muted:#555; --line:#d8d8d8; --accent:#5b4bd6; }
@@ -65,7 +65,7 @@ Outros clientes ─────────────(OpenAI Chat)────
 <h3>Monitoramento — tráfego real medido</h3>
 <figure><img src="images/04-monitoramento.png" alt="Monitoramento com requisições, erros, top provedor e latência" /><figcaption>Monitoramento com requisições, erros, top provedor e latência</figcaption></figure>
 <p>Contadores, latência e eventos recentes <strong>sem prompts, tokens ou credenciais</strong>. Sem requisição, latência e top provedor ficam em <code>—</code> com aviso — não em <code>0 ms</code>.</p>
-<h2>Estado desta versão (2026-11-30, commit <code>c309397</code>)</h2>
+<h2>Estado desta versão (2026-12-01, commit <code>772ccbb</code>)</h2>
 <p>Publicado e verificado são coisas diferentes, e vale não confundi-las:</p>
 <table>
 <thead><tr>
@@ -235,6 +235,53 @@ ai-bridge workspaces add . --label &quot;Projeto&quot;</code></pre>
 <tr><td><strong>Claude Desktop</strong></td><td>gateway 3P</td><td>perfil reversível em <code>%LOCALAPPDATA%\Claude-3p\configLibrary</code></td></tr>
 <tr><td><strong>Codex Desktop</strong></td><td>OpenAI Responses</td><td>provider local + catálogo JSON unificado, alternável em um clique</td></tr>
 </tbody></table>
+<h2>Acesso ao proxy (R1)</h2>
+<p>O proxy exige credencial de cliente. Loopback <strong>não</strong> é autorização: qualquer processo local — ou uma página no navegador, via DNS rebinding — alcança <code>127.0.0.1</code>.</p>
+<p>Primeiro start cria um token <code>default</code> e grava o valor em <code>~/.ai-bridge/proxy-token.txt</code> (0600). Para criar tokens por cliente:</p>
+<pre><code>ai-bridge auth status                                  # tokens e exigência
+ai-bridge auth create claude-code --scope inference    # mostra o segredo UMA vez
+ai-bridge auth create codex --scope inference --days 30
+ai-bridge auth revoke claude-code
+ai-bridge auth rotate codex</code></pre>
+<p>O token entra no cliente como se fosse a chave dele — o proxy aceita os três formatos:</p>
+<table>
+<thead><tr>
+<th>Cliente</th>
+<th>Como enviar</th>
+</tr></thead><tbody>
+<tr><td>Claude Code</td><td><code>ANTHROPIC_API_KEY=&lt;token&gt;</code></td></tr>
+<tr><td>Codex / clientes OpenAI</td><td><code>OPENAI_API_KEY=&lt;token&gt;</code> (vai como <code>Authorization: Bearer</code>)</td></tr>
+<tr><td>UI, MCP e integrações</td><td>cabeçalho <code>X-Bridge-Token: &lt;token&gt;</code></td></tr>
+</tbody></table>
+<p>A tela <strong>Configurações → Acesso ao proxy</strong> lista, cria e revoga tokens; o segredo aparece uma única vez e o disco guarda apenas <code>sha256(salt + token)</code>.</p>
+<p>Rotas abertas: <code>/health</code> (sonda) e <code>/oauth/callback</code> (usa <code>state</code> de uso único). Rate limit: 240 req/min por token (<code>AI_BRIDGE_RATE_LIMIT</code>), resposta 429 com <code>Retry-After</code>. Decisão e alternativas descartadas em <a href="docs/engineering/ADR-0001-autenticacao-proxy.md">docs/engineering/ADR-0001-autenticacao-proxy.md</a>.</p>
+<h2>Resultados guardados (R2, opcional)</h2>
+<p>Persistir a saída de uma tarefa é <strong>opt-in</strong> e desligado por padrão:</p>
+<pre><code>ai-bridge results enable --on                  # consentimento global
+ai-bridge results status                       # modo, retenção, cota, itens
+ai-bridge results list
+ai-bridge results show &lt;id&gt;
+ai-bridge results export &lt;id&gt; --out r.json
+ai-bridge results delete &lt;id&gt; | --older-than 7 | --all</code></pre>
+<p>No app: <strong>Tarefas → Resultados guardados</strong>. Regras: redação de segredos antes de gravar, AES-GCM em repouso com chave 0600 fora do banco, retenção em dias, cota total e por item (cota cheia <strong>recusa</strong>, não descarta), exclusão individual ou em lote. Consulta também por MCP (<code>bridge_results_list</code>, <code>bridge_result_get</code>, <code>bridge_result_delete</code>) e pelo escopo <code>results:read</code>. Sem consentimento nada é gravado. ADR-0002.</p>
+<h2>Plugin do Claude Code (R3, opcional)</h2>
+<pre><code>ai-bridge plugin build --out .\plugin-ai-bridge      # gera e inspeciona
+ai-bridge plugin install                              # ~/.claude/plugins/ai-bridge
+ai-bridge plugin validate                             # usa o validador do próprio host
+ai-bridge plugin uninstall</code></pre>
+<p>Onze comandos (<code>setup</code>, <code>doctor</code>, <code>status</code>, <code>result</code>, <code>cancel</code>, <code>delegate</code>, <code>review</code>, <code>adversarial-review</code>, <code>consensus</code>, <code>rescue</code>, <code>transfer</code>) são <strong>wrappers da CLI</strong> — o plugin não duplica orquestração e o host também alcança o MCP embutido. Hooks de <code>SessionStart</code>/ <code>Stop</code> só com <code>--hooks</code>; o review gate (<code>ai-bridge gate check</code>) exige limites de iteração, tempo e orçamento e nunca falha a sessão do host. Estado: validação pelo host <strong>PASS</strong>; execução de um comando dentro de sessão real <strong>não executada</strong>.</p>
+<h2>Homologação (R5)</h2>
+<pre><code>ai-bridge homologate run --out relatorio.json</code></pre>
+<p>Mede tudo o que não custa (versão, sha256 do binário, <code>--help</code>, viabilidade do plano) e tenta a submissão <strong>sem aprovação</strong> só para registrar o motivo do bloqueio. Última medição neste host: <code>testados=11 · homologados=0 · bloqueados=6 · sem_adaptador=5</code>. Nenhum agente é declarado homologado sem tarefa real executada.</p>
+<h2>Requisitos da janela nativa (R6)</h2>
+<p>A janela usa EdgeChromium via pywebview, que exige <strong>pythonnet + runtime .NET</strong> e o <strong>WebView2 Runtime</strong>. Sem eles o app abre no modo navegador e o motivo fica visível:</p>
+<pre><code>ai-bridge doctor        # campo &quot;desktop&quot;: motivos e ações</code></pre>
+<pre><code>winget install Microsoft.DotNet.DesktopRuntime.8
+winget install Microsoft.EdgeWebView2Runtime</code></pre>
+<p>Causa raiz medida e detalhada em <code>docs/engineering/TROUBLESHOOTING.md</code>. Abrir no navegador <strong>não</strong> homologa a janela nativa.</p>
+<h2>Checklist de release (R7)</h2>
+<pre><code>.\\.venv\\Scripts\\python.exe scripts\\release_check.py</code></pre>
+<p>Verifica branch, árvore limpa, tag no HEAD, hashes contra <code>SHA256SUMS.txt</code>, SBOM, docs citando o build, CI do HEAD e ausência de publicação desta sessão. Imprime <code>pronto para publicar: não</code> enquanto houver <code>NOT_RUN</code>/<code>BLOCKED_BY_EXTERNAL</code>. Nada publica.</p>
 <h2>Segurança</h2>
 <ul><li>Chaves nunca vão para <code>~/.ai-bridge/config.json</code>; ficam no keyring, em variável de</li></ul>
 <p>ambiente ou no arquivo da própria CLI (OAuth).</p>

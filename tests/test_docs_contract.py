@@ -213,7 +213,7 @@ def test_readme_to_pdf_converter_handles_the_real_readme(tmp_path, monkeypatch):
 
 def test_pdf_exists_and_is_a_pdf():
     """O PDF entregue ao revisor tem de ser um PDF de verdade, com as imagens."""
-    pdf = ROOT / 'docs' / 'AI-Bridge-README-2026-11-30.pdf'
+    pdf = ROOT / 'docs' / 'AI-Bridge-README-2026-12-01.pdf'
     assert pdf.is_file()
     data = pdf.read_bytes()
     assert data[:5] == b'%PDF-'

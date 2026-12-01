@@ -9,7 +9,7 @@
   <img src="docs/images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card 'usar um login que já existe'" width="880" />
 </p>
 
-<sub>**Versão para revisão em PDF:** [docs/AI-Bridge-README-2026-11-30.pdf](docs/AI-Bridge-README-2026-11-30.pdf)
+<sub>**Versão para revisão em PDF:** [docs/AI-Bridge-README-2026-12-01.pdf](docs/AI-Bridge-README-2026-12-01.pdf)
 (12 páginas, imagens embutidas; gerada de `README.md` por `scripts/readme_to_pdf.py`).</sub>
 
 <sub>Telas capturadas em **2026-11-30**, commit `c309397`, da UI real servida pelo app
@@ -78,7 +78,7 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-11-30, commit `c309397`)
+## Estado desta versão (2026-12-01, commit `772ccbb`)
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
@@ -355,6 +355,79 @@ Rotas abertas: `/health` (sonda) e `/oauth/callback` (usa `state` de uso único)
 Rate limit: 240 req/min por token (`AI_BRIDGE_RATE_LIMIT`), resposta 429 com
 `Retry-After`. Decisão e alternativas descartadas em
 [docs/engineering/ADR-0001-autenticacao-proxy.md](docs/engineering/ADR-0001-autenticacao-proxy.md).
+
+## Resultados guardados (R2, opcional)
+
+Persistir a saída de uma tarefa é **opt-in** e desligado por padrão:
+
+```powershell
+ai-bridge results enable --on                  # consentimento global
+ai-bridge results status                       # modo, retenção, cota, itens
+ai-bridge results list
+ai-bridge results show <id>
+ai-bridge results export <id> --out r.json
+ai-bridge results delete <id> | --older-than 7 | --all
+```
+
+No app: **Tarefas → Resultados guardados**. Regras: redação de segredos antes de gravar,
+AES-GCM em repouso com chave 0600 fora do banco, retenção em dias, cota total e por item
+(cota cheia **recusa**, não descarta), exclusão individual ou em lote. Consulta também por
+MCP (`bridge_results_list`, `bridge_result_get`, `bridge_result_delete`) e pelo escopo
+`results:read`. Sem consentimento nada é gravado. ADR-0002.
+
+## Plugin do Claude Code (R3, opcional)
+
+```powershell
+ai-bridge plugin build --out .\plugin-ai-bridge      # gera e inspeciona
+ai-bridge plugin install                              # ~/.claude/plugins/ai-bridge
+ai-bridge plugin validate                             # usa o validador do próprio host
+ai-bridge plugin uninstall
+```
+
+Onze comandos (`setup`, `doctor`, `status`, `result`, `cancel`, `delegate`, `review`,
+`adversarial-review`, `consensus`, `rescue`, `transfer`) são **wrappers da CLI** — o plugin
+não duplica orquestração e o host também alcança o MCP embutido. Hooks de `SessionStart`/
+`Stop` só com `--hooks`; o review gate (`ai-bridge gate check`) exige limites de iteração,
+tempo e orçamento e nunca falha a sessão do host. Estado: validação pelo host **PASS**;
+execução de um comando dentro de sessão real **não executada**.
+
+## Homologação (R5)
+
+```powershell
+ai-bridge homologate run --out relatorio.json
+```
+
+Mede tudo o que não custa (versão, sha256 do binário, `--help`, viabilidade do plano) e
+tenta a submissão **sem aprovação** só para registrar o motivo do bloqueio. Última medição
+neste host: `testados=11 · homologados=0 · bloqueados=6 · sem_adaptador=5`. Nenhum agente é
+declarado homologado sem tarefa real executada.
+
+## Requisitos da janela nativa (R6)
+
+A janela usa EdgeChromium via pywebview, que exige **pythonnet + runtime .NET** e o
+**WebView2 Runtime**. Sem eles o app abre no modo navegador e o motivo fica visível:
+
+```powershell
+ai-bridge doctor        # campo "desktop": motivos e ações
+```
+
+```powershell
+winget install Microsoft.DotNet.DesktopRuntime.8
+winget install Microsoft.EdgeWebView2Runtime
+```
+
+Causa raiz medida e detalhada em `docs/engineering/TROUBLESHOOTING.md`. Abrir no navegador
+**não** homologa a janela nativa.
+
+## Checklist de release (R7)
+
+```powershell
+.\\.venv\\Scripts\\python.exe scripts\\release_check.py
+```
+
+Verifica branch, árvore limpa, tag no HEAD, hashes contra `SHA256SUMS.txt`, SBOM, docs
+citando o build, CI do HEAD e ausência de publicação desta sessão. Imprime
+`pronto para publicar: não` enquanto houver `NOT_RUN`/`BLOCKED_BY_EXTERNAL`. Nada publica.
 
 ## Segurança
 
