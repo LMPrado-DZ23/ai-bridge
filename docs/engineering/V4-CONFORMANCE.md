@@ -265,7 +265,7 @@ chamado de autenticado ou homologado.
 
 | Critério de aceite | Estado | Evidência |
 |---|---|---|
-| Descoberta | **PASS** | `agent_registry.discover` (19 conhecidos, 11 instalados nesta máquina) |
+| Descoberta | **PASS** | `agent_registry.discover` (19 conhecidos, 12 instalados nesta máquina) |
 | Diagnóstico e versão | **PASS** | versão lida do próprio binário, com cache por versão |
 | Matriz de capacidades por agente e versão | **PASS** | `agents matrix`: 19 linhas, 11 instaladas, 6 com lançamento, 2 com adaptador |
 | Não inventar flags | **PASS** | capacidade só vira `true` quando a flag aparece no `--help`; senão `unknown` |

@@ -134,7 +134,7 @@ aparecia — o app só conhecia codex, claude, cursor, copilot, gemini e opencod
 | copilot | 1.0.117 | descoberta |
 | gemini | 0.71.1 | descoberta |
 | opencode | 1.19.6 | descoberta |
-| aider | 0.86.2 | **descoberta** (sem adaptador testado) |
+| aider | 0.86.2 | **execução** — `--message` + `--yes-always` (2026-12-01) |
 | qoder, windsurf, amp, cline, continue | não instalados | descoberta |
 
 ### Defeitos que apareceram ao ampliar
@@ -157,6 +157,10 @@ Antes: `SPECS == COMMANDS` (todo agente descoberto tinha adaptador). Com agentes
 apenas-descoberta, a regra correta é `COMMANDS ⊆ SPECS`: o runner continua proibido de
 oferecer agente desconhecido, mas descobrir não obriga a executar. Sem adaptador, a
 execução falha com `agente sem adaptador de execução` — mensagem já existente.
+
+Em 2026-12-01 `aider` e `vibe` ganharam adaptador **com evidência** (flags lidas no `--help`
+instalado); `qoder`, `rea-agents`, `windsurf`, `amp`, `cline` e `continue` continuam apenas
+descoberta porque não declaram flag não interativa.
 
 ### Segunda varredura: Qwen Code e REA Agents (2026-11-30)
 

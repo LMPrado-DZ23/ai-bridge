@@ -316,11 +316,11 @@
   "allow_cost": false,
   "at": 1796102260.2511945,
   "counts": {
-    "blocked": 6,
+    "tested": 12,
     "homologated": 0,
-    "not_installed": 8,
-    "not_run": 5,
-    "tested": 11
+    "blocked": 8,
+    "not_run": 4,
+    "not_installed": 8
   },
   "host": {
     "platform": "Windows-11-10.0.26300-SP0",
@@ -337,5 +337,6 @@
     "goose"
   ],
   "ok": true,
-  "schema": "ai_bridge.homologation/v1"
+  "schema": "ai_bridge.homologation/v1",
+  "note": "remedido após adicionar adaptadores de aider e vibe; nenhuma execução real (allow_cost=False)"
 }
