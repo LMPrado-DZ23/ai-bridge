@@ -547,6 +547,46 @@ def build_parser() -> argparse.ArgumentParser:
     wsp_rm.add_argument('--json', action='store_true')
     wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
+    results_parser = sub.add_parser('results', help='resultados de tarefa (R2, opt-in)')
+    results_sub = results_parser.add_subparsers(dest='results_command', required=True)
+
+    resultados_status = results_sub.add_parser('status', help='estado do armazenamento')
+    resultados_status.add_argument('--json', action='store_true')
+    resultados_status.set_defaults(func=cmd_results_status)
+
+    resultados_list = results_sub.add_parser('list', help='lista metadados')
+    resultados_list.add_argument('--json', action='store_true')
+    resultados_list.set_defaults(func=cmd_results_list)
+
+    resultados_show = results_sub.add_parser('show', help='conteúdo de um resultado')
+    resultados_show.add_argument('id')
+    resultados_show.add_argument('--json', action='store_true')
+    resultados_show.set_defaults(func=cmd_results_show)
+
+    resultados_delete = results_sub.add_parser('delete', help='exclui por id, idade ou tudo')
+    resultados_delete.add_argument('id', nargs='?')
+    resultados_delete.add_argument('--older-than', type=int, default=None,
+                                   help='exclui resultados com mais de N dias')
+    resultados_delete.add_argument('--all', action='store_true', help='exclui tudo')
+    resultados_delete.add_argument('--json', action='store_true')
+    resultados_delete.set_defaults(func=cmd_results_delete)
+
+    resultados_export = results_sub.add_parser('export', help='exporta com redação')
+    resultados_export.add_argument('id')
+    resultados_export.add_argument('--out', default=None)
+    resultados_export.add_argument('--json', action='store_true')
+    resultados_export.set_defaults(func=cmd_results_export)
+
+    resultados_enable = results_sub.add_parser('enable', help='liga o armazenamento')
+    resultados_enable.add_argument('--on', dest='on', action='store_true', default=True)
+    resultados_enable.add_argument('--off', dest='on', action='store_false')
+    resultados_enable.add_argument('--json', action='store_true')
+    resultados_enable.set_defaults(func=cmd_results_enable)
+
+    resultados_purge = results_sub.add_parser('purge', help='remove o que passou da retenção')
+    resultados_purge.add_argument('--json', action='store_true')
+    resultados_purge.set_defaults(func=cmd_results_purge)
+
     auth_parser = sub.add_parser('auth', help='tokens de acesso ao proxy (R1)')
     auth_sub = auth_parser.add_subparsers(dest='auth_command', required=True)
 
@@ -901,6 +941,116 @@ def cmd_auth_rotate(args) -> int:
         f"nome: {criado['token']['name']}",
     ]
     _emit({'ok': True, **criado}, args.json, linhas)
+    return EXIT_OK
+
+
+
+# ── R2: resultados de tarefa (opt-in) ───────────────────────────────────────
+
+
+def cmd_results_status(args) -> int:
+    from . import task_results
+
+    estado = task_results.status()
+    linhas = [
+        f"armazenamento: {'ligado' if estado['enabled'] else 'desligado'}",
+        f"banco: {estado['db']}",
+        f"retenção: {estado['settings']['retention_days']} dias · "
+        f"cota: {estado['settings']['max_bytes']} bytes · "
+        f"por item: {estado['settings']['max_item_bytes']} bytes",
+        f"itens: {estado['counts']['total']} · bytes: {estado['counts']['bytes']} · "
+        f"redigidos: {estado['counts']['redacted']}",
+    ]
+    _emit(estado, args.json, linhas)
+    return EXIT_OK
+
+
+def cmd_results_list(args) -> int:
+    from . import task_results
+
+    itens = task_results.listing()
+    linhas = [f"{item['id']}  {item['agent']:10} {item['bytes']:>7} bytes  "
+              f"job={item['job_id'][:16]}  redigido={'sim' if item['redacted'] else 'não'}"
+              for item in itens] or ['nenhum resultado gravado']
+    _emit({'ok': True, 'count': len(itens), 'items': itens}, args.json, linhas)
+    return EXIT_OK
+
+
+def cmd_results_show(args) -> int:
+    from . import task_results
+
+    try:
+        dados = task_results.read(args.id)
+    except task_results.NotFound:
+        _emit({'ok': False, 'error': f'resultado não encontrado: {args.id}'}, args.json, [])
+        return EXIT_NOT_FOUND
+    except task_results.ResultsError as exc:
+        _emit({'ok': False, 'error': str(exc), 'reason': exc.reason}, args.json, [])
+        return EXIT_ERROR
+    _emit(dados, args.json, [dados['content']])
+    return EXIT_OK
+
+
+def cmd_results_delete(args) -> int:
+    from . import task_results
+
+    if not args.id and not args.all and args.older_than is None:
+        _emit({'ok': False, 'error': 'informe um id, --older-than DIAS ou --all'},
+              args.json, ['informe um id, --older-than DIAS ou --all'])
+        return EXIT_USAGE
+    try:
+        if args.all or args.older_than is not None:
+            quantos = task_results.delete_batch(older_than_days=args.older_than,
+                                               everything=args.all)
+            payload = {'ok': True, 'deleted': quantos}
+            linhas = [f'{quantos} resultado(s) excluído(s)']
+        else:
+            apagado = task_results.delete(args.id or '')
+            payload = {'ok': apagado, 'deleted': 1 if apagado else 0}
+            linhas = ['excluído' if apagado else 'nada a excluir']
+    except task_results.ResultsError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [str(exc)])
+        return EXIT_USAGE
+    _emit(payload, args.json, linhas)
+    return EXIT_OK
+
+
+def cmd_results_export(args) -> int:
+    from . import task_results
+
+    try:
+        dados = task_results.export(args.id)
+    except task_results.NotFound:
+        _emit({'ok': False, 'error': f'resultado não encontrado: {args.id}'}, args.json, [])
+        return EXIT_NOT_FOUND
+    if args.out:
+        destino = Path(args.out)
+        destino.write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding='utf-8')
+        _emit({'ok': True, 'path': str(destino)}, getattr(args, 'json', False),
+              [f'exportado para {destino}'])
+        return EXIT_OK
+    _emit(dados, getattr(args, 'json', True), [json.dumps(dados, ensure_ascii=False)])
+    return EXIT_OK
+
+
+def cmd_results_enable(args) -> int:
+    from . import task_results
+
+    valor = bool(args.on)
+    if not task_results.set_enabled(valor):
+        _emit({'ok': False, 'error': 'não foi possível alterar o config.json'}, args.json, [])
+        return EXIT_ERROR
+    _emit({'ok': True, 'enabled': valor}, args.json,
+          [f"armazenamento de resultados {'ligado' if valor else 'desligado'}"])
+    return EXIT_OK
+
+
+def cmd_results_purge(args) -> int:
+    from . import task_results
+
+    quantos = task_results.purge_expired()
+    _emit({'ok': True, 'purged': quantos}, args.json,
+          [f'{quantos} resultado(s) fora da retenção removido(s)'])
     return EXIT_OK
 
 

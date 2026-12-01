@@ -222,3 +222,21 @@ chamado de autenticado ou homologado.
 | Replay | **PASS** | `X-Bridge-Nonce` repetido → `401 replay` |
 | CSRF / DNS rebinding | **PASS** | `Origin` de navegador → `403`; `Host` não-local → `403` (checagens pré-existentes, agora cobertas junto do token) |
 | Homologação por cliente (Claude Code, Claude Desktop, Codex) | **NOT_RUN** | exige request real de cada cliente com o token |
+
+
+## R2 — resultados opcionais (2026-12-01)
+
+| Critério de aceite | Estado | Evidência |
+|---|---|---|
+| Consentimento explícito | **PASS** | `save(..., consent=True)` + `settings.results.enabled`; sem um deles, `ConsentRequired` |
+| Persistência desabilitável | **PASS** | padrão desligado; `ai-bridge results enable --off` desliga |
+| Retenção configurável | **PASS** | `retention_days` por config e `ttl_days` por item; purga na gravação/leitura |
+| Redação de segredos | **PASS** | `context_exchange.redact` antes de cifrar; `redacted` registrado; exportação redige de novo |
+| Limite de armazenamento | **PASS** | cota total + limite por item; cota cheia recusa (`quota`) |
+| Controle de acesso | **PARCIAL** | CLI como usuário do SO; escopo `results:read` previsto para API/MCP — ainda não ligado |
+| Exclusão individual e em lote | **PASS** | por id, `--older-than`, `--all`; sem escopo → exit 2 |
+| Criptografia quando aplicável | **PASS** | AES-GCM, chave 0600 fora do banco; texto claro não aparece no arquivo |
+| Recuperação após reinício | **PASS** | SQLite reaberto; teste relê o conteúdo após nova conexão |
+| Exportação segura | **PASS** | `export` com redação e `sha256`; CLI grava arquivo |
+| Consultável por desktop/CLI/MCP | **PARCIAL** | CLI pronta; tela e ferramentas MCP ficam para a próxima fatia |
+| Retomada de sessão (nativa vs. supervisor vs. handoff) | **NOT_RUN** | depende de suporte oficial por agente; diferenciação documentada, não implementada |

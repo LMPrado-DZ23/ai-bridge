@@ -25,7 +25,9 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R2 — Resultado de tarefa opcional e retomada de sessão
 
-- **Estado:** não iniciada.
+- **Estado:** **em andamento** — núcleo implementado (ADR-0002): consentimento duplo,
+  redação, AES-GCM em repouso, retenção, cota, exclusão individual/lote, exportação e
+  CLI `results`. Falta a tela, as ferramentas MCP de leitura e a retomada de sessão.
 - **Aceite:** persistir saída é opt-in por job, com consentimento explícito, retenção
   definida, redação, controle de acesso, exclusão sob pedido, cota e criptografia quando
   o conteúdo exigir; modo sem persistência continua o padrão; retomada de sessão de agente

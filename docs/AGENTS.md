@@ -43,7 +43,10 @@ worker morto por vencimento, cancelamento que só é confirmado quando o process
 sai, idempotência por chave e backpressure (`max_queue`).
 `ai_bridge/runtime.py` é a **única porta de execução**: política habilitada +
 `approved=True` + pedido dentro dos limites. Prompt vai por **stdin** quando o
-modo exige; a saída não é persistida (só `failure_kind`/`failure_hint`).
+modo exige; a saída não é persistida por padrão (só `failure_kind`/`failure_hint`).
+Persistir resultado é recurso separado e **opt-in** do R2
+(`ai_bridge/task_results.py`, ADR-0002): exige consentimento por job e o bloco
+`settings.results` ligado; sem isso continua efêmero.
 
 ## MCP (F4)
 
