@@ -51,6 +51,7 @@ def test_windows_calls_icacls_with_inheritance_removal(monkeypatch, tmp_path):
         return 0, 'arquivo processado'
 
     monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs.shutil, 'which', lambda nome: r'C:\\Windows\\System32\\icacls.exe')
     monkeypatch.setattr(fs, '_owner', lambda: 'PC\\dono')
     monkeypatch.setattr(fs, '_run', fake_run)
 
@@ -66,6 +67,7 @@ def test_windows_failure_is_reported_not_hidden(monkeypatch, tmp_path):
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
     monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs.shutil, 'which', lambda nome: r'C:\\Windows\\System32\\icacls.exe')
     monkeypatch.setattr(fs, '_owner', lambda: 'PC\\dono')
     monkeypatch.setattr(fs, '_run', lambda comando: (1, 'acesso negado'))
     resultado = fs.restrict_to_owner(arquivo)
@@ -77,6 +79,7 @@ def test_owner_only_rejects_shared_acl(monkeypatch, tmp_path):
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
     monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs.shutil, 'which', lambda nome: r'C:\\Windows\\System32\\icacls.exe')
     monkeypatch.setattr(fs, '_owner', lambda: 'PC\\dono')
 
     compartilhado = '\n'.join([
