@@ -66,7 +66,30 @@ def _load_state():
     return state
 
 
+def _is_ai_bridge_entry(entry: dict) -> bool:
+    """A entrada é nossa? Marca explícita, ou legado (chave antiga)."""
+    if not isinstance(entry, dict):
+        return False
+    if entry.get("aiBridgeManaged") is True:
+        return True
+    base = str(entry.get("inferenceGatewayBaseUrl") or "")
+    if not base.startswith("http://127.0.0.1:"):
+        return False
+    if entry.get("inferenceGatewayApiKey") == _LOCAL_API_KEY:
+        return True
+    # Entrada criada já com token do R1, antes da marca existir.
+    from . import proxy_auth
+
+    chave = str(entry.get("inferenceGatewayApiKey") or "")
+    if not chave:
+        return False
+    record = proxy_auth._find_by_secret(chave)
+    return bool(record) and not record.get("revoked_at")
+
+
 def configure(port: int, models: list) -> dict:
+    from . import proxy_auth as _auth
+
     """Write a per-user third-party gateway config and select it for next launch."""
     if sys.platform != "win32":
         raise RuntimeError("A configuração automática do Claude Desktop por configLibrary está implementada para Windows.")
@@ -126,8 +149,12 @@ def configure(port: int, models: list) -> dict:
         "inferenceProvider": "gateway",
         "inferenceCredentialKind": "static",
         "inferenceGatewayBaseUrl": f"http://127.0.0.1:{port}",
-        "inferenceGatewayApiKey": _LOCAL_API_KEY,
+        # R1: o gateway repassa este valor como credencial ao proxy local.
+        "inferenceGatewayApiKey": _auth.client_token("claude-desktop", scopes=["inference"]),
         "inferenceGatewayAuthScheme": "bearer",
+        # Marca de propriedade: a chave deixou de ser uma constante e passou a ser
+        # um token real (R1), então o valor não serve mais para identificar o bloco.
+        "aiBridgeManaged": True,
         "inferenceModels": normalized,
         "modelDiscoveryEnabled": False,
         "disableDeploymentModeChooser": True,
@@ -235,7 +262,7 @@ def disconnect() -> dict:
     if entry_path and entry_path.is_file():
         # Delete only the entry created by this AI Bridge snapshot.
         entry = _read_json(entry_path, "A configuração do gateway AI Bridge", default={})
-        if entry.get("inferenceGatewayBaseUrl", "").startswith("http://127.0.0.1:") and entry.get("inferenceGatewayApiKey") == _LOCAL_API_KEY:
+        if _is_ai_bridge_entry(entry):
             entry_path.unlink(missing_ok=True)
 
     # Do not override a mode changed by the user to another third-party gateway.
@@ -250,6 +277,12 @@ def disconnect() -> dict:
             _APP_CONFIG.unlink(missing_ok=True)
 
     _BACKUP_FILE.unlink(missing_ok=True)
+    try:
+        from . import proxy_auth as _auth
+
+        _auth.revoke_client_token("claude-desktop")
+    except Exception:      # noqa: BLE001 - a config já foi restaurada
+        pass
     return {"ok": True, "restart_required": True, "restored": owns_active}
 
 
@@ -268,7 +301,7 @@ def is_configured(port=None) -> bool:
             return False
         if not base_url.startswith("http://127.0.0.1:"):
             return False
-        if entry.get("inferenceGatewayApiKey") != _LOCAL_API_KEY:
+        if not _is_ai_bridge_entry(entry):
             return False
         return port is None or base_url == f"http://127.0.0.1:{port}"
     except Exception:

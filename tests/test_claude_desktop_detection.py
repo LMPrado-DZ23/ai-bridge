@@ -85,7 +85,14 @@ def test_connect_writes_official_config_library_and_preserves_app_settings(tmp_p
     assert entry["inferenceProvider"] == "gateway"
     assert entry["inferenceCredentialKind"] == "static"
     assert entry["inferenceGatewayBaseUrl"] == "http://127.0.0.1:38771"
-    assert entry["inferenceGatewayApiKey"] == "ai-bridge-local"
+    # R1: a chave é um token real do AI Bridge, não uma constante — e tem de
+    # autenticar no proxy.
+    from ai_bridge import proxy_auth
+
+    chave = entry["inferenceGatewayApiKey"]
+    assert chave.startswith("ab_")
+    assert proxy_auth.authenticate({"x-api-key": chave}, "/v1/messages")["name"]
+    assert entry.get("aiBridgeManaged") is True
     assert entry["inferenceGatewayAuthScheme"] == "bearer"
     assert entry["modelDiscoveryEnabled"] is False
     assert entry["inferenceModels"] == _models()

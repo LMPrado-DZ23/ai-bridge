@@ -242,6 +242,8 @@ def _write_config(port: Optional[int]):
                 continue
         rest_lines.append(line)
 
+    from . import proxy_auth as _auth
+
     block = [
         "",
         _BRIDGE_TAG,
@@ -250,7 +252,8 @@ def _write_config(port: Optional[int]):
         f'base_url = "http://127.0.0.1:{port}/v1"',
         'wire_api = "responses"',
         f'model_catalog_url = "http://127.0.0.1:{port}/v1/codex-models"',
-        'experimental_bearer_token = "ai-bridge-local"',
+        # R1: token real do cliente Codex (o proxy recusa sem credencial).
+        f'experimental_bearer_token = "{_auth.client_token("codex", scopes=["inference"])}"',
     ]
     content = "\n".join(root + rest_lines + block).strip() + "\n"
     tmp = CODEX_CONFIG.with_suffix(".tmp")
@@ -265,6 +268,12 @@ def connect(port: int):
 
 def disconnect():
     _write_config(None)
+    try:
+        from . import proxy_auth as _auth
+
+        _auth.revoke_client_token("codex")
+    except Exception:      # noqa: BLE001 - o config já foi restaurado
+        pass
 
 
 def update_models():

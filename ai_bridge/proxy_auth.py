@@ -65,7 +65,11 @@ def tokens_file() -> Path:
         return Path(override)
     from . import config
 
-    return config.CONFIG_DIR / 'proxy-tokens.json'
+    try:
+        base = config._config_file().parent
+    except Exception:      # noqa: BLE001 - mantém o comportamento anterior
+        base = config.CONFIG_DIR
+    return base / 'proxy-tokens.json'
 
 
 def _salt_bytes(salt: str) -> bytes:
@@ -319,3 +323,69 @@ def ensure_bootstrap() -> dict | None:
     except OSError:
         pass
     return criado
+
+
+# ── tokens de cliente (usados pelos destinos: Claude Code, Desktop, Codex) ───
+
+CLIENT_DIR_NAME = 'client-tokens'
+
+
+def client_dir() -> Path:
+    """Pasta dos segredos de cliente, seguindo o mesmo redirecionamento do config.
+
+    `AI_BRIDGE_CONFIG` move o config.json; o cofre de clientes tem de acompanhar,
+    senão um ambiente isolado (teste, venv descartável) escreveria no home real.
+    """
+    from . import config
+
+    base = config.CONFIG_DIR
+    try:
+        base = config._config_file().parent
+    except Exception:      # noqa: BLE001 - mantém o comportamento anterior
+        pass
+    return base / CLIENT_DIR_NAME
+
+
+def _client_file(name: str) -> Path:
+    seguro = ''.join(ch for ch in str(name or '') if ch.isalnum() or ch in '-_')[:40]
+    if not seguro:
+        raise ValueError('nome de cliente inválido')
+    return client_dir() / f'{seguro}.token'
+
+
+def client_token(name: str, scopes=None) -> str:
+    """Token estável de um cliente, com o segredo em arquivo 0600.
+
+    O cofre guarda só o hash; o destino (Claude Code, Desktop, Codex) precisa do
+    valor em claro para enviar no cabeçalho. Esse valor fica em
+    `~/.ai-bridge/client-tokens/<cliente>.token`, nunca em log.
+    """
+    caminho = _client_file(name)
+    if caminho.is_file():
+        try:
+            atual = caminho.read_text(encoding='utf-8').strip()
+        except OSError:
+            atual = ''
+        if atual:
+            record = _find_by_secret(atual)
+            if record and not record.get('revoked_at') and (
+                    not record.get('expires_at') or float(record['expires_at']) > time.time()):
+                return atual
+    criado = create(name, scopes=scopes or ('inference',),
+                    note='token de destino gerenciado pelo AI Bridge')
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+        handle.write(criado['secret'] + '\n')
+    return criado['secret']
+
+
+def revoke_client_token(name: str) -> bool:
+    """Revoga o token do cliente e apaga o arquivo do segredo."""
+    caminho = _client_file(name)
+    revogado = revoke(name)
+    try:
+        caminho.unlink()
+    except OSError:
+        pass
+    return revogado
