@@ -18,6 +18,18 @@ from ai_bridge.bridge import Bridge
 
 # ─── F1/A1 — preflight must accept OAuth and env_key credentials ─────────────
 
+
+@pytest.fixture(autouse=True)
+def _legacy_delegate_opt_in(monkeypatch):
+    """A via legada (`agents.delegate`) só roda com opt-in explícito desde 2026-12-01.
+
+    A produção usa `runtime.submit`; estes testes exercitam a suíte histórica do `Popen`
+    direto, então ligam a flag aqui — e ela continua desligada em qualquer execução real.
+    """
+    from ai_bridge import agents
+
+    monkeypatch.setenv(agents.LEGACY_DELEGATE_ENV, '1')
+
 def _add_provider(name, *, auth=None, env_key=None, base_url='', protocol='chat'):
     cfg.add_provider(name, base_url, '', [{'id': 'm1', 'label': 'M1'}],
                      auth=auth, protocol=protocol, env_key=env_key)

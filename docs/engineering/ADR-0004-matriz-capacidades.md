@@ -71,3 +71,21 @@ Com a medição corrigida, os dois passaram a ter adaptador **com evidência**:
 `qoder`, `rea-agents`, `windsurf`, `amp`, `cline` e `continue` continuam **sem adaptador**:
 não declaram flag não interativa no help instalado, e inventar uma seria pior do que não
 executar.
+
+
+## A segunda via de execução foi desligada (2026-12-01)
+
+`agents.delegate()` roda `Popen` direto, com o prompt em `argv` e **sem** consultar
+`execution_policy` — o oposto da regra "`runtime.submit` é a única porta". Ela sobreviveu por
+causa da suíte histórica (`test_f1_hardening`, `test_agents`).
+
+Em vez de apagar (e perder a cobertura de higiene de socket/prazo daquela suíte), a função
+passou a **recusar por padrão**:
+
+* sem `AI_BRIDGE_ALLOW_LEGACY_DELEGATE=1` ela levanta `RuntimeError` apontando para
+  `runtime.submit`;
+* a suíte histórica liga a flag numa fixture autouse, deixando claro que é legado;
+* um teste varre `ai_bridge/` e falha se a via legada for referenciada fora de `agents.py`.
+
+Assim, uma religação acidental (um botão antigo voltando a chamar `delegate`) falha alto em
+vez de executar fora da política.

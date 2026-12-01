@@ -136,8 +136,23 @@ def cleanup_worktree(worktree, *, force: bool = False) -> dict:
     return {"ok": True, "removed": True, "worktree": str(path)}
 
 
+LEGACY_DELEGATE_ENV = 'AI_BRIDGE_ALLOW_LEGACY_DELEGATE'
+
+
 def delegate(agent, prompt, repository, *, consent=False, timeout=300,
              max_output_bytes=DEFAULT_MAX_OUTPUT_BYTES, allowed_roots=None):
+    """Via de execução **legada**, desligada por padrão.
+
+    A via de produção é `runtime.submit` (política + aprovação + limites). Esta função
+    roda `Popen` direto, com o prompt em argv, e existe apenas para a suíte histórica.
+    Sem `AI_BRIDGE_ALLOW_LEGACY_DELEGATE=1` ela recusa — assim uma religação acidental
+    (um botão antigo apontando para cá) falha alto em vez de executar fora da política.
+    """
+    if os.environ.get(LEGACY_DELEGATE_ENV) != '1':
+        raise RuntimeError(
+            'agents.delegate é a via legada e está desligada: use runtime.submit '
+            '(política + aprovação). Para a suíte histórica, defina '
+            f'{LEGACY_DELEGATE_ENV}=1.')
     if consent is not True:
         raise PermissionError("Explicit consent to execute and share repository context required")
     if agent not in COMMANDS or not isinstance(prompt, str) or not prompt.strip():
