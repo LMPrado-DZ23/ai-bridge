@@ -5,7 +5,11 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs) (branch `feat/agent-orchestration`, PR #2).
+Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs).
+Verificado no HEAD `fd28842` (branch `feat/agent-orchestration`). O commit que
+contém este parágrafo é posterior e só altera documentação: os SHAs citados acima são os
+que importam para os artefatos (`024970b`, build) e para os próprios documentos
+(`859472a`). (branch `feat/agent-orchestration`, PR #2).
 Cada linha de gate abaixo cita o comando e a saída observados **nesta** sessão; o que não
 foi executado aqui está `NOT_RUN` ou `BLOCKED_BY_EXTERNAL`, nunca `PASS`.
 
