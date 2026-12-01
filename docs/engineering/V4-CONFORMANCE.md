@@ -5,7 +5,7 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Atualizado em 2026-11-30, HEAD `82dcdb4` (branch `feat/agent-orchestration`, PR #2).
+Atualizado em 2026-11-30, HEAD `024970b` (branch `feat/agent-orchestration`, PR #2).
 Cada linha de gate abaixo cita o comando e a saída observados **nesta** sessão; o que não
 foi executado aqui está `NOT_RUN` ou `BLOCKED_BY_EXTERNAL`, nunca `PASS`.
 
@@ -162,20 +162,20 @@ Nada disso é código pendente no escopo autorizado; são pré-requisitos extern
 fases de um ciclo que o próprio V4 reserva para nova invocação.
 
 
-## Fase final — matriz de gates (2026-11-30, HEAD `82dcdb4`)
+## Fase final — matriz de gates (2026-11-30, HEAD `024970b`)
 
-Evidência desta sessão: `pytest tests -q -rs` → **1098 passed, 2 skipped** (skips POSIX
+Evidência desta sessão: `pytest tests -q -rs` → **1102 passed, 2 skipped** (skips POSIX
 já justificados em `SKIPPED_TESTS.md`); CI do commit `b3354f8` verde.
 
 | Gate | Estado | Evidência observada nesta sessão |
 |---|---|---|
-| **G1 regressão** | **PASS** | `pytest tests -q -rs` → 1098 passed, 2 skipped. 8 testes de regressão novos fechando os três defeitos abertos |
+| **G1 regressão** | **PASS** | `pytest tests -q -rs` → 1102 passed, 2 skipped. 11 testes de regressão novos nesta sessão fechando os três defeitos abertos |
 | **G2 segurança** | **PASS** | três defeitos de segurança/sigilo fechados com teste: callback OAuth fora de loopback no ramo de porta 0 (era aceito), cookie órfão no keyring após remover provedor, `api_key` de arquivo importado sendo gravada em `config.json` |
 | **G3 execução gateada** | **PASS** mecânica · **BLOCKED_BY_EXTERNAL** homologação | política fail-closed e `runtime.submit` com `approved=True` continuam cobertos; execução ao vivo falha com `permission` (ACL de `~/.codex` neste host) |
 | **G4 MCP** | **PASS** | `test_mcp_server.py` (interop com ClientSession do SDK) na suíte verde; painel MCP respondeu com SDK 2.3.0 e transporte stdio |
 | **G5 orquestração** | **PASS** | handoff, revisão, consenso, DAG e workspaces verdes; na UI, Workflows validou DAG (2 ondas) e Revisões analisou findings, ambos pelo clique |
 | **G6 UX** | **PASS (DOM)** · **BLOCKED_BY_EXTERNAL** (janela nativa) | 10 superfícies navegadas no Chromium em modo navegador; 0 erros de console; caminho de erro de Workflows e Revisões conferido; caminho feliz idem. pywebview não sobe neste host |
-| **G7 distribuição** | **PASS** pacote · **BLOCKED_BY_EXTERNAL** instalador | portátil/wheel/sdist/SBOM/checksums reconstruídos no `82dcdb4`; `makensis` ausente → instalador não construído |
+| **G7 distribuição** | **PASS** pacote · **BLOCKED_BY_EXTERNAL** instalador | portátil/wheel/sdist/SBOM/checksums reconstruídos no `024970b`; `makensis` ausente → instalador não construído |
 | **G8 documentação** | **PASS** | V4-CONFORMANCE, PARITY, RELEASE_CANDIDATE, HOMOLOGATION, SKIPPED_TESTS e TROUBLESHOOTING atualizados para este HEAD |
 | **G9 GitHub** | **PASS** | commits na `feat/agent-orchestration`, PR #2 atualizado por push, CI consultado (não presumido) |
 | **G10 publicação** | **BLOCKED_BY_EXTERNAL** | PyPI 404; exige autorização do proprietário |

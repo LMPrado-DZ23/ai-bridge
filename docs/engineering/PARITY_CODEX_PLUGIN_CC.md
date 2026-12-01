@@ -52,7 +52,7 @@ A saída do agente continua sem persistência; nada de armazenamento novo nesta 
 
 ## Matriz por agente
 
-Medido em 2026-11-30 com `agent_registry.discover` no host desta sessão. Cinco colunas
+Medido em 2026-11-30 (HEAD `024970b`) com `agent_registry.discover` no host desta sessão. Cinco colunas
 **independentes**: nenhuma preenche a outra.
 
 Legenda: adaptador = implementado no runner · binário = presente no PATH ou em
