@@ -179,30 +179,45 @@ def publication_state(raiz: Path, head: str) -> dict:
             'reason': '; '.join(detalhe) or 'nenhum release e nenhuma tag latest'}
 
 
-def build(raiz: Path | None = None) -> dict:
+def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
     raiz = Path(raiz or Path.cwd())
     git = git_state(raiz)
-    artefatos = artifacts(raiz)
-    documento = sbom(raiz)
     docs = docs_cite_head(raiz, git['head'])
-    ci = ci_status(raiz, git['head'])
-    pub = publication_state(raiz, git['head'])
+    # Só no modo completo: no CI não existe release/ e nada disso é observável.
+    artefatos = artifacts(raiz) if not ci_mode else {'ok': False, 'files': {}}
+    documento = sbom(raiz) if not ci_mode else {'ok': False, 'components': 0}
+    estado_ci = ci_status(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN'}
+    pub = publication_state(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN',
+                                                                   'reason': ''}
 
-    itens = [
-        {'id': 'branch', 'state': 'PASS' if git['branch'] == 'feat/agent-orchestration' else 'FAIL',
-         'detail': git['branch']},
-        {'id': 'tree_clean', 'state': 'FAIL' if git['dirty'] else 'PASS',
-         'detail': 'há alterações pendentes' if git['dirty'] else 'limpo'},
+    # No modo CI entram só os itens que o runner consegue provar: artefatos não são
+    # construídos lá e a publicação é conferida na máquina do release.
+    itens = []
+    if not ci_mode:
+        itens += [
+            {'id': 'branch',
+             'state': 'PASS' if git['branch'] == 'feat/agent-orchestration' else 'FAIL',
+             'detail': git['branch']},
+            {'id': 'tree_clean', 'state': 'FAIL' if git['dirty'] else 'PASS',
+             'detail': 'há alterações pendentes' if git['dirty'] else 'limpo'},
+        ]
+    itens += [
         {'id': 'no_tag_at_head', 'state': 'PASS' if not git['tags_at_head'] else 'FAIL',
          'detail': ', '.join(git['tags_at_head']) or 'nenhuma tag no HEAD'},
-        {'id': 'artifacts_hashes', 'state': 'PASS' if artefatos['ok'] else 'FAIL',
-         'detail': f"{len(artefatos['files'])} arquivo(s) conferido(s)"},
-        {'id': 'sbom', 'state': 'PASS' if documento.get('ok') else 'FAIL',
-         'detail': f"{documento.get('components', 0)} componente(s)"},
         {'id': 'docs_cite_head', 'state': 'PASS' if docs['ok'] else 'FAIL',
          'detail': 'todos citam o HEAD' if docs['ok'] else str(docs['missing'])},
-        {'id': 'ci_green', 'state': ci['state'], 'detail': ci.get('conclusion') or ci.get('reason', '')},
-        {'id': 'not_published', 'state': pub['state'], 'detail': pub['reason']},
+    ]
+    if not ci_mode:
+        itens += [
+            {'id': 'artifacts_hashes', 'state': 'PASS' if artefatos['ok'] else 'FAIL',
+             'detail': f"{len(artefatos['files'])} arquivo(s) conferido(s)"},
+            {'id': 'sbom', 'state': 'PASS' if documento.get('ok') else 'FAIL',
+             'detail': f"{documento.get('components', 0)} componente(s)"},
+            {'id': 'ci_green', 'state': estado_ci['state'],
+             'detail': estado_ci.get('conclusion') or estado_ci.get('reason', '')},
+            {'id': 'not_published', 'state': pub['state'], 'detail': pub['reason']},
+        ]
+    itens += [
         # Itens que o repositório não pode provar sozinho:
         {'id': 'pytest_local', 'state': 'NOT_RUN',
          'detail': 'rodar: python -m pytest tests -q -rs'},
@@ -223,7 +238,7 @@ def build(raiz: Path | None = None) -> dict:
         contagem[item['state']] = contagem.get(item['state'], 0) + 1
 
     return {'ok': True, 'schema': SCHEMA, 'head': git['head'], 'branch': git['branch'],
-            'items': itens, 'counts': contagem,
+            'ci_mode': ci_mode, 'items': itens, 'counts': contagem,
             'ready_to_publish': False,
             'reason': 'itens em NOT_RUN/BLOCKED_BY_EXTERNAL impedem release estável'}
 
@@ -242,7 +257,7 @@ def as_lines(payload: dict) -> list[str]:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    payload = build()
+    payload = build(ci_mode='--ci' in argv)
     if '--json' in argv:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:

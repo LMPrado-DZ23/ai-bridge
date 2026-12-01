@@ -301,6 +301,9 @@ chamado de autenticado ou homologado.
 ## R7 — release estável: checklist verificável (2026-12-01)
 
 Comando: `.\\.venv\\Scripts\\python.exe scripts\\release_check.py` (ou `--json`).
+No CI roda `scripts/release_check.py --ci` a cada push/PR, como passo **bloqueante**: ele
+confere a única coisa que o runner pode provar (tag no HEAD e documentos citando o build),
+e foi assim que a deriva de documentação passou a ser pega automaticamente.
 O script **mede** repositório, artefatos e publicação; item que depende do proprietário
 nunca vira PASS. Build dos artefatos: `772ccbb`.
 

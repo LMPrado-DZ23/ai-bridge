@@ -54,6 +54,12 @@ jobs:
       # Informational: the repository was never ruff-formatted (41 of 43 files on
       # main). Reported, not enforced, so the gate stays honest instead of
       # reformatting the tree on every run.
+      # O checklist de release tem de ser verificado pelo CI, não pela memória de
+      # quem publica: pega deriva entre o SHA do build citado nos documentos e o
+      # RELEASE_CANDIDATE. O modo --ci só inclui o que o runner consegue provar.
+      - name: Release checklist (repo-local, blocking)
+        run: python scripts/release_check.py --ci
+
       - name: Format check (informational, pre-existing debt)
         run: ruff format --check ai_bridge/ tests/
         continue-on-error: true

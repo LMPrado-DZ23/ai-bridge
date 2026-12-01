@@ -119,3 +119,34 @@ def test_report_never_says_ready(monkeypatch, raiz):
     assert any(item['id'] == 'release_authorization' for item in payload['items'])
     linhas = rc.as_lines(payload)
     assert any('pronto para publicar: não' in linha for linha in linhas)
+
+
+def test_ci_mode_only_checks_what_the_runner_can_prove(monkeypatch, raiz):
+    monkeypatch.setattr(rc, 'git_state', lambda r: {'branch': 'feat/agent-orchestration',
+                                                    'head': 'abc1234', 'dirty': False,
+                                                    'tags_at_head': []})
+    monkeypatch.setattr(rc, 'docs_cite_head', lambda r, h: {'ok': True, 'missing': []})
+    monkeypatch.setattr(rc, 'artifacts',
+                        lambda r: (_ for _ in ()).throw(AssertionError('não deve rodar no CI')))
+    monkeypatch.setattr(rc, 'sbom',
+                        lambda r: (_ for _ in ()).throw(AssertionError('não deve rodar no CI')))
+
+    payload = rc.build(raiz, ci_mode=True)
+    ids = [item['id'] for item in payload['items']]
+    assert 'artifacts_hashes' not in ids
+    assert 'sbom' not in ids
+    assert 'ci_green' not in ids
+    assert 'docs_cite_head' in ids
+    assert payload['ci_mode'] is True
+
+
+def test_ci_mode_fails_on_documentation_drift(monkeypatch, raiz):
+    monkeypatch.setattr(rc, 'git_state', lambda r: {'branch': 'feat/agent-orchestration',
+                                                    'head': 'abc1234', 'dirty': False,
+                                                    'tags_at_head': ['v9']})
+    monkeypatch.setattr(rc, 'docs_cite_head',
+                        lambda r, h: {'ok': False, 'missing': [{'file': 'x', 'reason': 'y'}]})
+    payload = rc.build(raiz, ci_mode=True)
+    falhas = {item['id'] for item in payload['items'] if item['state'] == 'FAIL'}
+    assert falhas == {'docs_cite_head', 'no_tag_at_head'}
+    assert rc.main(['--ci']) in (0, 1)
