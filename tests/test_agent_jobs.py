@@ -27,3 +27,44 @@ def test_runner_is_not_called_without_a_payload(tmp_path):
     sup.run_once()
     assert store.get(job)["state"] == "failed"
     assert called == []
+
+
+def test_same_idempotency_key_returns_the_same_job_even_under_race(tmp_path, monkeypatch):
+    """Duas criações com a mesma chave devolvem o MESMO job, sem estourar IntegrityError."""
+    import sqlite3
+
+    from ai_bridge import agent_jobs
+
+    store = agent_jobs.JobStore(str(tmp_path / 'jobs.db'))
+    primeiro = store.create('codex', idempotency_key='chave-1')
+    assert store.create('codex', idempotency_key='chave-1') == primeiro
+
+    # Corrida: o SELECT inicial não acha nada (outra thread gravou no meio) e o INSERT
+    # viola o índice único. Tem de devolver o job existente, não levantar.
+    criado = store.create('claude', idempotency_key='chave-2')
+    original = store.connect
+
+    class ConexaoQueFalhaNoInsert:
+        def __init__(self, real):
+            self._real = real
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self._real.close()
+
+        def execute(self, sql, *params):
+            if sql.strip().startswith('INSERT INTO jobs'):
+                raise sqlite3.IntegrityError('UNIQUE constraint failed')
+            return self._real.execute(sql, *params)
+
+        def close(self):
+            self._real.close()
+
+        def commit(self):
+            self._real.commit()
+
+    monkeypatch.setattr(store, 'connect',
+                        lambda: ConexaoQueFalhaNoInsert(original()))
+    assert store.create('claude', idempotency_key='chave-2') == criado

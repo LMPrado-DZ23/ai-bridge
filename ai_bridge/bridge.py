@@ -429,7 +429,7 @@ class Bridge:
         """Eventos persistidos (sem prompts/credenciais)."""
         events = eventlog.read_recent(int(limit or 200))
         state = eventlog.status()
-        return {'ok': True, 'events': events, 'dir': str(eventlog.LOG_DIR),
+        return {'ok': True, 'events': events, 'dir': str(eventlog.log_dir()),
                 'count': len(events), 'writable': state.get('writable', True),
                 'write_error': state.get('error', '')}
 

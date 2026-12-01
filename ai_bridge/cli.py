@@ -248,6 +248,43 @@ def cmd_jobs_submit(args) -> int:
     _emit(resultado, args.json, [f"job submetido: {resultado.get('job') or resultado}"] )
     return EXIT_OK
 
+
+def cmd_jobs_resume(args) -> int:
+    """Reenvia uma tarefa travada como NOVA execução, com o contexto do chamador.
+
+    O AI Bridge não persiste prompt nem saída (política de privacidade), então não existe
+    como reconstruir o pedido original: `--prompt` é obrigatório e o resultado é um job
+    novo. Isso é "nova execução a partir de contexto anterior", nunca retomada nativa.
+    """
+    from . import runtime
+
+    anterior = _get_job(args.id)
+    if anterior is None:
+        _emit({'ok': False, 'error': 'job não encontrado', 'id': args.id},
+              args.json, [f"job não encontrado: {args.id}"])
+        return EXIT_NOT_FOUND
+    agente = args.agent or anterior['agent']
+    resultado = runtime.submit(agente, args.mode, args.workspace or str(Path.cwd()),
+                               args.prompt, approved=bool(args.approve),
+                               timeout=args.timeout or None,
+                               max_output=args.max_output or None)
+    payload = {'ok': resultado.get('ok') is True, 'previous_job': args.id,
+               'agent': agente, 'kind': 'rerun',
+               'note': ('nova execução com o contexto que você passou; '
+                        'prompt e saída do job anterior não são persistidos'),
+               'result': resultado}
+    if resultado.get('blocked'):
+        _emit(payload, args.json,
+              [f"bloqueado: {resultado.get('reason', '')}"])
+        return EXIT_BLOCKED
+    if resultado.get('ok') is not True:
+        _emit(payload, args.json, [f"falhou: {resultado.get('error', resultado)}"])
+        return EXIT_ERROR
+    _emit(payload, args.json,
+          [f"nova execução: {resultado.get('job') or resultado}",
+           f"(job anterior {args.id}; não é retomada nativa do agente)"])
+    return EXIT_OK
+
 def cmd_jobs_status(args) -> int:
     job = _get_job(args.id)
     if job is None:
@@ -573,6 +610,20 @@ def build_parser() -> argparse.ArgumentParser:
                              help='aprovação humana explícita para este pedido')
     jobs_submit.add_argument('--json', action='store_true')
     jobs_submit.set_defaults(func=cmd_jobs_submit)
+
+    jobs_resume = jobs_sub.add_parser(
+        'resume', help='reenvia a tarefa travada como nova execução, com contexto seu')
+    jobs_resume.add_argument('id')
+    jobs_resume.add_argument('--prompt', required=True,
+                             help='contexto/pedido a reenviar (o antigo não é persistido)')
+    jobs_resume.add_argument('--agent', default=None)
+    jobs_resume.add_argument('--mode', default='delegate')
+    jobs_resume.add_argument('--workspace', default=None)
+    jobs_resume.add_argument('--timeout', type=int, default=0)
+    jobs_resume.add_argument('--max-output', type=int, default=0, dest='max_output')
+    jobs_resume.add_argument('--approve', action='store_true')
+    jobs_resume.add_argument('--json', action='store_true')
+    jobs_resume.set_defaults(func=cmd_jobs_resume)
 
     for name, func, help_text in (
             ('status', cmd_jobs_status, 'estado de um job'),

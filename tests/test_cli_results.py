@@ -82,3 +82,12 @@ def test_doctor_quiet_flag_is_documented():
     saida = subprocess.run([sys.executable, '-m', 'ai_bridge.cli', 'doctor', '--help'],
                            capture_output=True, text=True, timeout=120)
     assert '--quiet' in (saida.stdout + saida.stderr)
+
+
+def test_jobs_resume_requires_the_job_and_a_prompt(ambiente, capsys):
+    """`rescue` aponta para cá: sem prompt não há como reenviar (nada é persistido)."""
+    from ai_bridge import cli
+
+    assert cli.main(['jobs', 'resume', 'nao-existe', '--prompt', 'contexto']) == cli.EXIT_NOT_FOUND
+    saida = capsys.readouterr().out
+    assert 'não encontrado' in saida

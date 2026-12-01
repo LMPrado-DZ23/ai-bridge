@@ -215,3 +215,17 @@ def test_jobs_submit_requires_policy(monkeypatch, tmp_path, capsys):
     assert codigo == cli.EXIT_BLOCKED
     saida = capsys.readouterr().out
     assert 'bloqueado' in saida or 'política' in saida
+
+
+def test_uninstall_preserves_files_the_user_added(destino):
+    """`rmtree` apagaria o comando que o usuário criou; a remoção é cirúrgica."""
+    cp.install(destino)
+    meu = destino / 'commands' / 'meu-review.md'
+    meu.write_text('---\ndescription: meu\n---\n', encoding='utf-8')
+
+    resultado = cp.uninstall(destino)
+    assert resultado['ok'] is True
+    assert meu.exists()                                  # o arquivo do usuário fica
+    assert 'meu-review.md' in ' '.join(resultado['preserved_files'])
+    assert not (destino / 'commands' / 'review.md').exists()   # o nosso sai
+    assert not (destino / '.claude-plugin').exists()

@@ -5,7 +5,7 @@ from ai_bridge import eventlog, proxy
 
 
 def _setup(tmp_path, monkeypatch, max_bytes=400):
-    monkeypatch.setattr(eventlog, 'LOG_DIR', tmp_path / 'logs')
+    monkeypatch.setenv(eventlog.EVENTLOG_DIR_ENV, str(tmp_path / 'logs'))
     monkeypatch.setattr(eventlog, 'MAX_BYTES', max_bytes)
     eventlog.clear()
 

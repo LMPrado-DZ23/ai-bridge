@@ -100,13 +100,26 @@ class JobStore:
                 if row is not None:
                     return str(row[0])
         job = uuid.uuid4().hex
-        with closing(self.connect()) as db, db:
-            db.execute(
-                "INSERT INTO jobs(id,agent,state,updated_epoch,idempotency_key) "
-                "VALUES(?,?,'queued',?,?)",
-                (job, agent, time.time(),
-                 str(idempotency_key) if idempotency_key is not None else None))
-        return job
+        try:
+            with closing(self.connect()) as db, db:
+                db.execute(
+                    "INSERT INTO jobs(id,agent,state,updated_epoch,idempotency_key) "
+                    "VALUES(?,?,'queued',?,?)",
+                    (job, agent, time.time(),
+                     str(idempotency_key) if idempotency_key is not None else None))
+            return job
+        except sqlite3.IntegrityError:
+            # Corrida: duas submissões com a mesma chave passaram pelo SELECT vazio e a
+            # segunda viola o índice único. A promessa é "mesma chave, mesmo job" — então
+            # devolvemos o job que a outra gravou em vez de estourar.
+            if idempotency_key is None:
+                raise
+            with closing(self.connect()) as db:
+                row = db.execute("SELECT id FROM jobs WHERE idempotency_key=?",
+                                 (str(idempotency_key),)).fetchone()
+            if row is None:
+                raise
+            return str(row[0])
 
     def get(self, job):
         with closing(self.connect()) as db:

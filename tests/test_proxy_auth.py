@@ -285,3 +285,26 @@ def test_touch_does_not_rewrite_the_store_on_every_request(tmp_path, monkeypatch
 
     assert len(escritas) == 1                    # só a primeira marca
     assert escritas[0].get('reapply_acl') is False
+
+
+def test_rejections_are_audited_without_the_secret(tmp_path, monkeypatch):
+    """R1 pedia auditoria sanitizada; agora ela existe e não vaza o token."""
+    from ai_bridge import eventlog, proxy_auth
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    monkeypatch.setenv(eventlog.EVENTLOG_DIR_ENV, str(tmp_path / 'logs'))
+    criado = proxy_auth.create('auditado', scopes=['inference'])
+
+    for cabecalho, rota in (({'X-Bridge-Token': 'ab_errado'}, '/v1/messages'),
+                            ({'X-Bridge-Token': criado['secret']}, '/v1/results')):
+        try:
+            proxy_auth.authenticate(cabecalho, rota)
+        except proxy_auth.AuthError:
+            pass
+
+    eventos = [item for item in eventlog.read_recent(50) if item.get('kind') == 'proxy_auth']
+    motivos = {item.get('reason') for item in eventos}
+    assert {'invalid', 'insufficient_scope'} <= motivos
+    nomes = {item.get('token_name') for item in eventos}
+    assert 'auditado' in nomes
+    assert all(criado['secret'] not in str(item) for item in eventos)

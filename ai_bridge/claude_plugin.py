@@ -20,7 +20,6 @@ sem esses limites ele não roda.
 from __future__ import annotations
 
 import json
-import shutil
 import time
 from pathlib import Path
 
@@ -67,8 +66,11 @@ COMMANDS: dict[str, dict] = {
         'cli': 'consensus check {args}',
     },
     'rescue': {
-        'description': 'Retoma uma tarefa travada com o contexto do job anterior.',
-        'cli': 'jobs status {args}',
+        # Não é retomada nativa: prompt e saída não são persistidos, então o contexto
+        # precisa ser reenviado por quem chama.
+        'description': ('Reenvia uma tarefa travada como nova execução, com o contexto que '
+                        'você passar (não é retomada nativa do agente).'),
+        'cli': 'jobs resume {args}',
     },
     'transfer': {
         'description': 'Exporta handoff portátil para outro agente continuar.',
@@ -242,7 +244,49 @@ def uninstall(dest: Path | None = None) -> dict:
                 'error': f'{destino} não é um plugin do AI Bridge (sem manifesto válido)'}
     if dados.get('name') != PLUGIN_NAME:
         return {'ok': False, 'error': f"plugin {dados.get('name')!r} não é o AI Bridge"}
-    shutil.rmtree(destino)
+
+    # Remoção cirúrgica: `rmtree` apagaria também arquivos que o usuário criou dentro do
+    # plugin. Só sai o que o próprio AI Bridge gera, e cada arquivo de comando só sai se o
+    # conteúdo ainda for o gerado (comparação com o que build() produziria).
+    removidos: list[str] = []
+    preservados: list[str] = []
+    executavel = 'ai-bridge'
+    esperado = {nome: command_text(spec['description'], spec['cli'], executavel)
+                for nome, spec in COMMANDS.items()}
+    pasta_comandos = destino / 'commands'
+    if pasta_comandos.is_dir():
+        for arquivo in sorted(pasta_comandos.glob('*.md')):
+            nosso = esperado.get(arquivo.stem)
+            try:
+                atual = arquivo.read_text(encoding='utf-8')
+            except OSError:
+                atual = ''
+            if nosso is not None and atual.strip() == nosso.strip():
+                arquivo.unlink()
+                removidos.append(str(arquivo.relative_to(destino)))
+            else:
+                preservados.append(str(arquivo.relative_to(destino)))
+    for relativo in ('.claude-plugin/plugin.json', '.claude-plugin/marketplace.json',
+                     '.claude-plugin/icon.png', '.mcp.json', 'hooks/hooks.json',
+                     'README.md'):
+        alvo = destino / relativo
+        if alvo.is_file():
+            alvo.unlink()
+            removidos.append(relativo)
+    for pasta in ('hooks', '.claude-plugin', 'commands'):
+        caminho = destino / pasta
+        if caminho.is_dir() and not any(caminho.iterdir()):
+            caminho.rmdir()
+    if preservados:
+        return {'ok': True, 'removed': True, 'path': str(destino), 'removed_files': removidos,
+                'preserved_files': preservados,
+                'reason': 'arquivos do usuário preservados: ' + ', '.join(preservados)}
+    try:
+        destino.rmdir()
+    except OSError:
+        pass
+    # Caso comum mantém o contrato enxuto; o detalhe só aparece quando algo do usuário
+    # foi preservado (é a informação que importa).
     return {'ok': True, 'removed': True, 'path': str(destino)}
 
 

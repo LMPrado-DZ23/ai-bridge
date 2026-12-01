@@ -16,7 +16,9 @@ def _isolated_config(tmp_path, monkeypatch):
     monkeypatch.setattr(config, '_delete_key', lambda *args, **kwargs: None)
     monkeypatch.setattr(config, '_get_key', lambda *args, **kwargs: '')
     # The proxy appends request events; keep them out of the real user log.
-    monkeypatch.setattr(eventlog, 'LOG_DIR', tmp_path / 'logs')
+    # A pasta do log passou a ser resolvida em log_dir() (env > config), então o
+    # isolamento é por variável de ambiente, não por atributo de módulo.
+    monkeypatch.setenv(eventlog.EVENTLOG_DIR_ENV, str(tmp_path / 'logs'))
     # Política de execução: sem isto a suíte lê o execution-policy.json REAL do
     # usuário e 9 testes que esperam execução desligada falham (aconteceu quando
     # uma política foi criada de verdade na máquina).

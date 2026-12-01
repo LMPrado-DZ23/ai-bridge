@@ -264,7 +264,7 @@ def save(job_id: str, agent: str, content: str, consent: bool,
     from . import context_exchange
 
     limpo = context_exchange.redact(content)
-    redigido = limpo != content
+    mudou = limpo != content
     dados = limpo.encode('utf-8')
     limite_item = int(conf['max_item_bytes'])
     if len(dados) > limite_item:
@@ -289,7 +289,10 @@ def save(job_id: str, agent: str, content: str, consent: bool,
         'expires_at': agora + dias * 86400 if dias > 0 else None,
         'bytes': len(dados),
         'sha256': hashlib.sha256(dados).hexdigest(),
-        'redacted': redigido,
+        'redacted': mudou,      # nome histórico: significa 'o texto MUDOU na redação'
+        'redaction_changed': mudou,   # nome honesto, para quem for ler daqui pra frente
+        'redaction_note': ('redação é barreira por padrão conhecido, não garantia: '
+                           "'redacted': False não prova ausência de segredo"),
         'encrypted': bool(conf.get('encrypt', True)),
     }
     blob = _encrypt(limpo)

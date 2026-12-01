@@ -1,8 +1,9 @@
 # Product Completion — R1 a R7
 
-Roadmap escrito em 2026-11-30, verificado no HEAD `fd28842`.
-**Nada implementado nesta sessão**: todas as fases seguem não iniciadas. Cada fase tem só quatro linhas:
-estado, aceite, teste e dependência. Todas começam em **não iniciada**.
+Roadmap escrito em 2026-11-30; **estado abaixo remedido no HEAD `0fba1d7`**. O texto original
+dizia "nada implementado nesta sessão", o que deixou de ser verdade quando R1–R6 começaram a
+ser entregues: leia o estado de cada fase, não este parágrafo de abertura. Cada fase traz
+estado, aceite, teste e dependência.
 
 Regra que vale para o documento inteiro: enquanto R1–R6 não estiverem aceitos (ou com
 bloqueio externo escrito), o produto **não** pode ser declarado concluído.

@@ -228,6 +228,22 @@ def _rate_limit(token_id: str) -> None:
         _RATE[token_id] = janela
 
 
+def _audit(reason: str, token_name: str = '', extra: dict | None = None) -> None:
+    """Registra rejeição/uso no eventlog: nome do token e motivo, nunca o segredo."""
+    from . import eventlog
+
+    registro = {'kind': 'proxy_auth', 'reason': reason,
+                'token_name': token_name or '-'}
+    if extra:
+        registro.update({chave: valor for chave, valor in extra.items()
+                         if chave not in ('token', 'secret', 'authorization',
+                                          'token_name')})
+    try:
+        eventlog.append(registro)
+    except Exception:      # noqa: BLE001 - auditoria não pode derrubar autenticação
+        pass
+
+
 def _check_nonce(headers) -> None:
     nonce = (headers.get('X-Bridge-Nonce') or '').strip()
     if not nonce:
@@ -260,14 +276,18 @@ def authenticate(headers, path: str) -> dict | None:
                         'X-Bridge-Token, Authorization: Bearer ou x-api-key')
     record = _find_by_secret(token)
     if record is None:
+        _audit('invalid')
         raise AuthError('invalid', 'credencial inválida')
     if record.get('revoked_at'):
+        _audit('revoked', record.get('name', ''))
         raise AuthError('revoked', 'credencial revogada')
     expires = record.get('expires_at')
     if expires and float(expires) <= time.time():
+        _audit('expired', record.get('name', ''))
         raise AuthError('expired', 'credencial expirada')
     necessario = scope_for_path(path)
     if necessario not in (record.get('scopes') or []):
+        _audit('insufficient_scope', record.get('name', ''), {'scope': necessario})
         raise AuthError('insufficient_scope',
                         f'credencial sem escopo {necessario!r}', status=403)
     _rate_limit(record['id'])
