@@ -34,8 +34,9 @@ NONCE_TTL_SECONDS = 300.0
 SCHEMA = 'ai_bridge.auth/v1'
 
 # Escopos por rota: o que o cliente pode fazer com aquele token.
-SCOPES = ('inference', 'models:read', 'admin')
+SCOPES = ('inference', 'models:read', 'results:read', 'admin')
 ROUTE_SCOPES = {
+    '/v1/results': 'results:read',
     '/v1/messages': 'inference',
     '/v1/chat/completions': 'inference',
     '/v1/responses': 'inference',

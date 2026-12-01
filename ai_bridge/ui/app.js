@@ -825,6 +825,95 @@ async function createPolicyFromForm() {
   }
 }
 
+
+// ── R2: resultados guardados ─────────────────────────────────────────────────
+
+let _resultSelecionado = '';
+
+async function renderResultsCard() {
+  const resumo = document.getElementById('results-summary');
+  const lista = document.getElementById('results-list');
+  const toggle = document.getElementById('results-enabled');
+  if (!resumo || !lista || !toggle) return;
+  const estado = await api('results_status');
+  if (!estado || estado.ok !== true) {
+    resumo.textContent = 'Não foi possível ler os resultados: ' + ((estado && estado.error) || 'erro');
+    return;
+  }
+  toggle.checked = estado.enabled === true;
+  const itens = estado.items || [];
+  resumo.textContent = estado.enabled
+    ? `${itens.length} resultado(s) · ${estado.counts.bytes} bytes · ` +
+      `retenção ${estado.settings.retention_days} dias · ${estado.counts.redacted} com redação`
+    : 'Desligado: nada é gravado. Ligar exige seu consentimento e vale por job.';
+  lista.innerHTML = itens.length
+    ? itens.map(item => `<div class="ab-agent-note">
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-result-open="${escHtml(item.id)}">
+          ${escHtml(item.agent)} · ${item.bytes} bytes · ${new Date(item.created_at * 1000).toLocaleString('pt-BR')}
+        </button>
+        job ${escHtml(String(item.job_id).slice(0, 12))}${item.redacted ? ' · redigido' : ''}
+      </div>`).join('')
+    : '<div class="ab-hint">Nenhum resultado guardado.</div>';
+  lista.querySelectorAll('[data-result-open]').forEach(btn => {
+    btn.addEventListener('click', () => abrirResultado(btn.dataset.resultOpen));
+  });
+}
+
+async function abrirResultado(id) {
+  const saida = document.getElementById('results-content');
+  const acoes = document.getElementById('results-actions');
+  const res = await api('results_read', id);
+  if (!saida) return;
+  if (!res || res.ok !== true) {
+    saida.hidden = false;
+    saida.textContent = (res && res.error) || 'Não foi possível ler o resultado.';
+    if (acoes) acoes.hidden = true;
+    return;
+  }
+  _resultSelecionado = id;
+  saida.hidden = false;
+  saida.textContent = res.content;
+  if (acoes) acoes.hidden = false;
+}
+
+function wireResultsCard() {
+  document.getElementById('results-enabled')?.addEventListener('change', async (event) => {
+    const res = await api('results_set_enabled', event.target.checked);
+    if (!res || res.ok !== true) {
+      toast((res && res.error) || 'Não foi possível alterar o armazenamento.', 'error');
+    } else {
+      toast(res.enabled ? 'Armazenamento de resultados ligado.' : 'Armazenamento desligado.', 'success');
+    }
+    await renderResultsCard();
+  });
+  document.getElementById('btn-results-delete')?.addEventListener('click', async () => {
+    if (!_resultSelecionado) return;
+    const res = await api('results_delete', _resultSelecionado);
+    if (res && res.ok) {
+      toast('Resultado excluído.', 'success');
+      _resultSelecionado = '';
+      const saida = document.getElementById('results-content');
+      if (saida) { saida.hidden = true; saida.textContent = ''; }
+      const acoes = document.getElementById('results-actions');
+      if (acoes) acoes.hidden = true;
+    } else {
+      toast((res && res.error) || 'Não foi possível excluir.', 'error');
+    }
+    await renderResultsCard();
+  });
+  document.getElementById('btn-results-export')?.addEventListener('click', async () => {
+    if (!_resultSelecionado) return;
+    const res = await api('results_export', _resultSelecionado);
+    if (res && res.ok) {
+      const saida = document.getElementById('results-content');
+      if (saida) { saida.hidden = false; saida.textContent = JSON.stringify(res.export, null, 2); }
+      toast('Exportação com redação aplicada.', 'success');
+    } else {
+      toast((res && res.error) || 'Não foi possível exportar.', 'error');
+    }
+  });
+}
+
 async function renderJobs() {
   await applyExecutionPolicy();
   stopJobsRefresh();
@@ -904,6 +993,7 @@ async function renderJobs() {
       renderJobs();
     });
   });
+  await renderResultsCard();
 }
 
 async function renderRunPreview() {
@@ -2054,6 +2144,7 @@ async function boot() {
   }
   wireControls();
   wireAuthCard();
+  wireResultsCard();
   _bootInFlight = true;
   try {
     await refresh();

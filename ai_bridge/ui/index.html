@@ -283,6 +283,23 @@
           <div id="jobs-summary" class="ab-stat-row"></div>
           <div id="jobs-list" class="ab-provider-list" aria-live="polite" aria-busy="false"></div>
 
+          <div class="ab-card" id="results-card">
+            <div class="ab-row" style="justify-content: space-between; align-items: center;">
+              <h2 class="ab-label">Resultados guardados (R2)</h2>
+              <label class="ab-check">
+                <input id="results-enabled" type="checkbox" />
+                Guardar resultados
+              </label>
+            </div>
+            <p class="ab-hint" id="results-summary">Persistir resultado é opcional e desligado por padrão.</p>
+            <div id="results-list" class="ab-provider-list" aria-live="polite"></div>
+            <pre id="results-content" class="ab-output" hidden></pre>
+            <div class="ab-row" id="results-actions" hidden>
+              <button id="btn-results-export" class="ab-btn ab-btn--ghost ab-btn--sm" type="button">Exportar</button>
+              <button id="btn-results-delete" class="ab-btn ab-btn--ghost ab-btn--sm" type="button">Excluir</button>
+            </div>
+          </div>
+
           <div id="policy-card" class="ab-card" hidden>
     <h2 class="ab-label" id="policy-title">Habilitar execução</h2>
     <p class="ab-hint" id="policy-desc">Executar exige uma política criada por você: quais agentes,

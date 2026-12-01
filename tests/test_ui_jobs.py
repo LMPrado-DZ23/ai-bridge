@@ -406,3 +406,14 @@ def test_settings_exposes_proxy_tokens_without_secret():
     assert 'não será mostrado de novo' in JS
     html = (ROOT / 'ai_bridge' / 'ui' / 'index.html').read_text(encoding='utf-8')
     assert 'id="auth-card"' in html
+
+
+def test_jobs_screen_exposes_optional_results_without_autoloading():
+    """R2: cartão de resultados só aparece com consentimento; nada de gravar sozinho."""
+    assert 'renderResultsCard' in JS
+    assert 'results_set_enabled' in JS
+    assert 'results_read' in JS
+    html = (ROOT / 'ai_bridge' / 'ui' / 'index.html').read_text(encoding='utf-8')
+    assert 'id="results-card"' in html
+    assert 'id="results-enabled"' in html
+    assert 'Desligado: nada é gravado' in JS

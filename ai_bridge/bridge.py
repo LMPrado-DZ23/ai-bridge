@@ -1502,6 +1502,69 @@ class Bridge:
             pass
         return {'ok': True, 'path': str(target), 'summary': cx.summary(payload)}
 
+    # ── R2: resultados opcionais ────────────────────────────────────────────
+    def results_status(self) -> dict:
+        from . import task_results
+
+        try:
+            return task_results.status()
+        except Exception as exc:      # noqa: BLE001 - a UI mostra o motivo
+            return {'ok': False, 'error': f'falha ao ler os resultados: {exc}'}
+
+    def results_list(self) -> dict:
+        from . import task_results
+
+        try:
+            itens = task_results.listing()
+        except Exception as exc:      # noqa: BLE001
+            return {'ok': False, 'error': f'falha ao listar: {exc}'}
+        return {'ok': True, 'count': len(itens), 'items': itens}
+
+    def results_read(self, result_id: str) -> dict:
+        from . import task_results
+
+        try:
+            return {'ok': True, **task_results.read(result_id)}
+        except task_results.NotFound:
+            return {'ok': False, 'error': f'resultado não encontrado: {result_id}'}
+        except task_results.ResultsError as exc:
+            return {'ok': False, 'error': str(exc), 'reason': exc.reason}
+
+    def results_delete(self, result_id: str = '', older_than: int = None,
+                       everything: bool = False) -> dict:
+        from . import task_results
+
+        try:
+            if everything or older_than is not None:
+                quantos = task_results.delete_batch(older_than_days=older_than,
+                                                    everything=everything)
+                return {'ok': True, 'deleted': quantos}
+            if not result_id:
+                return {'ok': False, 'error': 'informe um id, older_than ou everything'}
+            apagado = task_results.delete(result_id)
+            return {'ok': apagado, 'deleted': 1 if apagado else 0}
+        except task_results.ResultsError as exc:
+            return {'ok': False, 'error': str(exc), 'reason': exc.reason}
+
+    def results_export(self, result_id: str) -> dict:
+        from . import task_results
+
+        try:
+            return {'ok': True, 'export': task_results.export(result_id)}
+        except task_results.NotFound:
+            return {'ok': False, 'error': f'resultado não encontrado: {result_id}'}
+        except task_results.ResultsError as exc:
+            return {'ok': False, 'error': str(exc), 'reason': exc.reason}
+
+    def results_set_enabled(self, enabled: bool) -> dict:
+        from . import task_results
+
+        try:
+            task_results.set_enabled(bool(enabled))
+        except task_results.ResultsError as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, 'enabled': task_results.enabled()}
+
     def auth_status(self) -> dict:
         """Estado dos tokens de acesso ao proxy (R1). Nunca devolve segredo."""
         from . import proxy_auth

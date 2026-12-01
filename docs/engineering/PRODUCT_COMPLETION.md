@@ -27,7 +27,10 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 - **Estado:** **em andamento** — núcleo implementado (ADR-0002): consentimento duplo,
   redação, AES-GCM em repouso, retenção, cota, exclusão individual/lote, exportação e
-  CLI `results`. Falta a tela, as ferramentas MCP de leitura e a retomada de sessão.
+  CLI, tela (Tarefas → Resultados guardados) e ferramentas MCP
+  `bridge_results_list`/`bridge_result_get`/`bridge_result_delete` com escopo
+  `results:read`. Falta só a retomada de sessão, que depende de suporte oficial por
+  agente e está classificada NOT_RUN.
 - **Aceite:** persistir saída é opt-in por job, com consentimento explícito, retenção
   definida, redação, controle de acesso, exclusão sob pedido, cota e criptografia quando
   o conteúdo exigir; modo sem persistência continua o padrão; retomada de sessão de agente

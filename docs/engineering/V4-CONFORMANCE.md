@@ -233,10 +233,10 @@ chamado de autenticado ou homologado.
 | Retenção configurável | **PASS** | `retention_days` por config e `ttl_days` por item; purga na gravação/leitura |
 | Redação de segredos | **PASS** | `context_exchange.redact` antes de cifrar; `redacted` registrado; exportação redige de novo |
 | Limite de armazenamento | **PASS** | cota total + limite por item; cota cheia recusa (`quota`) |
-| Controle de acesso | **PARCIAL** | CLI como usuário do SO; escopo `results:read` previsto para API/MCP — ainda não ligado |
+| Controle de acesso | **PASS** | CLI como usuário do SO; escopo `results:read` criado e ligado à rota `/v1/results` |
 | Exclusão individual e em lote | **PASS** | por id, `--older-than`, `--all`; sem escopo → exit 2 |
 | Criptografia quando aplicável | **PASS** | AES-GCM, chave 0600 fora do banco; texto claro não aparece no arquivo |
 | Recuperação após reinício | **PASS** | SQLite reaberto; teste relê o conteúdo após nova conexão |
 | Exportação segura | **PASS** | `export` com redação e `sha256`; CLI grava arquivo |
-| Consultável por desktop/CLI/MCP | **PARCIAL** | CLI pronta; tela e ferramentas MCP ficam para a próxima fatia |
+| Consultável por desktop/CLI/MCP | **PASS** | CLI `results`, cartão na tela Tarefas e 3 ferramentas MCP (list/get/delete) |
 | Retomada de sessão (nativa vs. supervisor vs. handoff) | **NOT_RUN** | depende de suporte oficial por agente; diferenciação documentada, não implementada |

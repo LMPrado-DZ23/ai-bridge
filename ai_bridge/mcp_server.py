@@ -41,6 +41,13 @@ TOOLS = (
      'description': 'Pede cancelamento de um job existente.'},
     {'name': 'bridge_submit_job', 'kind': 'mutate',
      'description': 'Submete um job; bloqueado enquanto a execução está desligada.'},
+    # R2: resultados opcionais. Só existem quando o usuário ligou o armazenamento.
+    {'name': 'bridge_results_list', 'kind': 'read',
+     'description': 'Lista metadados dos resultados guardados (sem conteúdo).'},
+    {'name': 'bridge_result_get', 'kind': 'read',
+     'description': 'Conteúdo de um resultado guardado, com redação aplicada.'},
+    {'name': 'bridge_result_delete', 'kind': 'mutate',
+     'description': 'Exclui um resultado guardado pelo id.'},
 )
 
 
@@ -192,6 +199,42 @@ def bridge_submit_job(agent: str, prompt: str, mode: str = 'delegate',
     return runtime.submit(agent, mode, workspace, prompt, approved=False)
 
 
+def bridge_results_list(limit: int = 20) -> dict:
+    from . import task_results
+
+    try:
+        wanted = int(limit)
+    except (TypeError, ValueError):
+        return {'ok': False, 'error': f'limite inválido: {limit!r}'}
+    if not task_results.enabled():
+        return {'ok': False, 'error': 'armazenamento de resultados está desligado',
+                'enabled': False}
+    itens = task_results.listing()[:max(1, min(wanted, 100))]
+    return {'ok': True, 'count': len(itens), 'enabled': True, 'items': itens}
+
+
+def bridge_result_get(result_id: str) -> dict:
+    from . import task_results
+
+    if not task_results.enabled():
+        return {'ok': False, 'error': 'armazenamento de resultados está desligado',
+                'enabled': False}
+    try:
+        dados = task_results.read(str(result_id))
+    except task_results.NotFound:
+        return {'ok': False, 'error': 'resultado não encontrado', 'id': str(result_id)}
+    except task_results.ResultsError as exc:
+        return {'ok': False, 'error': str(exc), 'reason': exc.reason}
+    return {'ok': True, 'result': dados}
+
+
+def bridge_result_delete(result_id: str) -> dict:
+    from . import task_results
+
+    apagado = task_results.delete(str(result_id))
+    return {'ok': apagado, 'deleted': 1 if apagado else 0}
+
+
 HANDLERS = {
     'bridge_health': bridge_health,
     'bridge_list_agents': bridge_list_agents,
@@ -201,6 +244,9 @@ HANDLERS = {
     'bridge_job_result': bridge_job_result,
     'bridge_job_cancel': bridge_job_cancel,
     'bridge_submit_job': bridge_submit_job,
+    'bridge_results_list': bridge_results_list,
+    'bridge_result_get': bridge_result_get,
+    'bridge_result_delete': bridge_result_delete,
 }
 
 

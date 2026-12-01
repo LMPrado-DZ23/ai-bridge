@@ -248,7 +248,10 @@ def test_mcp_status_lists_tools_without_executing():
     result = Bridge().get_mcp_status()
     assert result['ok'] is True
     assert result['transport'] == 'stdio'
-    assert len(result['tools']) == 8
+    # R2 acrescentou as ferramentas de resultados (list/get/delete).
+    assert len(result['tools']) == 11
+    nomes = {tool['name'] for tool in result['tools']}
+    assert {'bridge_results_list', 'bridge_result_get', 'bridge_result_delete'} <= nomes
     assert all(tool['name'].startswith('bridge_') for tool in result['tools'])
     assert {tool['kind'] for tool in result['tools']} == {'read', 'mutate'}
 

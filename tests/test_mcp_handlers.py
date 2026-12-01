@@ -82,7 +82,8 @@ def test_catalog_lists_handlers_with_kind():
     assert {tool['name'] for tool in catalog['tools']} == set(mcp_server.HANDLERS)
     kinds = {tool['kind'] for tool in catalog['tools']}
     assert kinds <= {'read', 'mutate'}
-    assert sum(1 for tool in catalog['tools'] if tool['kind'] == 'mutate') == 2
+    # 3 mutações desde o R2: submit_job, cancel e result_delete.
+    assert sum(1 for tool in catalog['tools'] if tool['kind'] == 'mutate') == 3
 
 
 def test_build_server_registers_every_catalogued_tool():
