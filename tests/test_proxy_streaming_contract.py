@@ -12,9 +12,12 @@ from ai_bridge import oauth, proxy
 
 
 @pytest.fixture
-def client():
+def client(api_token):
     proxy.app.config["TESTING"] = True
-    return proxy.app.test_client()
+    c = proxy.app.test_client()
+    # R1: credencial obrigatória no proxy.
+    c.environ_base['HTTP_X_BRIDGE_TOKEN'] = api_token
+    return c
 
 
 def _provider(protocol="openai"):

@@ -20,6 +20,7 @@ import json
 import os
 import platform
 import sys
+import time
 from pathlib import Path
 
 EXIT_OK = 0
@@ -546,6 +547,32 @@ def build_parser() -> argparse.ArgumentParser:
     wsp_rm.add_argument('--json', action='store_true')
     wsp_rm.set_defaults(func=cmd_workspaces_remove)
 
+    auth_parser = sub.add_parser('auth', help='tokens de acesso ao proxy (R1)')
+    auth_sub = auth_parser.add_subparsers(dest='auth_command', required=True)
+
+    auth_status = auth_sub.add_parser('status', help='tokens existentes e exigência')
+    auth_status.add_argument('--json', action='store_true')
+    auth_status.set_defaults(func=cmd_auth_status)
+
+    auth_create = auth_sub.add_parser('create', help='cria um token e mostra uma vez')
+    auth_create.add_argument('name')
+    auth_create.add_argument('--scope', action='append', default=[],
+                             help='inference, models:read ou admin (repetível)')
+    auth_create.add_argument('--days', type=int, default=0, help='validade em dias')
+    auth_create.add_argument('--json', action='store_true')
+    auth_create.set_defaults(func=cmd_auth_create)
+
+    auth_revoke = auth_sub.add_parser('revoke', help='revoga por nome ou id')
+    auth_revoke.add_argument('name')
+    auth_revoke.add_argument('--json', action='store_true')
+    auth_revoke.set_defaults(func=cmd_auth_revoke)
+
+    auth_rotate = auth_sub.add_parser('rotate', help='substitui o token mantendo o nome')
+    auth_rotate.add_argument('name')
+    auth_rotate.add_argument('--scope', action='append', default=[])
+    auth_rotate.add_argument('--json', action='store_true')
+    auth_rotate.set_defaults(func=cmd_auth_rotate)
+
     providers_parser = sub.add_parser('providers', help='diagnóstico de provedores')
     providers_sub = providers_parser.add_subparsers(dest='providers_command', required=True)
     providers_check = providers_sub.add_parser(
@@ -804,6 +831,76 @@ def cmd_providers_check(args) -> int:
 
     payload = {'ok': True, 'count': len(report), 'providers': report}
     _emit(payload, args.json, lines or ['nenhum provedor configurado'])
+    return EXIT_OK
+
+
+
+# ── R1: tokens de acesso ao proxy ───────────────────────────────────────────
+
+
+def cmd_auth_status(args) -> int:
+    from . import proxy_auth
+
+    estado = proxy_auth.status()
+    linhas = [
+        f"exigida: {'sim' if estado['enforced'] else 'não (nenhum token ativo)'}",
+        f"cofre: {estado['file']}",
+    ]
+    for item in estado['tokens']:
+        linhas.append(
+            f"  {item['name']:20} {item['state']:8} escopos={','.join(item['scopes'])} "
+            f"criado={time.strftime('%Y-%m-%d', time.localtime(item['created_at']))}")
+    _emit(estado, args.json, linhas)
+    return EXIT_OK
+
+
+def cmd_auth_create(args) -> int:
+    from . import proxy_auth
+
+    expira = None
+    if args.days:
+        if not 1 <= int(args.days) <= 365:
+            _emit({'ok': False, 'error': 'validade precisa estar entre 1 e 365 dias'},
+                  args.json, [])
+            return EXIT_ERROR
+        expira = time.time() + int(args.days) * 86400
+    try:
+        criado = proxy_auth.create(args.name, scopes=args.scope or None, expires_at=expira)
+    except ValueError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [])
+        return EXIT_ERROR
+    linhas = [
+        'token criado — guarde agora, não será mostrado de novo:',
+        f"  {criado['secret']}",
+        f"nome: {criado['token']['name']} · escopos: {','.join(criado['token']['scopes'])}",
+        'uso: ANTHROPIC_API_KEY / OPENAI_API_KEY / X-Bridge-Token com esse valor',
+    ]
+    if expira:
+        linhas.append('expira em ' + time.strftime('%Y-%m-%d', time.localtime(expira)))
+    _emit({'ok': True, **criado}, args.json, linhas)
+    return EXIT_OK
+
+
+def cmd_auth_revoke(args) -> int:
+    from . import proxy_auth
+
+    if not proxy_auth.revoke(args.name):
+        _emit({'ok': False, 'error': f'token não encontrado: {args.name}'}, args.json, [])
+        return EXIT_NOT_FOUND
+    _emit({'ok': True, 'revoked': args.name}, args.json, [f'revogado: {args.name}'])
+    return EXIT_OK
+
+
+def cmd_auth_rotate(args) -> int:
+    from . import proxy_auth
+
+    criado = proxy_auth.rotate(args.name, scopes=args.scope or None)
+    linhas = [
+        'token rotacionado — guarde agora:',
+        f"  {criado['secret']}",
+        f"nome: {criado['token']['name']}",
+    ]
+    _emit({'ok': True, **criado}, args.json, linhas)
     return EXIT_OK
 
 

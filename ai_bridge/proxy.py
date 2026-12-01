@@ -15,6 +15,7 @@ import httpx
 
 from . import config as cfg
 from . import oauth
+from . import proxy_auth
 from . import translate
 from . import eventlog
 
@@ -100,6 +101,17 @@ def _metrics_before():
             'message': ('origem não autorizada; requisições de navegador são recusadas '
                         f'(defina {ALLOWED_ORIGINS_ENV} para liberar)'),
             'type': 'invalid_request_error'}}), 403
+    # R1: loopback não é autorização. Todo request de inferência/modelos exige
+    # credencial de cliente do AI Bridge (nunca a credencial do provedor).
+    try:
+        g._ab_token = proxy_auth.authenticate(request.headers, request.path)
+    except proxy_auth.AuthError as exc:
+        resposta = jsonify({'error': {'message': str(exc), 'type': exc.reason}})
+        resposta.status_code = exc.status
+        resposta.headers['WWW-Authenticate'] = 'Bearer realm="ai-bridge"'
+        if exc.status == 429:
+            resposta.headers['Retry-After'] = str(int(proxy_auth.RATE_WINDOW_SECONDS))
+        return resposta
     g._ab_started = time.perf_counter()
 
 
@@ -886,6 +898,16 @@ def start() -> int:
 
     preferred = cfg.get_port()
     _port = _find_port(preferred)
+    # Instalação nova: cria o primeiro token e grava o segredo em arquivo 0600
+    # (nunca no log). Sem token, o proxy não atende — não há bypass.
+    try:
+        criado = proxy_auth.ensure_bootstrap()
+        if criado:
+            log.warning('token de acesso criado (%r); segredo em %s',
+                        criado['token']['name'],
+                        proxy_auth.tokens_file().parent / 'proxy-token.txt')
+    except Exception as exc:      # noqa: BLE001 - não impede o proxy de subir
+        log.warning('não foi possível preparar o token de acesso: %s', exc)
 
     def run():
         wz_log = logging.getLogger('werkzeug')

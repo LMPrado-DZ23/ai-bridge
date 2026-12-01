@@ -1,0 +1,321 @@
+"""Autenticação do proxy local — R1.
+
+Loopback não é autorização: qualquer processo da máquina (ou uma página aberta no
+navegador, via DNS rebinding) alcança `127.0.0.1`. Este módulo exige credencial de
+cliente e mantém as credenciais do AI Bridge separadas das credenciais dos provedores
+de inferência.
+
+Desenho:
+
+* token é gerado com `secrets.token_urlsafe` e mostrado **uma vez**;
+* o disco guarda apenas `sha256(salt + token)`, nunca o token;
+* comparação em tempo constante (`hmac.compare_digest`);
+* cada token tem nome, escopos, validade opcional, revogação e último uso;
+* rate limit por token e proteção a replay por `X-Bridge-Nonce`;
+* auditoria registra nome do token e motivo, nunca o segredo.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import threading
+import time
+from pathlib import Path
+
+TOKEN_PREFIX = 'ab_'
+TOKENS_ENV = 'AI_BRIDGE_TOKENS_FILE'
+RATE_LIMIT_ENV = 'AI_BRIDGE_RATE_LIMIT'
+DEFAULT_RATE_LIMIT = 240          # requisições por minuto por token
+RATE_WINDOW_SECONDS = 60.0
+NONCE_TTL_SECONDS = 300.0
+SCHEMA = 'ai_bridge.auth/v1'
+
+# Escopos por rota: o que o cliente pode fazer com aquele token.
+SCOPES = ('inference', 'models:read', 'admin')
+ROUTE_SCOPES = {
+    '/v1/messages': 'inference',
+    '/v1/chat/completions': 'inference',
+    '/v1/responses': 'inference',
+    '/v1/models': 'models:read',
+    '/v1/codex-models': 'models:read',
+}
+# Rotas que respondem sem token: sonda de saúde e callback OAuth (usa `state` próprio).
+OPEN_PATHS = ('/health', '/oauth/callback')
+
+_LOCK = threading.Lock()
+_RATE: dict[str, list[float]] = {}
+_NONCES: dict[str, float] = {}
+
+
+class AuthError(RuntimeError):
+    """Falha de autenticação com motivo estável (para o 401/429)."""
+
+    def __init__(self, reason: str, message: str, status: int = 401):
+        super().__init__(message)
+        self.reason = reason
+        self.status = status
+
+
+def tokens_file() -> Path:
+    override = os.environ.get(TOKENS_ENV)
+    if override:
+        return Path(override)
+    from . import config
+
+    return config.CONFIG_DIR / 'proxy-tokens.json'
+
+
+def _salt_bytes(salt: str) -> bytes:
+    return salt.encode('utf-8')
+
+
+def _digest(salt: str, token: str) -> str:
+    return hashlib.sha256(_salt_bytes(salt) + token.encode('utf-8')).hexdigest()
+
+
+def _read() -> dict:
+    path = tokens_file()
+    try:
+        data = json.loads(path.read_text('utf-8'))
+    except (OSError, ValueError):
+        return {'schema': SCHEMA, 'tokens': []}
+    if not isinstance(data, dict) or not isinstance(data.get('tokens'), list):
+        return {'schema': SCHEMA, 'tokens': []}
+    return data
+
+
+def _write(data: dict) -> None:
+    path = tokens_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    text = json.dumps(data, indent=2, sort_keys=True)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+
+
+def _public(record: dict) -> dict:
+    """Versão do registro sem o hash — é o que a UI e o CLI podem mostrar."""
+    return {key: value for key, value in record.items() if key != 'hash'}
+
+
+def create(name: str, scopes=None, expires_at: float | None = None,
+           note: str = '') -> dict:
+    """Cria um token e devolve o segredo UMA vez, junto do registro público."""
+    clean = str(name or '').strip()[:40]
+    if not clean:
+        raise ValueError('token precisa de um nome')
+    pedidos = list(scopes or ('inference', 'models:read'))
+    invalidos = [item for item in pedidos if item not in SCOPES]
+    if invalidos:
+        raise ValueError(f'escopo inválido: {invalidos} (aceitos: {", ".join(SCOPES)})')
+    secret = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    salt = secrets.token_hex(16)
+    record = {
+        'id': secrets.token_hex(8),
+        'name': clean,
+        'scopes': pedidos,
+        'salt': salt,
+        'hash': _digest(salt, secret),
+        'created_at': time.time(),
+        'expires_at': float(expires_at) if expires_at else None,
+        'revoked_at': None,
+        'last_used_at': None,
+        'note': str(note or '')[:120],
+    }
+    with _LOCK:
+        data = _read()
+        data['schema'] = SCHEMA
+        data['tokens'].append(record)
+        _write(data)
+    return {'secret': secret, 'token': _public(record)}
+
+
+def listing() -> list[dict]:
+    """Todos os tokens, sem segredo e com estado calculado."""
+    agora = time.time()
+    out = []
+    for record in _read().get('tokens') or []:
+        item = _public(record)
+        if record.get('revoked_at'):
+            item['state'] = 'revoked'
+        elif record.get('expires_at') and record['expires_at'] <= agora:
+            item['state'] = 'expired'
+        else:
+            item['state'] = 'active'
+        out.append(item)
+    return out
+
+
+def revoke(name_or_id: str) -> bool:
+    """Revoga por nome ou id. Devolve False quando não encontra."""
+    alvo = str(name_or_id or '').strip()
+    with _LOCK:
+        data = _read()
+        mudou = False
+        for record in data.get('tokens') or []:
+            if record.get('revoked_at'):
+                continue
+            if record.get('id') == alvo or record.get('name') == alvo:
+                record['revoked_at'] = time.time()
+                mudou = True
+        if mudou:
+            _write(data)
+    return mudou
+
+
+def rotate(name: str, scopes=None) -> dict:
+    """Revoga o token antigo e cria outro com o mesmo nome."""
+    atual = next((item for item in listing()
+                  if item['name'] == str(name).strip() and item['state'] == 'active'), None)
+    revoke(name)
+    return create(name, scopes or (atual or {}).get('scopes') or None)
+
+
+def _find_by_secret(token: str) -> dict | None:
+    for record in _read().get('tokens') or []:
+        salt = record.get('salt') or ''
+        if hmac.compare_digest(record.get('hash') or '', _digest(salt, token)):
+            return record
+    return None
+
+
+def extract_token(headers) -> str:
+    """Aceita os cabeçalhos que os clientes suportados já enviam.
+
+    Claude Code manda `x-api-key`; Codex e clientes OpenAI mandam
+    `Authorization: Bearer`; a UI e integrações usam `X-Bridge-Token`.
+    """
+    direct = (headers.get('X-Bridge-Token') or '').strip()
+    if direct:
+        return direct
+    auth = (headers.get('Authorization') or '').strip()
+    if auth.lower().startswith('bearer '):
+        return auth[7:].strip()
+    key = (headers.get('x-api-key') or '').strip()
+    if key:
+        return key
+    return ''
+
+
+def _rate_limit(token_id: str) -> None:
+    limite = int(os.environ.get(RATE_LIMIT_ENV) or DEFAULT_RATE_LIMIT)
+    agora = time.time()
+    with _LOCK:
+        janela = [ts for ts in _RATE.get(token_id, []) if agora - ts < RATE_WINDOW_SECONDS]
+        if len(janela) >= limite:
+            _RATE[token_id] = janela
+            raise AuthError('rate_limited',
+                            f'limite de {limite} requisições por minuto excedido', status=429)
+        janela.append(agora)
+        _RATE[token_id] = janela
+
+
+def _check_nonce(headers) -> None:
+    nonce = (headers.get('X-Bridge-Nonce') or '').strip()
+    if not nonce:
+        return
+    agora = time.time()
+    with _LOCK:
+        vencidos = [k for k, ts in _NONCES.items() if agora - ts > NONCE_TTL_SECONDS]
+        for chave in vencidos:
+            _NONCES.pop(chave, None)
+        if nonce in _NONCES:
+            raise AuthError('replay', 'nonce repetido', status=401)
+        _NONCES[nonce] = agora
+
+
+def scope_for_path(path: str) -> str:
+    for rota, escopo in ROUTE_SCOPES.items():
+        if path == rota or path.startswith(rota + '/'):
+            return escopo
+    return 'inference'
+
+
+def authenticate(headers, path: str) -> dict | None:
+    """Autentica a requisição. Devolve o registro público ou levanta AuthError."""
+    if path in OPEN_PATHS:
+        return None
+    token = extract_token(headers)
+    if not token:
+        raise AuthError('missing',
+                        'credencial ausente: envie o token do AI Bridge em '
+                        'X-Bridge-Token, Authorization: Bearer ou x-api-key')
+    record = _find_by_secret(token)
+    if record is None:
+        raise AuthError('invalid', 'credencial inválida')
+    if record.get('revoked_at'):
+        raise AuthError('revoked', 'credencial revogada')
+    expires = record.get('expires_at')
+    if expires and float(expires) <= time.time():
+        raise AuthError('expired', 'credencial expirada')
+    necessario = scope_for_path(path)
+    if necessario not in (record.get('scopes') or []):
+        raise AuthError('insufficient_scope',
+                        f'credencial sem escopo {necessario!r}', status=403)
+    _rate_limit(record['id'])
+    _check_nonce(headers)
+    _touch(record['id'])
+    return _public(record)
+
+
+def _touch(token_id: str) -> None:
+    with _LOCK:
+        data = _read()
+        for record in data.get('tokens') or []:
+            if record.get('id') == token_id:
+                record['last_used_at'] = time.time()
+                _write(data)
+                return
+
+
+def status() -> dict:
+    """Resumo para a UI e o CLI: quantos tokens, quantos ativos, exigência ligada."""
+    itens = listing()
+    ativos = [item for item in itens if item['state'] == 'active']
+    return {
+        'ok': True,
+        'schema': SCHEMA,
+        'enforced': enforced(),
+        'tokens': itens,
+        'counts': {'total': len(itens), 'active': len(ativos),
+                   'revoked': len(itens) - len(ativos)},
+        'file': str(tokens_file()),
+        'scopes': list(SCOPES),
+    }
+
+
+def enforced() -> bool:
+    """Autenticação é exigida sempre que existir ao menos um token ativo.
+
+    Instalação nova (nenhum token) recebe um token `default` no primeiro start do
+    proxy — ver `ensure_bootstrap()`. Não existe modo "sem autenticação" com token
+    criado: isso seria bypass.
+    """
+    return bool([item for item in listing() if item['state'] == 'active'])
+
+
+def ensure_bootstrap() -> dict | None:
+    """Cria o primeiro token quando não há nenhum ativo; devolve o segredo uma vez."""
+    if enforced():
+        return None
+    criado = create('default', scopes=list(SCOPES),
+                    note='criado automaticamente no primeiro start do proxy')
+    destino = tokens_file().parent / 'proxy-token.txt'
+    try:
+        fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(criado['secret'] + '\n')
+    except OSError:
+        pass
+    return criado

@@ -1,0 +1,208 @@
+"""R1 — autenticação do proxy local.
+
+Loopback não é autorização: estes testes cobrem os critérios de aceite do R1 no
+nível HTTP (o gate real, sem atalho) e no nível do cofre de tokens.
+"""
+import json
+import os
+import time
+
+import pytest
+
+from ai_bridge import proxy_auth
+
+
+@pytest.fixture
+def emprestado(monkeypatch):
+    """Cria tokens isolados para o teste e devolve fábrica + cofre."""
+    criados = []
+
+    def criar(nome, scopes=None, expires_at=None):
+        item = proxy_auth.create(nome, scopes=scopes, expires_at=expires_at)
+        criados.append(item)
+        return item
+
+    return criar
+
+
+def _payload():
+    return {'model': 'x/y', 'max_tokens': 5, 'messages': [{'role': 'user', 'content': 'oi'}]}
+
+
+# ─── gate HTTP ───────────────────────────────────────────────────────────────
+
+def test_request_without_credential_is_rejected(unauth_client):
+    resposta = unauth_client.post('/v1/messages', json=_payload())
+    assert resposta.status_code == 401
+    assert resposta.get_json()['error']['type'] == 'missing'
+    assert resposta.headers['WWW-Authenticate'].startswith('Bearer')
+
+
+def test_invalid_credential_is_rejected(unauth_client):
+    resposta = unauth_client.post('/v1/messages', json=_payload(),
+                                  headers={'X-Bridge-Token': 'ab_nao_existe'})
+    assert resposta.status_code == 401
+    assert resposta.get_json()['error']['type'] == 'invalid'
+
+
+def test_revoked_credential_is_rejected(unauth_client):
+    criado = proxy_auth.create('revogavel', scopes=['inference'])
+    proxy_auth.revoke('revogavel')
+    resposta = unauth_client.post('/v1/messages', json=_payload(),
+                                  headers={'X-Bridge-Token': criado['secret']})
+    assert resposta.status_code == 401
+    assert resposta.get_json()['error']['type'] == 'revoked'
+
+
+def test_expired_credential_is_rejected(unauth_client):
+    criado = proxy_auth.create('vencido', scopes=['inference'],
+                               expires_at=time.time() - 5)
+    resposta = unauth_client.post('/v1/messages', json=_payload(),
+                                  headers={'X-Bridge-Token': criado['secret']})
+    assert resposta.status_code == 401
+    assert resposta.get_json()['error']['type'] == 'expired'
+
+
+def test_insufficient_scope_is_rejected(unauth_client):
+    criado = proxy_auth.create('so-inferencia', scopes=['inference'])
+    resposta = unauth_client.get('/v1/models',
+                                 headers={'X-Bridge-Token': criado['secret']})
+    assert resposta.status_code == 403
+    assert resposta.get_json()['error']['type'] == 'insufficient_scope'
+
+
+def test_valid_credential_passes_the_gate(unauth_client, monkeypatch):
+    from ai_bridge import proxy as proxy_mod
+
+    monkeypatch.setattr(proxy_mod, '_select_target',
+                        lambda model, wanted: (None, model))
+    criado = proxy_auth.create('valido', scopes=['inference'])
+    resposta = unauth_client.post('/v1/messages', json=_payload(),
+                                  headers={'X-Bridge-Token': criado['secret']})
+    # Passou do gate: a resposta pode ser 404/400 por modelo inexistente,
+    # mas nunca 401/403.
+    assert resposta.status_code not in (401, 403)
+
+
+def test_client_isolation(unauth_client):
+    """Revogar um cliente não afeta o outro, e escopo não vaza entre tokens."""
+    a = proxy_auth.create('cliente-a', scopes=['inference'])
+    b = proxy_auth.create('cliente-b', scopes=['models:read'])
+
+    assert unauth_client.get('/v1/models',
+                             headers={'X-Bridge-Token': b['secret']}).status_code not in (401, 403)
+    assert unauth_client.get('/v1/models',
+                             headers={'X-Bridge-Token': a['secret']}).status_code == 403
+
+    proxy_auth.revoke('cliente-a')
+
+    assert unauth_client.get('/v1/models',
+                             headers={'X-Bridge-Token': b['secret']}).status_code not in (401, 403)
+    assert unauth_client.post('/v1/messages', json=_payload(),
+                              headers={'X-Bridge-Token': a['secret']}).status_code == 401
+
+
+def test_health_stays_open(unauth_client):
+    assert unauth_client.get('/health').status_code == 200
+
+
+def test_browser_origin_is_still_blocked(unauth_client):
+    """CSRF: Origin de navegador continua recusado, mesmo com token válido."""
+    criado = proxy_auth.create('com-origem', scopes=['inference'])
+    resposta = unauth_client.post('/v1/messages', json=_payload(),
+                                  headers={'X-Bridge-Token': criado['secret'],
+                                           'Origin': 'https://evil.example'})
+    assert resposta.status_code == 403
+
+
+def test_rate_limit_returns_429(unauth_client, monkeypatch):
+    monkeypatch.setenv('AI_BRIDGE_RATE_LIMIT', '2')
+    criado = proxy_auth.create('limitado', scopes=['models:read'])
+    cabecalho = {'X-Bridge-Token': criado['secret']}
+    codigos = [unauth_client.get('/v1/models', headers=cabecalho).status_code
+               for _ in range(3)]
+    assert codigos[:2] != [429, 429]
+    assert codigos[-1] == 429
+
+
+def test_replayed_nonce_is_rejected(unauth_client):
+    criado = proxy_auth.create('com-nonce', scopes=['models:read'])
+    cabecalho = {'X-Bridge-Token': criado['secret'], 'X-Bridge-Nonce': 'n-1'}
+    assert unauth_client.get('/v1/models', headers=cabecalho).status_code not in (401, 429)
+    repetido = unauth_client.get('/v1/models', headers=cabecalho)
+    assert repetido.status_code == 401
+    assert repetido.get_json()['error']['type'] == 'replay'
+
+
+# ─── cofre de tokens ────────────────────────────────────────────────────────
+
+def test_secret_is_never_written_to_the_store():
+    criado = proxy_auth.create('segredo', scopes=['inference'])
+    bruto = proxy_auth.tokens_file().read_text(encoding='utf-8')
+    assert criado['secret'] not in bruto
+    assert 'hash' in bruto
+    registro = json.loads(bruto)['tokens'][-1]
+    assert 'secret' not in registro
+
+
+def test_tokens_are_unique_and_prefixed():
+    a = proxy_auth.create('um', scopes=['inference'])
+    b = proxy_auth.create('dois', scopes=['inference'])
+    assert a['secret'] != b['secret']
+    assert a['secret'].startswith('ab_')
+    assert len(a['secret']) > 40
+
+
+def test_listing_reports_state_without_secret():
+    ativo = proxy_auth.create('ativo', scopes=['inference'])
+    proxy_auth.create('vencido', scopes=['inference'], expires_at=time.time() - 1)
+    revogado = proxy_auth.create('revogado', scopes=['inference'])
+    proxy_auth.revoke(revogado['token']['id'])
+
+    por_nome = {item['name']: item for item in proxy_auth.listing()}
+    assert por_nome['ativo']['state'] == 'active'
+    assert por_nome['vencido']['state'] == 'expired'
+    assert por_nome['revogado']['state'] == 'revoked'
+    for item in por_nome.values():
+        assert 'hash' not in item
+        assert ativo['secret'] != item.get('salt')
+
+
+def test_rotate_invalidates_the_previous_secret():
+    antigo = proxy_auth.create('rotativo', scopes=['inference'])
+    novo = proxy_auth.rotate('rotativo', scopes=['inference'])
+    assert novo['secret'] != antigo['secret']
+
+    class H(dict):
+        pass
+
+    with pytest.raises(proxy_auth.AuthError, match='revogada'):
+        proxy_auth.authenticate(H({'X-Bridge-Token': antigo['secret']}), '/v1/messages')
+    assert proxy_auth.authenticate(H({'X-Bridge-Token': novo['secret']}),
+                                   '/v1/messages')['name'] == 'rotativo'
+
+
+def test_auth_status_reports_enforcement():
+    proxy_auth.create('qualquer', scopes=['inference'])
+    estado = proxy_auth.status()
+    assert estado['enforced'] is True
+    assert estado['counts']['active'] >= 1
+    assert 'hash' not in json.dumps(estado['tokens'])
+
+
+def test_client_headers_are_all_accepted(unauth_client):
+    """Claude Code usa x-api-key; clientes OpenAI, Authorization; a UI, X-Bridge-Token."""
+    criado = proxy_auth.create('tres-formas', scopes=['models:read'])
+    for cabecalho in ({'x-api-key': criado['secret']},
+                      {'Authorization': f'Bearer {criado["secret"]}'},
+                      {'X-Bridge-Token': criado['secret']}):
+        assert unauth_client.get('/v1/models', headers=cabecalho).status_code not in (401, 403)
+
+
+def test_absolute_path_does_not_hide_the_token_file(monkeypatch, tmp_path):
+    """O cofre respeita AI_BRIDGE_TOKENS_FILE (usado para isolar ambientes)."""
+    alvo = tmp_path / 'outro-cofre.json'
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(alvo))
+    proxy_auth.create('isolado', scopes=['inference'])
+    assert alvo.is_file()
+    assert os.path.getsize(alvo) > 0

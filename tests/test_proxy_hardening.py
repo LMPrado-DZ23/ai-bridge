@@ -7,9 +7,11 @@ from ai_bridge import proxy
 
 
 @pytest.fixture
-def client():
+def client(api_token):
     proxy.app.config['TESTING'] = True
     with proxy.app.test_client() as test_client:
+        # R1: credencial obrigatória no proxy.
+        test_client.environ_base['HTTP_X_BRIDGE_TOKEN'] = api_token
         yield test_client
 
 
