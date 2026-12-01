@@ -224,6 +224,30 @@ def _get_job(job_id: str):
         return None
 
 
+
+def cmd_jobs_submit(args) -> int:
+    """Submete um job pela única porta de execução (política + aprovação).
+
+    Existe porque o comando `delegate` do plugin aponta para `jobs submit`; sem ele o
+    comando do host falhava com "invalid choice". Nunca aprova sozinho: `--approve` é
+    explícito e continua sujeito à política.
+    """
+    from . import runtime
+
+    workspace = args.workspace or str(Path.cwd())
+    resultado = runtime.submit(args.agent, args.mode, workspace, args.prompt,
+                               approved=bool(args.approve),
+                               timeout=args.timeout or None,
+                               max_output=args.max_output or None)
+    if resultado.get('blocked'):
+        _emit(resultado, args.json, [f"bloqueado: {resultado.get('reason', '')}"])
+        return EXIT_BLOCKED
+    if resultado.get('ok') is not True:
+        _emit(resultado, args.json, [f"falhou: {resultado.get('error', resultado)}"])
+        return EXIT_ERROR
+    _emit(resultado, args.json, [f"job submetido: {resultado.get('job') or resultado}"] )
+    return EXIT_OK
+
 def cmd_jobs_status(args) -> int:
     job = _get_job(args.id)
     if job is None:
@@ -538,6 +562,17 @@ def build_parser() -> argparse.ArgumentParser:
     jobs_prune.add_argument('--dry-run', action='store_true')
     jobs_prune.add_argument('--json', action='store_true')
     jobs_prune.set_defaults(func=cmd_jobs_prune)
+    jobs_submit = jobs_sub.add_parser('submit', help='submete um job (política + --approve)')
+    jobs_submit.add_argument('--agent', required=True)
+    jobs_submit.add_argument('--mode', default='delegate')
+    jobs_submit.add_argument('--workspace', default=None)
+    jobs_submit.add_argument('--prompt', required=True)
+    jobs_submit.add_argument('--timeout', type=int, default=0)
+    jobs_submit.add_argument('--max-output', type=int, default=0, dest='max_output')
+    jobs_submit.add_argument('--approve', action='store_true',
+                             help='aprovação humana explícita para este pedido')
+    jobs_submit.add_argument('--json', action='store_true')
+    jobs_submit.set_defaults(func=cmd_jobs_submit)
 
     for name, func, help_text in (
             ('status', cmd_jobs_status, 'estado de um job'),

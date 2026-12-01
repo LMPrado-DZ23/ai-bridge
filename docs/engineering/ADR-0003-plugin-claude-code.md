@@ -97,3 +97,23 @@ também para cron e automação. Depois disso, `doctor --quiet` sai 0 sem imprim
 
 Lição registrada: validar o arquivo de hook não basta — o **comando** dentro dele precisa ser
 executado, senão o mascaramento (`|| true`) esconde um hook inerte.
+
+
+## Todo comando do plugin resolve na CLI — e o `delegate` não resolvia (2026-12-01)
+
+Validei o plugin pelo host, validei os hooks, e faltava o principal: **o verbo que cada
+comando chama existe?**
+
+`delegate` apontava para `ai-bridge jobs submit`, e esse subcomando **não existia**
+(`invalid choice: 'submit'`). Um clique em `/ai-bridge:delegate` dentro do host falharia.
+
+Correções:
+
+1. `ai-bridge jobs submit --agent --mode --prompt [--workspace] [--approve]` passou a
+   existir, indo pela única porta de execução (`runtime.submit`), sujeito à política. Sem
+   `--approve` o resultado é bloqueado com motivo e **exit 4** — o plugin não aprova nada.
+2. Teste de regressão que percorre `COMMANDS` e roda `ai-bridge <caminho> --help` para cada
+   um: se alguém renomear um subcomando, o teste aponta o comando do plugin que quebrou.
+
+Lição: validar estrutura e hooks não cobre o elo entre o plugin e o núcleo. O elo se prova
+executando o verbo (aqui, via `--help`, sem custo e sem efeito colateral).

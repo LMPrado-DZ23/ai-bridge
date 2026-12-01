@@ -179,3 +179,39 @@ def test_host_validation_maps_exit_codes(destino, monkeypatch):
     assert falhou['state'] == 'FAIL'
     assert any('frontmatter' in erro for erro in falhou['errors'])
     assert falhou['errors'][0].startswith('Found 1 error')
+
+
+def test_every_plugin_command_resolves_in_the_cli():
+    """O comando do plugin aponta para um verbo que existe de verdade.
+
+    Foi assim que `jobs submit` (usado pelo `delegate`) apareceu como quebrado: o wrapper
+    referenciava um subcomando que a CLI não tinha.
+    """
+    import subprocess
+    import sys
+
+    from ai_bridge import claude_plugin as cp
+
+    for nome, spec in cp.COMMANDS.items():
+        partes = [parte for parte in spec['cli'].split() if not parte.startswith('{')]
+        # deixa só o caminho de subcomandos: para no primeiro token que é valor de opção
+        caminho = []
+        for parte in partes:
+            if parte.startswith('-'):
+                break
+            caminho.append(parte)
+        proc = subprocess.run([sys.executable, '-m', 'ai_bridge.cli', *caminho, '--help'],
+                              capture_output=True, text=True, timeout=120)
+        assert proc.returncode == 0, f"{nome}: ai-bridge {' '.join(caminho)} --help falhou: " \
+                                     f"{(proc.stdout + proc.stderr)[-200:]}"
+
+
+def test_jobs_submit_requires_policy(monkeypatch, tmp_path, capsys):
+    """`delegate` não pode rodar sem política; e nunca aprova sozinho."""
+    from ai_bridge import cli
+
+    monkeypatch.setenv('AI_BRIDGE_POLICY_FILE', str(tmp_path / 'policy.json'))
+    codigo = cli.main(['jobs', 'submit', '--agent', 'codex', '--prompt', 'oi'])
+    assert codigo == cli.EXIT_BLOCKED
+    saida = capsys.readouterr().out
+    assert 'bloqueado' in saida or 'política' in saida
