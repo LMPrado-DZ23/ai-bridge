@@ -194,6 +194,9 @@ def _connect() -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA journal_mode=WAL')
     db.execute('PRAGMA busy_timeout=10000')
+    from . import fs_security
+
+    fs_security.restrict_to_owner(caminho)
     db.execute("""CREATE TABLE IF NOT EXISTS results (
         id TEXT PRIMARY KEY,
         job_id TEXT NOT NULL,

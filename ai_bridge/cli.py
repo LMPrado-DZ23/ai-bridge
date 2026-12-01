@@ -63,6 +63,45 @@ def _store():
 
 # ─── doctor ────────────────────────────────────────────────────────────────
 
+def _secrets_posture() -> dict:
+    """Onde há segredo e se ele está restrito ao dono do arquivo."""
+    from . import fs_security, proxy_auth, task_results
+
+    itens = []
+    for rotulo, caminho in (
+            ('cofre de tokens', proxy_auth.tokens_file()),
+            ('chave de resultados', task_results._key_path()),
+            ('banco de resultados', task_results.db_path()),
+    ):
+        try:
+            existe = Path(caminho).exists()
+        except OSError:
+            existe = False
+        if not existe:
+            itens.append({'what': rotulo, 'path': str(caminho), 'exists': False,
+                          'owner_only': None})
+            continue
+        estado = fs_security.owner_only(caminho)
+        detalhe = estado.get('error', '')
+        if not detalhe and estado.get('ok') is False:
+            entradas = estado.get('entries')
+            detalhe = (f'{entradas} entrada(s) de ACL; esperado apenas o dono'
+                       if entradas else 'restrição não verificada')
+        itens.append({'what': rotulo, 'path': str(caminho), 'exists': True,
+                      'owner_only': bool(estado.get('ok')), 'detail': detalhe})
+    try:
+        clientes = list(proxy_auth.client_dir().glob('*.token'))
+    except OSError:
+        clientes = []
+    inseguros = [str(item) for item in clientes
+                 if not fs_security.owner_only(item).get('ok')]
+    itens.append({'what': 'segredos de cliente', 'count': len(clientes),
+                  'owner_only': not inseguros,
+                  'detail': ', '.join(inseguros[:3])})
+    return {'ok': True, 'items': itens,
+            'all_owner_only': all(item['owner_only'] is not False for item in itens)}
+
+
 def cmd_doctor(args) -> int:
     # R6: por que a janela nativa não abre (ou abre) — sempre explicado.
     try:
@@ -104,11 +143,13 @@ def cmd_doctor(args) -> int:
         'jobs_db_exists': jobs_db_path().exists(),
         'jobs_sample': jobs,
         'desktop': _desktop,
+        'secrets': _secrets_posture(),
     }
     if error:
         payload['ok'] = False
         payload['error'] = error
 
+    _segredos = payload.get('secrets') or {}
     lines = [
         f"{payload['app']} {payload['version']} · Python {payload['python']} · {payload['platform']}",
         f"execução de agentes: {'ligada' if payload['execution_enabled'] else 'desligada'}",
@@ -116,6 +157,8 @@ def cmd_doctor(args) -> int:
     ] + [f"  {a['id']}: {a['state']}" + (f" ({a['version']})" if a['version'] else '')
          for a in agents] + [
         f"jobs db: {payload['jobs_db']} ({'existe' if payload['jobs_db_exists'] else 'ausente'})",
+        'segredos: ' + ('restritos ao dono' if _segredos['all_owner_only']
+                        else 'ATENÇÃO — há segredo sem restrição'),
         'desktop: ' + (((_desktop or {}).get('native_window_ready') and 'pré-requisitos ok (não testada)')
                        or 'janela nativa indisponível — ' + '; '.join(
                            (_desktop or {}).get('reasons') or ['motivo desconhecido'])),

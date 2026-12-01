@@ -251,3 +251,23 @@ winget install Microsoft.EdgeWebView2Runtime
 Depois disso, reabrir o app. `ai-bridge doctor` passa a mostrar
 `desktop: pré-requisitos ok (não testada)` — a sonda **não** abre janela, então presença de
 pré-requisito nunca é tratada como homologação da janela nativa.
+
+## `doctor` diz "ATENÇÃO — há segredo sem restrição"
+
+`ai-bridge doctor` verifica cada arquivo que guarda segredo (cofre de tokens, segredo de
+cada cliente, chave de criptografia e banco de resultados) e reporta se ele está acessível
+**apenas ao dono**.
+
+```powershell
+ai-bridge doctor --json | Select-String -Pattern "secrets" -Context 0,20
+```
+
+No Windows a restrição é feita por `icacls /inheritance:r /grant:r "<DONO>:F"` porque
+`chmod 0600` ali só alterna "somente leitura". Se o relatório apontar entrada de ACL além do
+dono, a causa típica é pasta cujo ACL o usuário não pode alterar (por exemplo, diretório
+temporário gerenciado por sandbox). Ação: mover o `~/.ai-bridge` para uma pasta do usuário e
+rodar `ai-bridge auth rotate <nome>` para regravar o segredo com permissão restrita.
+
+O produto nunca grava segredo de cliente nem chave de resultados quando a restrição falha:
+ele apaga o arquivo e falha com motivo. Só o cofre de tokens (que guarda **hash**, não
+segredo) permanece, e aparece sinalizado no `doctor`.

@@ -155,3 +155,38 @@ def test_broken_path_does_not_crash_detection(monkeypatch, tmp_path):
     resultado = fs.restrict_to_owner(arquivo)
     assert resultado['method'] == 'chmod'
     assert resultado['ok'] is True
+
+
+def test_doctor_reports_secret_posture(monkeypatch, tmp_path):
+    """A proteção tem de ser visível: doctor diz se cada segredo está restrito."""
+    from ai_bridge import cli, proxy_auth, task_results
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    monkeypatch.setenv(task_results.RESULTS_ENV, str(tmp_path / 'results.db'))
+    monkeypatch.setenv(task_results.KEY_ENV, str(tmp_path / 'results.key'))
+
+    proxy_auth.create('doctor', scopes=['inference'])
+    estado = cli._secrets_posture()
+    rotulos = [item['what'] for item in estado['items']]
+    assert 'cofre de tokens' in rotulos
+    assert 'chave de resultados' in rotulos
+    assert 'segredos de cliente' in rotulos
+    cofre = next(item for item in estado['items'] if item['what'] == 'cofre de tokens')
+    assert cofre['exists'] is True
+    # Em diretório temporário o sandbox pode recusar alterar ACL; o que não pode
+    # acontecer é o relatório mentir: sem restrição, tem de haver motivo visível.
+    assert isinstance(cofre['owner_only'], bool)
+    if cofre['owner_only'] is False:
+        assert cofre.get('detail')
+    assert isinstance(estado['all_owner_only'], bool)
+
+
+def test_doctor_flags_unrestricted_secret(monkeypatch, tmp_path):
+    from ai_bridge import cli, proxy_auth
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    proxy_auth.create('inseguro', scopes=['inference'])
+    monkeypatch.setattr('ai_bridge.fs_security.owner_only',
+                        lambda caminho: {'ok': False, 'error': 'ACL compartilhada'})
+    estado = cli._secrets_posture()
+    assert estado['all_owner_only'] is False

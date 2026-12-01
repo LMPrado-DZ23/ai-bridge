@@ -77,6 +77,7 @@ Por isso existe `ai_bridge/fs_security.py`:
   apenas o dono (o rótulo obrigatório não é permissão de leitura);
 * `owner_only()` **verifica** depois, contando as entradas de ACL.
 
-Aplicado ao cofre de tokens, ao segredo de cada cliente e à chave de criptografia dos
-resultados. Se a restrição falhar, o segredo **é apagado** e a operação falha com motivo —
+Aplicado ao cofre de tokens, ao segredo de cada cliente, à chave de criptografia e ao banco
+de resultados. O `doctor` mostra a postura de cada arquivo (`secrets`), com motivo quando
+não está restrito. Se a restrição falhar, o segredo **é apagado** e a operação falha com motivo —
 é preferível não ter o segredo no disco a tê-lo legível por qualquer usuário.
