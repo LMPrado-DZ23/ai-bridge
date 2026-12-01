@@ -201,3 +201,72 @@ def test_wheel_contents_without_wheel(tmp_path):
     resultado = rc.wheel_contents(tmp_path)
     assert resultado['ok'] is False
     assert 'nenhum wheel' in resultado['reason']
+
+
+def _portable(tmp_path, com_cli=True):
+    import zipfile
+
+    pasta = tmp_path / 'release'
+    pasta.mkdir(parents=True, exist_ok=True)
+    zip_path = pasta / 'ai-bridge-1.0.0-portable-win64.zip'
+    with zipfile.ZipFile(zip_path, 'w') as pacote:
+        if com_cli:
+            pacote.writestr('ai-bridge-1.0.0-portable-win64/ai-bridge-cli.exe', b'MZ')
+    return zip_path
+
+
+def test_portable_smoke_runs_the_extracted_cli(tmp_path, monkeypatch):
+    _portable(tmp_path)
+    monkeypatch.setattr(rc.sys, 'platform', 'win32')
+    respostas = {
+        ('doctor', '--json'): (0, '{"version": "1.0.0", "secrets": {}, "desktop": {}}'),
+        ('sessions', 'kinds', '--json'): (0, '{"kinds": [{"id": "native"}, {"id": "supervisor"},'
+                                            ' {"id": "handoff"}, {"id": "rerun"}]}'),
+        ('auth', 'status'): (0, 'cofre: /tmp/tokens.json'),
+    }
+    chamadas = []
+
+    def runner(cli, args):
+        chamadas.append(tuple(args))
+        return respostas[tuple(args)]
+
+    resultado = rc.portable_smoke(tmp_path, runner=runner)
+    assert resultado['state'] == 'PASS'
+    assert len(resultado['checks']) == 4
+    assert resultado['failed'] == []
+    assert ('doctor', '--json') in chamadas
+
+
+def test_portable_smoke_fails_when_doctor_breaks(tmp_path, monkeypatch):
+    _portable(tmp_path)
+    monkeypatch.setattr(rc.sys, 'platform', 'win32')
+
+    def runner(cli, args):
+        return (1, 'erro qualquer')
+
+    resultado = rc.portable_smoke(tmp_path, runner=runner)
+    assert resultado['state'] == 'FAIL'
+    assert 'doctor' in resultado['failed']
+
+
+def test_portable_smoke_is_not_run_off_windows(tmp_path, monkeypatch):
+    _portable(tmp_path)
+    monkeypatch.setattr(rc.sys, 'platform', 'linux')
+    resultado = rc.portable_smoke(tmp_path)
+    assert resultado['state'] == 'NOT_RUN'
+    assert 'Windows' in resultado['reason']
+
+
+def test_portable_smoke_reports_missing_zip(tmp_path, monkeypatch):
+    monkeypatch.setattr(rc.sys, 'platform', 'win32')
+    resultado = rc.portable_smoke(tmp_path)
+    assert resultado['state'] == 'FAIL'
+    assert 'ausente' in resultado['reason']
+
+
+def test_portable_smoke_reports_missing_cli(tmp_path, monkeypatch):
+    _portable(tmp_path, com_cli=False)
+    monkeypatch.setattr(rc.sys, 'platform', 'win32')
+    resultado = rc.portable_smoke(tmp_path)
+    assert resultado['state'] == 'FAIL'
+    assert 'cli ausente' in resultado['reason']

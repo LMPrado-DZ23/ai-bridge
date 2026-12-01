@@ -119,6 +119,70 @@ def wheel_contents(raiz: Path) -> dict:
             'entry_points': bool(entry)}
 
 
+def _run_cli(cli: Path, args: list[str], timeout: int = 120) -> tuple[int, str]:
+    try:
+        proc = subprocess.run([str(cli), *args], capture_output=True, text=True,
+                              timeout=timeout, encoding='utf-8', errors='replace')
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 1, f'{type(exc).__name__}: {exc}'
+    return proc.returncode, (proc.stdout or '') + (proc.stderr or '')
+
+
+def portable_smoke(raiz: Path, runner=None) -> dict:
+    """Extrai o zip portátil e executa o CLI de dentro dele.
+
+    É o único jeito de provar que o portátil contém o que o release diz. Só faz sentido
+    no Windows (o pacote traz `.exe`); em outro sistema o estado é NOT_RUN, nunca PASS.
+    """
+    import tempfile
+    import zipfile
+
+    if sys.platform != 'win32':
+        return {'ok': True, 'state': 'NOT_RUN',
+                'reason': 'pacote portátil é Windows; não executável neste sistema'}
+    zips = sorted((raiz / 'release').glob('*portable*.zip'))
+    if not zips:
+        return {'ok': False, 'state': 'FAIL', 'reason': 'zip portátil ausente'}
+    rodar = runner or _run_cli
+    pasta = Path(tempfile.mkdtemp(prefix='ab-portable-'))
+    checagens = []
+    try:
+        with zipfile.ZipFile(zips[-1]) as pacote:
+            pacote.extractall(pasta)
+        clis = list(pasta.rglob('ai-bridge-cli.exe'))
+        if not clis:
+            return {'ok': False, 'state': 'FAIL', 'reason': 'cli ausente no zip'}
+        cli = clis[0]
+
+        codigo, saida = rodar(cli, ['doctor', '--json'])
+        try:
+            corpo = json.loads(saida[saida.index('{'):]) if '{' in saida else {}
+        except ValueError:
+            corpo = {}
+        checagens.append({'check': 'doctor', 'code': codigo,
+                          'ok': codigo == 0 and 'secrets' in corpo and 'desktop' in corpo})
+        if corpo:
+            checagens.append({'check': 'doctor_version', 'ok': bool(corpo.get('version')),
+                              'detail': corpo.get('version', '')})
+
+        codigo, saida = rodar(cli, ['sessions', 'kinds', '--json'])
+        try:
+            sessoes = json.loads(saida[saida.index('{'):]) if '{' in saida else {}
+        except ValueError:
+            sessoes = {}
+        checagens.append({'check': 'sessions_kinds',
+                          'ok': codigo == 0 and len(sessoes.get('kinds') or []) == 4})
+
+        codigo, saida = rodar(cli, ['auth', 'status'])
+        checagens.append({'check': 'auth_status', 'ok': codigo == 0 and 'cofre' in saida})
+    finally:
+        import shutil as _shutil
+        _shutil.rmtree(pasta, ignore_errors=True)
+    falhas = [item['check'] for item in checagens if not item['ok']]
+    return {'ok': not falhas, 'state': 'PASS' if not falhas else 'FAIL',
+            'checks': checagens, 'failed': falhas, 'package': zips[-1].name}
+
+
 def sbom(raiz: Path) -> dict:
     caminho = raiz / 'release' / 'sbom.cdx.json'
     try:
@@ -231,6 +295,8 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
     artefatos = artifacts(raiz) if not ci_mode else {'ok': False, 'files': {}}
     documento = sbom(raiz) if not ci_mode else {'ok': False, 'components': 0}
     conteudo = wheel_contents(raiz) if not ci_mode else {'ok': False, 'reason': 'modo CI'}
+    portatil = (portable_smoke(raiz) if not ci_mode
+                else {'ok': False, 'state': 'NOT_RUN', 'reason': 'modo CI'})
     estado_ci = ci_status(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN'}
     pub = publication_state(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN',
                                                                    'reason': ''}
@@ -258,6 +324,12 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
              'detail': f"{len(artefatos['files'])} arquivo(s) conferido(s)"},
             {'id': 'sbom', 'state': 'PASS' if documento.get('ok') else 'FAIL',
              'detail': f"{documento.get('components', 0)} componente(s)"},
+            {'id': 'portable_smoke',
+             'state': ('PASS' if portatil.get('state') == 'PASS' else
+                       portatil.get('state') or 'FAIL'),
+             'detail': (f"{len(portatil.get('checks') or [])} checagem(ns) no binário extraído"
+                        if portatil.get('state') == 'PASS' else
+                        str(portatil.get('failed') or portatil.get('reason')))},
             {'id': 'wheel_contents',
              'state': 'PASS' if conteudo.get('ok') else 'FAIL',
              'detail': (f"{conteudo.get('files', 0)} arquivos, módulos e dependências ok"
