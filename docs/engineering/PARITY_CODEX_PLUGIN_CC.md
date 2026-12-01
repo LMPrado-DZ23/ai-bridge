@@ -70,9 +70,17 @@ executada pelo app.
 | **Aider · Qwen · REA Agents · Mistral Vibe · Kimi** | não implementado | instalados `0.86.2` · `0.29.1` · `6.10.1` · `3.1.5` · `2.8.1` | desconhecida | sem adaptador | **não executada** |
 | **Qoder · Windsurf · Amp · Cline · Continue · Grok · Crush · Goose** | não implementado | **não instalado** | não aplicável | sem adaptador | **não executada** |
 
-Contagem: `{total: 19, discovered: 10, unavailable: 9}`; adaptadores no runner: 6
-(`codex`, `claude`, `copilot`, `cursor`, `gemini`, `opencode`); a política vigente
-autoriza 2 (`codex`, `claude`).
+Contagem medida: `{total: 19, installed: 11, with_launch: 6, with_adapters: 2}`.
+
+**Correção de uma afirmação anterior deste documento:** havia aqui "6 adaptadores de
+execução". São duas camadas diferentes:
+
+- **lançamento** (`agents.COMMANDS`, 6): `codex`, `claude`, `cursor`, `copilot`,
+  `gemini`, `opencode` — como o runner chama o binário;
+- **adaptador governado** (`adapters/execution.ADAPTERS`, 2): `codex` (`review`,
+  `delegate`) e `claude` (`delegate`) — modos que o contrato de execução sabe planejar.
+
+Ter lançamento e não ter adaptador não é incompatibilidade: é trabalho pendente (R4).
 
 **Divergência com a premissa da sessão:** Cursor, Gemini CLI e OpenCode **não** estão sem
 binário — Gemini e OpenCode têm versão lida; Cursor existe como wrapper de shell recusado.

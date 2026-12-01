@@ -254,3 +254,17 @@ chamado de autenticado ou homologado.
 | Review gate opt-in com limites | **PASS** | `max_iterations`, `timeout_seconds`, `budget_tokens`, `interruptible: true` |
 | Instalação e remoção em ambiente descartável | **PASS** | idempotentes; recusa sobrescrever/remover o que não é nosso |
 | Execução real dentro do Claude Code | **NOT_RUN** | exige sessão do host com a CLI no PATH |
+
+
+## R4 — integração universal de agentes (2026-12-01)
+
+| Critério de aceite | Estado | Evidência |
+|---|---|---|
+| Descoberta | **PASS** | `agent_registry.discover` (19 conhecidos, 11 instalados nesta máquina) |
+| Diagnóstico e versão | **PASS** | versão lida do próprio binário, com cache por versão |
+| Matriz de capacidades por agente e versão | **PASS** | `agents matrix`: 19 linhas, 11 instaladas, 6 com lançamento, 2 com adaptador |
+| Não inventar flags | **PASS** | capacidade só vira `true` quando a flag aparece no `--help`; senão `unknown` |
+| Agente não instalado ≠ incompatível | **PASS** | linha `installed: false` sem `UNSUPPORTED` |
+| Separação inferência × agente autônomo | **PASS** | DeepSeek continua provedor de inferência; não é listado como agente |
+| Adaptadores novos (copilot/opencode/qwen/kimi provados no help) | **NOT_RUN** | flag observada, adaptador ainda não implementado |
+| Execução real por agente | **BLOCKED_BY_EXTERNAL** | ACL do host para escrita em `~/.codex` |

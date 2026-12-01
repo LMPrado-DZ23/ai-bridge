@@ -56,7 +56,10 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R4 — Adaptadores oficiais
 
-- **Estado:** não iniciada.
+- **Estado:** **em andamento** — matriz de capacidades medida por agente e versão
+  (`ai_bridge/agent_capabilities.py`, `ai-bridge agents matrix`), com cache por versão e
+  `unknown` quando o `--help` não prova a flag. Adaptadores novos ficam para a próxima
+  fatia, com teste ponta a ponta.
 - **Aceite:** Codex, Cursor, GitHub Copilot, Gemini CLI, DeepSeek, OpenCode e demais
   agentes descobertos têm adaptador com `--help` medido, modo suportado e falha
   classificada; agente sem adaptador aparece como tal, nunca como disponível.

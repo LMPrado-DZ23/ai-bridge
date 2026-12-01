@@ -455,6 +455,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     agents = sub.add_parser('agents', help='agentes de código')
     agents_sub = agents.add_subparsers(dest='agents_command', required=True)
+    agents_matrix = agents_sub.add_parser('matrix', help='capacidades medidas por agente')
+    agents_matrix.add_argument('--force', action='store_true', help='ignora o cache')
+    agents_matrix.add_argument('--installed-only', action='store_true')
+    agents_matrix.add_argument('--json', action='store_true')
+    agents_matrix.set_defaults(func=cmd_agents_matrix)
+
     agents_list = agents_sub.add_parser('list', help='lista agentes descobertos')
     agents_list.add_argument('--json', action='store_true')
     agents_list.add_argument('--refresh', action='store_true', help='ignora o cache de 30s')
@@ -1161,6 +1167,29 @@ def cmd_gate_check(args) -> int:
            + (f" ({resultado['stop_reason']})" if resultado['stop_reason'] else '')])
     return EXIT_OK
 
+
+
+# ── R4: matriz de capacidades por agente e versão ──────────────────────────
+
+
+def cmd_agents_matrix(args) -> int:
+    from . import agent_capabilities
+
+    payload = agent_capabilities.matrix(force=args.force,
+                                        only_installed=args.installed_only)
+    if args.json:
+        _emit(payload, True, [])
+        return EXIT_OK
+    linhas = ['agente      versão                adaptadores      launch  capacidades']
+    for linha in agent_capabilities.summary_rows(payload):
+        linhas.append(f"{linha['agent']:11} {str(linha['version'])[:20]:20} "
+                      f"{linha['adapters']:16} {linha['launch']:6}  {linha['capabilities']}")
+    linhas.append(f"total={payload['counts']['total']} "
+                  f"instalados={payload['counts']['installed']} "
+                  f"com_launch={payload['counts']['with_launch']} "
+                  f"com_adaptador={payload['counts']['with_adapters']}")
+    _emit(payload, False, linhas)
+    return EXIT_OK
 
 def main(argv=None) -> int:
     _force_utf8()
