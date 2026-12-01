@@ -5,7 +5,7 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Artefatos deste ciclo construídos no commit `2a26fae`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `0fba1d7`; o commit que contém este parágrafo é posterior e só altera documentação.
 
 Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs).
 Verificado no HEAD `fd28842` (branch `feat/agent-orchestration`). O commit que
@@ -219,6 +219,7 @@ chamado de autenticado ou homologado.
 | Permissão insuficiente recusada | **PASS** | `403 insufficient_scope` em `/v1/models` com token só de `inference` |
 | Credencial válida aceita | **PASS** | passou do gate para o upstream |
 | Isolamento entre clientes | **PASS** | revogar A não afeta B; escopo não vaza |
+| Instalação facilitada das CLIs | **PASS** | `AgentSpec.install/login` com comandos copiados da doc oficial (23 de 26 CLIs); script remoto só para copiar; execução com argv fixo, `shell=False`, sem elevação e após confirmação; exit 0 do instalador não marca instalado |
 | Nenhum segredo em log/arquivo | **PASS** | cofre guarda `sha256(salt+token)`; segredos de cliente e chave de resultados ficam restritos ao dono por ACL (`fs_security`, verificado), e são apagados se a restrição falhar |
 | Rate limit | **PASS** | `429` com `Retry-After` |
 | Replay | **PASS** | `X-Bridge-Nonce` repetido → `401 replay` |
@@ -307,7 +308,7 @@ No CI roda `scripts/release_check.py --ci` a cada push/PR, como passo **bloquean
 confere a única coisa que o runner pode provar (tag no HEAD e documentos citando o build),
 e foi assim que a deriva de documentação passou a ser pega automaticamente.
 O script **mede** repositório, artefatos e publicação; item que depende do proprietário
-nunca vira PASS. Build dos artefatos: `2a26fae`.
+nunca vira PASS. Build dos artefatos: `0fba1d7`.
 
 | Item | Estado | Detalhe |
 |---|---|---|

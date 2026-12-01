@@ -98,6 +98,13 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 - **Dependência:** `makensis` disponível, hosts macOS/Linux para execução real e R1
   aceito (instalador não deve distribuir proxy sem autenticação).
 
+## Instalação facilitada (R4/R6)
+
+A tela de Agentes passou a mostrar, por CLI, o comando oficial de instalar (por sistema, com
+a URL de onde saiu) e o de login, mais um botão que redispara a descoberta. Script remoto é
+copiado, nunca executado; instalar roda com argv fixo, sem shell, sem elevação e só após
+confirmação em dois passos. Ver `docs/engineering/COMPATIBILITY_MATRIX.md`.
+
 ## R7 — Release estável
 
 - **Estado:** **checklist pronto, publicação pendente** — `scripts/release_check.py` mede
@@ -122,4 +129,4 @@ embutido (ele é R3, separado). Essas linhas ficam **NOT_IN_SCOPE** — não sã
 `UNSUPPORTED` nem rejeição de produto.
 
 
-Artefatos deste ciclo construídos no commit `2a26fae`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `0fba1d7`; o commit que contém este parágrafo é posterior e só altera documentação.

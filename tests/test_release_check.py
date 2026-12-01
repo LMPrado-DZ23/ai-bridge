@@ -374,3 +374,15 @@ def test_ready_to_publish_is_derived_from_the_items(monkeypatch, raiz):
     assert payload['ready_to_publish'] is False
     assert 'native_window' in payload['reason'] or 'BLOCKED' in payload['reason']
     assert payload['ok'] is True             # ok reflete FAIL, não NOT_RUN
+
+
+def test_ci_status_matches_short_head_against_branch_listing(monkeypatch, tmp_path):
+    """`gh --commit` exige SHA completo em algumas versões: o filtro é nosso."""
+    monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')
+    saida = json.dumps([
+        {'headSha': 'ffffffffffff', 'conclusion': 'success'},
+        {'headSha': 'abcdef123456', 'conclusion': 'success'},
+    ])
+    monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, saida))
+    assert rc.ci_status(tmp_path, 'abcdef1')['state'] == 'PASS'
+    assert rc.ci_status(tmp_path, 'abcdef1')['sha'] == 'abcdef1'

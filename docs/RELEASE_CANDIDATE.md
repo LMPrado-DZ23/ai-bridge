@@ -15,13 +15,13 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 024 KB | `d78b2c60…d22e` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 147 KB | `079231b6…edff` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,9 MB | `7f023d74…9efc` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 032 KB | `952d80c5…2aac` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 162 KB | `fe789507…14da` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 61,0 MB | `10c4019e…2209` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-12-01 09:42 no commit `2a26fae`, com os três defeitos desta rodada
+Rebuild de 2026-12-01 12:10 no commit `0fba1d7`, com os três defeitos desta rodada
 fechados (callback OAuth sempre em loopback, cookie removido junto do provedor,
 `config import --force` substituindo e sem gravar `api_key`) e a correção de UI que
 impede o boot de desfazer a navegação do usuário.
@@ -29,7 +29,7 @@ impede o boot de desfazer a navegação do usuário.
 Exercitado no **binário**, não no código:
 
 ```text
-portátil extraído do zip (SHA 2a26fae)
+portátil extraído do zip (SHA 0fba1d7)
   COMO-USAR.txt                         -> inclui AUTENTICACAO, RESULTADOS, JANELA NATIVA, AINDA NAO PROVADO
   ai-bridge-cli.exe plugin build        -> 11 comandos
   ai-bridge-cli.exe plugin validate     -> PASS (validador do host)
@@ -37,6 +37,7 @@ portátil extraído do zip (SHA 2a26fae)
   ai-bridge-cli.exe doctor              -> segredos: restritos ao dono (ACL)
   ai-bridge-cli.exe doctor --quiet      -> exit 0, sem saída (usado pelo hook SessionStart)
   ai-bridge-cli.exe jobs submit         -> existe; sem política sai 4 com motivo (usado pelo delegate)
+  ai-bridge-cli.exe agents matrix       -> 26 CLIs no catálogo, 23 com comando oficial de instalar
   ai-bridge-cli.exe doctor              -> agentes descobertos: 10/19
                                            desktop: janela nativa indisponível — pythonnet não carrega o runtime .NET
   ai-bridge-cli.exe agents matrix       -> total=19 instalados=11 com_launch=8 com_adaptador=6

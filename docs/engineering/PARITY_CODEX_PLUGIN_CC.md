@@ -47,12 +47,13 @@ roadmap `docs/engineering/PRODUCT_COMPLETION.md`.
 | Transferência de contexto além do handoff existente | **NOT_IN_SCOPE** | R2 |
 | Consulta ao conteúdo do resultado da tarefa | **NOT_IN_SCOPE** | R2 |
 | Adaptador de execução para agente que ainda não tem | **NOT_IN_SCOPE** | R4 |
+| Instalação facilitada (comando oficial + login na ficha) | **PASS** | `AgentSpec.install/login`: 23 de 26 CLIs com comando por sistema e URL; sem doc oficial a ficha diz `sem comando oficial`; script remoto só copia |
 
 A saída do agente continua sem persistência; nada de armazenamento novo nesta sessão.
 
 ## Matriz por agente
 
-Artefatos deste ciclo construídos no commit `2a26fae`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `0fba1d7`; o commit que contém este parágrafo é posterior e só altera documentação.
 
 Medido em 2026-11-30 (HEAD `024970b` (build) / `859472a` (docs)) com `agent_registry.discover` no host desta sessão. Cinco colunas
 **independentes**: nenhuma preenche a outra.

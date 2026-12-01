@@ -270,9 +270,10 @@ def ci_status(raiz: Path, head: str) -> dict:
     if not shutil.which('gh'):
         return {'state': 'NOT_RUN', 'reason': 'gh ausente'}
     # Filtrar pelo commit medido: sem isso o item fica verde com CI de outro commit,
-    # e o checklist diria "pronto" para um HEAD que nunca passou.
-    codigo, saida = _run(['gh', 'run', 'list', '--commit', head,
-                          '--limit', '5', '--json', 'headSha,conclusion'], raiz)
+    # e o checklist diria "pronto" para um HEAD que nunca passou. `--commit` exige SHA
+    # completo em algumas versões do gh, então a lista vem por branch e o filtro é nosso.
+    codigo, saida = _run(['gh', 'run', 'list', '--branch', 'feat/agent-orchestration',
+                          '--limit', '20', '--json', 'headSha,conclusion'], raiz)
     if codigo != 0:
         return {'state': 'NOT_RUN', 'reason': saida.strip()[:200]}
     try:
