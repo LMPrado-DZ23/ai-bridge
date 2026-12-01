@@ -15,13 +15,13 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 023 KB | `cd0587e5…3d3a` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 142 KB | `629fc119…3ba0` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,9 MB | `5b5ab98f…cc3c` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 023 KB | `3eccb1dd…85a3` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 144 KB | `bb62ec8d…e7be` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,9 MB | `0affe99a…f36f` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-12-01 06:40 no commit `2009305`, com os três defeitos desta rodada
+Rebuild de 2026-12-01 07:55 no commit `fa3ec78`, com os três defeitos desta rodada
 fechados (callback OAuth sempre em loopback, cookie removido junto do provedor,
 `config import --force` substituindo e sem gravar `api_key`) e a correção de UI que
 impede o boot de desfazer a navegação do usuário.
@@ -29,12 +29,13 @@ impede o boot de desfazer a navegação do usuário.
 Exercitado no **binário**, não no código:
 
 ```text
-portátil extraído do zip (SHA 2009305)
+portátil extraído do zip (SHA fa3ec78)
   COMO-USAR.txt                         -> inclui AUTENTICACAO, RESULTADOS, JANELA NATIVA, AINDA NAO PROVADO
   ai-bridge-cli.exe plugin build        -> 11 comandos
   ai-bridge-cli.exe plugin validate     -> PASS (validador do host)
   ai-bridge-cli.exe sessions kinds      -> codex: supervisor, handoff, rerun; nativa: não
   ai-bridge-cli.exe doctor              -> segredos: restritos ao dono (ACL)
+  ai-bridge-cli.exe doctor --quiet      -> exit 0, sem saída (usado pelo hook SessionStart)
   ai-bridge-cli.exe doctor              -> agentes descobertos: 10/19
                                            desktop: janela nativa indisponível — pythonnet não carrega o runtime .NET
   ai-bridge-cli.exe agents matrix       -> total=19 instalados=11 com_launch=8 com_adaptador=6

@@ -163,6 +163,9 @@ def cmd_doctor(args) -> int:
                        or 'janela nativa indisponível — ' + '; '.join(
                            (_desktop or {}).get('reasons') or ['motivo desconhecido'])),
     ]
+    if getattr(args, 'quiet', False):
+        # Hook e cron querem só o código de saída; texto aqui poluiria a sessão.
+        return EXIT_OK if payload['ok'] else EXIT_ERROR
     _emit(payload, args.json, lines)
     return EXIT_OK if payload['ok'] else EXIT_ERROR
 
@@ -505,6 +508,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = sub.add_parser('doctor', help='diagnóstico do ambiente e dos agentes')
     doctor.add_argument('--json', action='store_true')
+    doctor.add_argument('--quiet', action='store_true',
+                        help='sem saída de texto; só o código de saída')
     doctor.set_defaults(func=cmd_doctor)
 
     agents = sub.add_parser('agents', help='agentes de código')

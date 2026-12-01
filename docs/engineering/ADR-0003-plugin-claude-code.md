@@ -80,3 +80,20 @@ com plugin quebrado saiu exit 0) — validar por `plugin validate`, não por `--
 
 Depois das correções: `Validation passed` e `These checks found nothing to report`.
 O que continua sem prova é a **execução** de um comando dentro de uma sessão real.
+
+
+## Hooks validados pelo host — e um defeito que eles revelaram (2026-12-01)
+
+`claude plugin validate` foi rodado também na variante com `--hooks`: **Validation passed**,
+e o validador lista os hooks que leu (`SessionStart`, `Stop`).
+
+Rodar os comandos dos hooks de verdade revelou um defeito: `ai-bridge doctor --quiet` **não
+existia** (argparse recusava com `unrecognized arguments`). O `|| true` do hook mascarava a
+falha, então o `SessionStart` nunca diagnosticava nada — hook que parece funcionar e não faz.
+
+Correção: `doctor` ganhou `--quiet` (silencioso, mantendo o código de saída), que serve
+também para cron e automação. Depois disso, `doctor --quiet` sai 0 sem imprimir e
+`gate check --stop-hook` sai 0, ambos exercitados de verdade.
+
+Lição registrada: validar o arquivo de hook não basta — o **comando** dentro dele precisa ser
+executado, senão o mascaramento (`|| true`) esconde um hook inerte.

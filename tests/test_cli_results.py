@@ -67,3 +67,18 @@ def test_enable_and_disable_through_cli(ambiente):
         tr.save('job', 'codex', 'x', consent=True)
     assert cli.main(['results', 'enable', '--on']) == cli.EXIT_OK
     assert tr.enabled() is True
+
+
+def test_doctor_quiet_prints_nothing_and_keeps_exit_code(ambiente, capsys):
+    """Hook do plugin chama `doctor --quiet`; se a flag não existir, o hook nunca roda."""
+    assert cli.main(['doctor', '--quiet']) == cli.EXIT_OK
+    assert capsys.readouterr().out == ''
+
+
+def test_doctor_quiet_flag_is_documented():
+    import subprocess
+    import sys
+
+    saida = subprocess.run([sys.executable, '-m', 'ai_bridge.cli', 'doctor', '--help'],
+                           capture_output=True, text=True, timeout=120)
+    assert '--quiet' in (saida.stdout + saida.stderr)

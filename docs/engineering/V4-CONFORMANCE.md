@@ -5,7 +5,7 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Artefatos deste ciclo construídos no commit `2009305`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `fa3ec78`; o commit que contém este parágrafo é posterior e só altera documentação.
 
 Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs).
 Verificado no HEAD `fd28842` (branch `feat/agent-orchestration`). O commit que
@@ -253,7 +253,7 @@ chamado de autenticado ou homologado.
 | Comandos com paridade ao `codex-plugin-cc` | **PASS (gerado)** | 11 arquivos Markdown: setup, doctor, status, result, cancel, delegate, review, adversarial-review, consensus, rescue, transfer |
 | Sem duplicar o núcleo | **PASS** | comandos chamam `ai-bridge`; teste falha se aparecer lógica de orquestração no plugin |
 | Usa o núcleo por CLI/MCP/API | **PASS** | wrappers da CLI + `.mcp.json` com `ai-bridge mcp serve` |
-| Hooks de ciclo de vida | **PARCIAL** | `SessionStart`/`Stop` gerados apenas com `--hooks`; dependem do host |
+| Hooks de ciclo de vida | **PASS (gerado e validado)** | variante `--hooks` passa no `claude plugin validate`; os comandos dos hooks foram executados (`doctor --quiet` → 0 silencioso, `gate check --stop-hook` → 0) |
 | Review gate opt-in com limites | **PASS** | `max_iterations`, `timeout_seconds`, `budget_tokens`, `interruptible: true` |
 | Instalação e remoção em ambiente descartável | **PASS** | idempotentes; recusa sobrescrever/remover o que não é nosso |
 | Validação pelo host (`claude plugin validate`) | **PASS** | `ai-bridge plugin validate`: **Validation passed**, sem erro nem aviso; controle negativo (manifesto inválido) reprova com o erro do host |
@@ -306,7 +306,7 @@ No CI roda `scripts/release_check.py --ci` a cada push/PR, como passo **bloquean
 confere a única coisa que o runner pode provar (tag no HEAD e documentos citando o build),
 e foi assim que a deriva de documentação passou a ser pega automaticamente.
 O script **mede** repositório, artefatos e publicação; item que depende do proprietário
-nunca vira PASS. Build dos artefatos: `2009305`.
+nunca vira PASS. Build dos artefatos: `fa3ec78`.
 
 | Item | Estado | Detalhe |
 |---|---|---|
