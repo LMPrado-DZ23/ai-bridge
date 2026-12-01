@@ -27,6 +27,9 @@ COMMANDS = {
     "copilot": ("copilot", "-p"),
     "gemini": ("gemini", "-p"),
     "opencode": ("opencode", "run", "--"),
+    # Provados no --help em 2026-12-01: `-p/--prompt` não-interativo.
+    "qwen": ("qwen", "-p"),
+    "kimi": ("kimi", "-p"),
 }
 
 DEFAULT_MAX_OUTPUT_BYTES = 200_000

@@ -47,8 +47,8 @@ def test_matrix_separates_launch_from_adapters(monkeypatch, tmp_path):
         'agents': [
             {'id': 'codex', 'installed': True, 'state': 'discovered', 'version': '1.0',
              'path': None},
-            {'id': 'opencode', 'installed': True, 'state': 'discovered',
-             'version': '1.19.6', 'path': None},
+            {'id': 'gemini', 'installed': True, 'state': 'discovered',
+             'version': '0.71.1', 'path': None},
             {'id': 'grok', 'installed': False, 'state': 'not_found', 'version': None},
         ],
         'counts': {'total': 3, 'discovered': 2},
@@ -60,11 +60,11 @@ def test_matrix_separates_launch_from_adapters(monkeypatch, tmp_path):
     resultado = ac.matrix(force=True)
     por_id = {item['agent']: item for item in resultado['agents']}
 
-    # codex tem adaptador e lançamento; opencode só lançamento; grok nada
+    # codex tem adaptador e lançamento; gemini só lançamento; grok nada
     assert por_id['codex']['adapters'] == ['delegate', 'review']
     assert por_id['codex']['launch'] is not None
-    assert por_id['opencode']['adapters'] == []
-    assert por_id['opencode']['launch'] is not None
+    assert por_id['gemini']['adapters'] == []
+    assert por_id['gemini']['launch'] is not None
     assert por_id['grok']['launch'] is None
     assert por_id['grok']['installed'] is False
 

@@ -77,8 +77,10 @@ execução". São duas camadas diferentes:
 
 - **lançamento** (`agents.COMMANDS`, 6): `codex`, `claude`, `cursor`, `copilot`,
   `gemini`, `opencode` — como o runner chama o binário;
-- **adaptador governado** (`adapters/execution.ADAPTERS`, 2): `codex` (`review`,
-  `delegate`) e `claude` (`delegate`) — modos que o contrato de execução sabe planejar.
+- **adaptador governado** (`adapters/execution.ADAPTERS`): `codex` (`review`,
+  `delegate`), `claude` (`delegate`) e, desde a fatia 2 do R4, `copilot`, `opencode`,
+  `qwen` e `kimi` (`delegate`, com prompt em argv) — todos com a flag provada no `--help`
+  da versão instalada; a matriz marca `unknown` quando essa flag desaparece.
 
 Ter lançamento e não ter adaptador não é incompatibilidade: é trabalho pendente (R4).
 

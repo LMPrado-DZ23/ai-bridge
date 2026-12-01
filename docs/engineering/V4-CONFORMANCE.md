@@ -266,5 +266,5 @@ chamado de autenticado ou homologado.
 | Não inventar flags | **PASS** | capacidade só vira `true` quando a flag aparece no `--help`; senão `unknown` |
 | Agente não instalado ≠ incompatível | **PASS** | linha `installed: false` sem `UNSUPPORTED` |
 | Separação inferência × agente autônomo | **PASS** | DeepSeek continua provedor de inferência; não é listado como agente |
-| Adaptadores novos (copilot/opencode/qwen/kimi provados no help) | **NOT_RUN** | flag observada, adaptador ainda não implementado |
+| Adaptadores novos (copilot/opencode/qwen/kimi) | **PASS (plano)** | `delegate` planejado a partir da flag observada; recusa quando a flag desaparece; execução real segue BLOCKED_BY_EXTERNAL |
 | Execução real por agente | **BLOCKED_BY_EXTERNAL** | ACL do host para escrita em `~/.codex` |

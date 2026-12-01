@@ -100,6 +100,22 @@ ADAPTERS: dict[str, dict[str, dict]] = {
         # `-p` é o modo não-interativo; não há subcomando de revisão verificado.
         'delegate': {'prefix': ('-p',), 'required': ('-p',), 'stdin_prompt': False},
     },
+    # Os quatro abaixo vieram do help das versões instaladas em 2026-12-01:
+    # copilot `-p/--prompt`, opencode `run [message..]`, qwen `-p/--prompt`,
+    # kimi `-p, --prompt <prompt>`. O prompt vai em argv (nenhum declara stdin).
+    'copilot': {
+        'delegate': {'prefix': ('-p',), 'required': ('--prompt',), 'stdin_prompt': False},
+    },
+    'opencode': {
+        'delegate': {'prefix': ('run',), 'required': ('opencode run',),
+                     'stdin_prompt': False},
+    },
+    'qwen': {
+        'delegate': {'prefix': ('-p',), 'required': ('--prompt',), 'stdin_prompt': False},
+    },
+    'kimi': {
+        'delegate': {'prefix': ('-p',), 'required': ('--prompt',), 'stdin_prompt': False},
+    },
 }
 
 

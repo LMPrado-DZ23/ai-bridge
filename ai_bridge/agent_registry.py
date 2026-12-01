@@ -106,6 +106,7 @@ SPECS: tuple[AgentSpec, ...] = (
         description='CLI do GitHub Copilot para tarefas assistidas no terminal.',
         binaries=('copilot',),
         docs='https://docs.github.com/en/copilot',
+        capability_flags=('-p', '--prompt', '--model', '--output-format'),
     ),
     AgentSpec(
         id='gemini',
@@ -120,6 +121,7 @@ SPECS: tuple[AgentSpec, ...] = (
         description='Agente de código open source com interface de terminal.',
         binaries=('opencode',),
         docs='https://opencode.ai',
+        capability_flags=('opencode run', '--model'),
     ),
     AgentSpec(
         id='aider',
@@ -170,6 +172,7 @@ SPECS: tuple[AgentSpec, ...] = (
         description='CLI do Qwen Code para trabalho em repositório.',
         binaries=('qwen',),
         docs='https://github.com/QwenLM/qwen-code',
+        capability_flags=('-p', '--prompt', '--model', '--output-format'),
     ),
     AgentSpec(
         id='rea-agents',
@@ -191,6 +194,7 @@ SPECS: tuple[AgentSpec, ...] = (
         description='CLI do Kimi (Moonshot) para trabalho em repositório.',
         binaries=('kimi', 'kimi-cli', 'moonshot'),
         docs='https://kimi.moonshot.cn',
+        capability_flags=('-p', '--prompt', '--model', '--output-format'),
     ),
     AgentSpec(
         id='grok',
