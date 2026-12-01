@@ -37,7 +37,12 @@ import httpx
 try:  # Python 3.11+; usado apenas pelo adaptador do Wrangler
     import tomllib
 except ImportError:  # pragma: no cover - Python 3.10
-    tomllib = None  # type: ignore[assignment]
+    try:
+        # `tomli` é a mesma biblioteca que virou `tomllib`; declarada em
+        # requirements/pyproject só para python_version < 3.11.
+        import tomli as tomllib  # type: ignore[no-redef]
+    except ImportError:
+        tomllib = None  # type: ignore[assignment]
 
 
 log = logging.getLogger(__name__)
@@ -48,16 +53,29 @@ USER_AGENT = 'ai-bridge/1.0.0'
 
 
 class MissingCredentials(RuntimeError):
-    """Raised when an OAuth provider has no usable session."""
+    """Raised when an OAuth provider has no usable session.
 
-    def __init__(self, provider_name: str, source: str, hint: str = ''):
+    `reason` separa os dois casos que o usuário precisa distinguir: não há sessão
+    (`missing`) e a sessão existe mas não pôde ser renovada (`expired`). Antes os
+    dois diziam "não encontrada", o que manda procurar o problema no lugar errado.
+    """
+
+    def __init__(self, provider_name: str, source: str, hint: str = '',
+                 reason: str = 'missing'):
         self.provider_name = provider_name
         self.source = source
         self.hint = hint
-        message = (
-            f'Sessão OAuth não encontrada para o provedor "{provider_name}" '
-            f'(fonte: {source}).'
-        )
+        self.reason = reason
+        if reason == 'expired':
+            message = (
+                f'A sessão OAuth do provedor "{provider_name}" (fonte: {source}) '
+                'expirou e não foi possível renová-la.'
+            )
+        else:
+            message = (
+                f'Sessão OAuth não encontrada para o provedor "{provider_name}" '
+                f'(fonte: {source}).'
+            )
         if hint:
             message += f' {hint}'
         super().__init__(message)
@@ -97,6 +115,37 @@ class ResolvedAuth:
 
 # ─── Helpers ───────────────────────────────────────────────────────────────────
 
+class DestinationError(ValueError):
+    """Destino inválido (esquema, host ou credencial embutida)."""
+
+
+ALLOWED_SCHEMES = ('http://', 'https://')
+
+
+def safe_base_url(value) -> str:
+    """Normaliza e valida o destino: só http/https, sem credencial embutida.
+
+    `httpx` aceita qualquer esquema até tentar conectar, então um `file://` ou
+    `ftp://` salvo por engano só falharia na hora do pedido, com erro genérico.
+    Recusar aqui dá mensagem clara e evita destinos que não são HTTP.
+    """
+    text = str(value or '').strip().rstrip('/')
+    if not text:
+        raise DestinationError('destino vazio')
+    lowered = text.lower()
+    if not lowered.startswith(ALLOWED_SCHEMES):
+        raise DestinationError(
+            f'destino precisa começar com http:// ou https://: {text[:60]}')
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(text)
+    if parts.username or parts.password:
+        raise DestinationError('destino não pode conter usuário/senha na URL')
+    if not parts.hostname:
+        raise DestinationError(f'destino sem host: {text[:60]}')
+    return text
+
+
 def _jwt_exp(token: str) -> float:
     """Read ``exp`` from a JWT without verifying it (we only need scheduling)."""
     try:
@@ -109,15 +158,26 @@ def _jwt_exp(token: str) -> float:
         return 0.0
 
 
+CREDENTIAL_MODE = 0o600
+
+
 def _atomic_write(path: Path, data: dict):
+    """Grava credenciais com escrita atômica e permissão restrita.
+
+    O arquivo carrega access/refresh token: nascer com o umask do processo
+    (0644 em sistemas POSIX comuns) o deixaria legível por outros usuários.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.ai-bridge.tmp')
-    tmp.write_text(json.dumps(data, indent=2), 'utf-8')
-    if path.exists():
-        try:
-            os.chmod(tmp, path.stat().st_mode)
-        except OSError:
-            pass
+    payload = json.dumps(data, indent=2)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0)
+    descriptor = os.open(tmp, flags, CREDENTIAL_MODE)
+    with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+        handle.write(payload)
+    try:
+        os.chmod(tmp, CREDENTIAL_MODE)   # POSIX: umask não pode ampliar
+    except OSError:
+        pass
     tmp.replace(path)
 
 
@@ -655,6 +715,15 @@ SOURCES = {source.name: source for source in (CodexSource(), ClaudeSource(), Gem
                                              CloudflareSource(), CopilotSource())}
 _CACHE: dict[str, Token] = {}
 _LOCK = threading.RLock()
+# Um lock por provedor: renovação é *single-flight*. Dois pedidos simultâneos com
+# token expirado renovariam duas vezes; com refresh token rotativo o segundo usa
+# um token já consumido e a sessão do usuário cai.
+_PROVIDER_LOCKS: dict[str, threading.RLock] = {}
+
+
+def _provider_lock(name: str) -> threading.RLock:
+    with _LOCK:
+        return _PROVIDER_LOCKS.setdefault(name, threading.RLock())
 
 
 # ─── PKCE (login próprio, quando não existe sessão da CLI) ─────────────────────
@@ -786,6 +855,12 @@ def _load_or_refresh(provider: dict, *, force: bool = False) -> Token:
     source = get_source(str(auth.get('source', '')))
     name = str(provider.get('name', ''))
 
+    with _provider_lock(name):
+        return _load_or_refresh_locked(provider, source, name, auth, force=force)
+
+
+def _load_or_refresh_locked(provider: dict, source, name: str, auth: dict, *,
+                            force: bool = False) -> Token:
     with _LOCK:
         token = None if force else _CACHE.get(name)
 
@@ -795,6 +870,13 @@ def _load_or_refresh(provider: dict, *, force: bool = False) -> Token:
             raise MissingCredentials(name, source.name, source.login_hint)
 
     if not token.access_token or token.expired() or force:
+        # Outra thread pode ter renovado enquanto esperávamos o lock.
+        if not force:
+            fresh = source.load()
+            if fresh is not None and fresh.access_token and not fresh.expired():
+                with _LOCK:
+                    _CACHE[name] = fresh
+                return fresh
         refreshed = source.refresh(
             token,
             client_id=str(auth.get('client_id', '') or ''),
@@ -802,7 +884,8 @@ def _load_or_refresh(provider: dict, *, force: bool = False) -> Token:
             token_url=str(auth.get('token_url', '') or ''),
         )
         if refreshed is None:
-            raise MissingCredentials(name, source.name, source.login_hint)
+            raise MissingCredentials(name, source.name, source.login_hint,
+                                     reason='expired')
         try:
             source.save(refreshed)
         except OSError as exc:  # token válido em memória mesmo sem escrever no disco
@@ -829,7 +912,7 @@ def resolve(provider: dict, *, protocol: str = '', force_refresh: bool = False) 
             headers[header_name] = cookie
         return ResolvedAuth(
             headers=headers,
-            base_url=str(provider.get('base_url', '')).rstrip('/'),
+            base_url=safe_base_url(provider.get('base_url')),
             protocol=protocol or str(provider.get('protocol', '') or 'chat'),
             source='cookie',
         )
@@ -846,7 +929,7 @@ def resolve(provider: dict, *, protocol: str = '', force_refresh: bool = False) 
             headers['Authorization'] = f'Bearer {key.strip()}'
         return ResolvedAuth(
             headers=headers,
-            base_url=str(provider.get('base_url', '')).rstrip('/'),
+            base_url=safe_base_url(provider.get('base_url')),
             protocol=protocol or str(provider.get('protocol', '') or 'chat'),
         )
 
@@ -866,7 +949,7 @@ def resolve(provider: dict, *, protocol: str = '', force_refresh: bool = False) 
         )
     return ResolvedAuth(
         headers=headers,
-        base_url=base_url,
+        base_url=safe_base_url(base_url),
         protocol=protocol or str(provider.get('protocol', '') or source.default_protocol),
         source=source.name,
         account_id=token.account_id,

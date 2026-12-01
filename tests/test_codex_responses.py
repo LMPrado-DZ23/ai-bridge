@@ -1,8 +1,13 @@
 """Regression tests for Codex config safety and Responses API translation."""
 import json
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 from ai_bridge import codex, config, responses_api
+
+import pytest
 
 
 def test_codex_connect_and_disconnect_preserve_existing_provider(tmp_path, monkeypatch):
@@ -241,3 +246,96 @@ def test_responses_developer_role_is_mapped_to_supported_system_role():
         {"role": "system", "content": "Follow the user's instruction."},
         {"role": "user", "content": "hello"},
     ]
+
+
+# ─── itens sem conteúdo de conversa (revisão adversarial) ──────────────────
+
+def test_reasoning_item_does_not_become_an_empty_user_turn():
+    """O Codex reenvia itens `reasoning`; eles não são turno de conversa."""
+    request = responses_api.to_chat_request({
+        'input': [
+            {'type': 'reasoning', 'id': 'rs_1', 'summary': []},
+            {'type': 'message', 'role': 'user',
+             'content': [{'type': 'input_text', 'text': 'olá'}]},
+        ],
+    }, 'modelo')
+    roles = [(m['role'], m['content']) for m in request['messages']]
+    assert roles == [('user', 'olá')]
+
+
+def test_unknown_item_type_is_skipped_not_turned_into_a_message():
+    request = responses_api.to_chat_request({
+        'input': [
+            {'type': 'item_reference', 'id': 'ref_1'},
+            {'type': 'message', 'role': 'user',
+             'content': [{'type': 'input_text', 'text': 'ok'}]},
+        ],
+    }, 'modelo')
+    assert [m['role'] for m in request['messages']] == ['user']
+
+
+def test_reasoning_between_call_and_output_keeps_the_pair_together():
+    request = responses_api.to_chat_request({
+        'input': [
+            {'type': 'function_call', 'call_id': 'c1', 'name': 'buscar',
+             'arguments': '{"q": "x"}'},
+            {'type': 'reasoning', 'id': 'rs_2', 'summary': []},
+            {'type': 'function_call_output', 'call_id': 'c1', 'output': 'achado'},
+        ],
+    }, 'modelo')
+    messages = request['messages']
+    assert messages[0]['role'] == 'assistant'
+    assert messages[0]['tool_calls'][0]['id'] == 'c1'
+    assert messages[1] == {'role': 'tool', 'tool_call_id': 'c1', 'content': 'achado'}
+    assert len(messages) == 2
+
+
+def test_image_input_raises_a_clear_error_instead_of_sending_garbage():
+    with pytest.raises(ValueError, match='imagens'):
+        responses_api.to_chat_request({
+            'input': [{'type': 'message', 'role': 'user', 'content': [
+                {'type': 'input_image', 'image_url': 'data:...'}]}],
+        }, 'modelo')
+
+
+# ─── state do Codex: atômico e tolerante a corrupção (round 14) ──────────
+
+@pytest.fixture
+def codex_home(tmp_path, monkeypatch):
+    from ai_bridge import codex
+
+    root = tmp_path / 'codex'
+    root.mkdir()
+    monkeypatch.setattr(codex, 'CODEX_DIR', root)
+    monkeypatch.setattr(codex, 'CODEX_CONFIG', root / 'config.toml')
+    monkeypatch.setattr(codex, 'CODEX_CATALOG_FILE', root / 'models.json')
+    monkeypatch.setattr(codex, '_STATE_FILE', root / 'state.json')
+    return root
+
+
+def test_corrupt_state_is_treated_as_absent_and_leaves_the_file_alone(codex_home):
+    """Sem state legível não dá para provar que o bloco é nosso: não remover."""
+    from ai_bridge import codex
+
+    original = 'model = "gpt-5"\n\n[model_providers.ai_bridge]\nbase_url = "http://127.0.0.1:1"\n'
+    codex.CODEX_CONFIG.write_text(original, encoding='utf-8')
+    codex._STATE_FILE.write_text('{ truncado', encoding='utf-8')
+
+    codex.disconnect()
+
+    assert codex.CODEX_CONFIG.read_text(encoding='utf-8') == original
+
+
+def test_state_is_written_atomically_without_leftover_temp(codex_home):
+    from ai_bridge import codex
+
+    codex._write_state({'backup': None, 'original_model': None})
+    assert codex._read_state() == {'backup': None, 'original_model': None}
+    assert not (codex_home / 'state.json.tmp').exists()
+
+
+def test_read_state_rejects_a_non_object(codex_home):
+    from ai_bridge import codex
+
+    codex._STATE_FILE.write_text('["lista"]', encoding='utf-8')
+    assert codex._read_state() is None

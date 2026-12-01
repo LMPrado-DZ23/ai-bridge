@@ -19,6 +19,42 @@ let _refreshTimer = null;
 let _editingProvider = null;
 
 // ── Pywebview bridge ───────────────────────────────────────────────────────────
+//
+// Em modo navegador (pywebview indisponível) o servidor local injeta
+// `window.__BRIDGE_TOKEN__` e a mesma API é chamada por HTTP. O contrato é
+// idêntico: mesmo nome de método, mesmos argumentos, mesmo retorno.
+
+function _httpApi() {
+  const token = window.__BRIDGE_TOKEN__;
+  if (!token) return null;
+  return new Proxy({}, {
+    get: (_target, method) => async (...args) => {
+      try {
+        const response = await fetch(`/api/${String(method)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Bridge-Token': token },
+          body: JSON.stringify({ args }),
+        });
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          console.error('api error', method, response.status, detail.error || '');
+          return { ok: false, error: detail.error || `HTTP ${response.status}` };
+        }
+        return await response.json();
+      } catch (e) {
+        console.error('api error', method, e);
+        return { ok: false, error: String(e) };
+      }
+    },
+  });
+}
+
+if (!(window.pywebview && window.pywebview.api) && window.__BRIDGE_TOKEN__) {
+  window.pywebview = { api: _httpApi() };
+  // Marca o modo navegador: não existe `pywebviewready` aqui, então o boot
+  // precisa acontecer pelo caminho de fallback.
+  window.__BRIDGE_BROWSER__ = true;
+}
 
 async function api(method, ...args) {
   try {
@@ -50,19 +86,26 @@ function toast(msg, type = 'info') {
 // ── Navigation ────────────────────────────────────────────────────────────────
 
 function go(screen, extra) {
+  if (_bootInFlight) _navDuringBoot = true;
   document.querySelectorAll('.ab-screen').forEach(s => s.hidden = true);
   const el = document.querySelector(`[data-screen="${screen}"]`);
   if (!el) return;
   el.hidden = false;
   _currentScreen = screen;
+  if (screen !== 'jobs') stopJobsRefresh();   // sair de Tarefas encerra o auto-refresh
 
   if (screen === 'home') renderHome();
   else if (screen === 'target') { _currentTarget = extra; renderTarget(extra); }
   else if (screen === 'providers') renderProviders();
   else if (screen === 'add') { _editingProvider = extra || null; renderAdd(extra); }
-  else if (screen === 'settings') renderSettings();
+  else if (screen === 'settings') { renderSettings(); renderAuthCard(); }
   else if (screen === 'monitor') renderMonitor();
   else if (screen === 'logs') renderLogs();
+  else if (screen === 'agents') renderAgents();
+  else if (screen === 'jobs') { renderJobs(); renderResultsCard(); }
+  else if (screen === 'reviews') renderReviews();
+  else if (screen === 'workflows') renderWorkflows();
+  else if (screen === 'mcp') renderMcp();
   renderSidebar();
 }
 
@@ -78,13 +121,18 @@ function renderSidebar() {
       const state = t.connected ? 'on' : t.installed ? 'idle' : 'off';
       const active = _currentScreen === 'target' && _currentTarget === t.id;
       const hint = t.connected ? 'conectado' : t.installed ? 'instalado' : '—';
-      return `<button type="button" class="ab-navitem${active ? ' is-active' : ''}" data-nav-target="${escHtml(t.id)}">
+      // Destino ausente não abre tela de configuração: não há o que configurar.
+      const abrir = t.installed || t.connected;
+      return `<button type="button" class="ab-navitem${active ? ' is-active' : ''}"
+        ${abrir ? '' : 'disabled aria-disabled="true" title="Não instalado nesta máquina"'}
+        data-nav-target="${escHtml(t.id)}">
         <span class="ab-navdot ab-navdot--${state}"></span>
         <span class="ab-navitem__name">${escHtml(t.name)}</span>
         <span class="ab-navitem__hint">${hint}</span>
       </button>`;
     }).join('');
     targetsEl.querySelectorAll('[data-nav-target]').forEach(btn => {
+      if (btn.disabled) return;
       btn.addEventListener('click', () => go('target', btn.dataset.navTarget));
     });
   }
@@ -112,6 +160,44 @@ function renderSidebar() {
   if (monitorBtn) monitorBtn.classList.toggle('is-active', _currentScreen === 'monitor');
   const logsBtn = document.getElementById('btn-logs');
   if (logsBtn) logsBtn.classList.toggle('is-active', _currentScreen === 'logs');
+  const jobsBtn = document.getElementById('btn-jobs');
+  if (jobsBtn) {
+    jobsBtn.classList.toggle('is-active', _currentScreen === 'jobs');
+    if (_currentScreen === 'jobs') jobsBtn.setAttribute('aria-current', 'page');
+    else jobsBtn.removeAttribute('aria-current');
+  }
+  const mcpBtn = document.getElementById('btn-mcp');
+  if (mcpBtn) {
+    mcpBtn.classList.toggle('is-active', _currentScreen === 'mcp');
+    if (_currentScreen === 'mcp') mcpBtn.setAttribute('aria-current', 'page');
+    else mcpBtn.removeAttribute('aria-current');
+  }
+  const workflowsBtn = document.getElementById('btn-workflows');
+  if (workflowsBtn) {
+    workflowsBtn.classList.toggle('is-active', _currentScreen === 'workflows');
+    if (_currentScreen === 'workflows') workflowsBtn.setAttribute('aria-current', 'page');
+    else workflowsBtn.removeAttribute('aria-current');
+  }
+  const reviewsBtn = document.getElementById('btn-reviews');
+  if (reviewsBtn) {
+    reviewsBtn.classList.toggle('is-active', _currentScreen === 'reviews');
+    if (_currentScreen === 'reviews') reviewsBtn.setAttribute('aria-current', 'page');
+    else reviewsBtn.removeAttribute('aria-current');
+  }
+  const agentsBtn = document.getElementById('btn-agents');
+  if (agentsBtn) {
+    agentsBtn.classList.toggle('is-active', _currentScreen === 'agents');
+    if (_currentScreen === 'agents') agentsBtn.setAttribute('aria-current', 'page');
+    else agentsBtn.removeAttribute('aria-current');
+  }
+
+  // Consistência de acessibilidade: todo item ativo anuncia a página atual.
+  // Antes só alguns itens recebiam aria-current; em Configurações, Monitoramento e
+  // Logs o leitor de tela não sabia onde estava (medido: aria-current = 0).
+  document.querySelectorAll('.ab-navitem').forEach(btn => {
+    if (btn.classList.contains('is-active')) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
 
   const countEl = document.getElementById('home-provider-count');
   if (countEl) countEl.textContent = providers.length;
@@ -128,7 +214,77 @@ function renderSidebar() {
 
 // ── Render: Home ──────────────────────────────────────────────────────────────
 
+async function renderSessionCard() {
+  const card = document.getElementById('session-card');
+  const box = document.getElementById('session-options');
+  const status = document.getElementById('session-status');
+  if (!card || !box) return;
+  const provCount = _state.providers ? _state.providers.length : 0;
+
+  const res = await api('detected_sessions');
+  const sessions = (res && res.sessions) || [];
+  const semModelos = (_state.providers || []).filter(p => !(p.models || []).length);
+  // O card fica enquanto faltar modelo: provedor sem modelo não atende e o
+  // usuário precisa da orientação na tela, não de um toast que some.
+  if ((provCount > 0 && semModelos.length === 0) || sessions.length === 0 && semModelos.length === 0) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  if (status && semModelos.length) {
+    status.textContent = `${semModelos.map(p => p.name).join(', ')} sem modelos: ` +
+      'abra Provedores > Editar e informe a lista, ou use Atualizar modelos.';
+  }
+  box.innerHTML = sessions.map(item => `
+    <button type="button" class="ab-btn ab-btn--primary ab-btn--sm" data-session="${escHtml(item.source)}">
+      Usar ${escHtml(item.label)}
+    </button>`).join(' ');
+  box.querySelectorAll('[data-session]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const created = await api('create_provider_from_session', btn.dataset.session);
+      if (created && created.ok) {
+        const semModelos = !created.models;
+        const dica = (created.discovery && created.discovery.hint) || '';
+        toast(semModelos
+          ? `Provedor ${created.name} criado, mas ainda sem modelos.`
+          : `Provedor ${created.name} criado com ${created.models} modelo(s).`,
+          semModelos ? 'info' : 'success');
+        // Sem modelo o provedor não atende: dizer o que fazer, não só "criado".
+        if (status) {
+          status.textContent = semModelos
+            ? `${created.label}: ${created.base_url} — sem modelos. ${dica}`
+            : `${created.label}: ${created.base_url}`;
+        }
+        await refresh();
+        await renderHome();
+      } else {
+        const msg = (created && (created.error || created.reason)) || 'Não foi possível criar o provedor.';
+        toast(msg, 'error');
+        if (status) status.textContent = msg;
+        btn.disabled = false;
+      }
+    });
+  });
+  if (status && !status.textContent) {
+    status.textContent = 'Nada é enviado a lugar nenhum até você usar um provedor.';
+  }
+}
+
 function renderHome() {
+  renderSessionCard();
+  const warning = document.getElementById('port-warning');
+  const warningMsg = document.getElementById('port-warning-msg');
+  if (warning) {
+    const fallback = !!_state.port_fallback;
+    warning.hidden = !fallback;
+    if (fallback && warningMsg) {
+      warningMsg.textContent =
+        `O proxy está em ${_state.port} porque a porta ${_state.configured_port} ` +
+        'está ocupada. Aponte o cliente para a porta exibida ou libere a original.';
+    }
+  }
+
   const provCount = _state.providers ? _state.providers.length : 0;
   const badge = document.getElementById('home-provider-count');
   if (badge) badge.textContent = provCount > 0 ? provCount : '';
@@ -136,7 +292,10 @@ function renderHome() {
   const container = document.getElementById('target-cards');
   if (!container) return;
 
-  const targets = _state.targets || [];
+  // Só entra na home o destino que existe nesta máquina (ou já conectado).
+  const allTargets = _state.targets || [];
+  const targets = allTargets.filter(t => t.installed || t.connected);
+  const missingTargets = allTargets.length - targets.length;
   if (targets.length === 0) {
     container.innerHTML = '<div class="ab-empty">Carregando alvos…</div>';
     return;
@@ -149,10 +308,14 @@ function renderHome() {
     else if (t.connected) { dotClass += ' ab-target-card__dot--connected'; statusLabel = 'Conectado'; }
     else if (t.installed) { dotClass += ' ab-target-card__dot--available'; statusLabel = 'Instalado'; }
     else { dotClass += ' ab-target-card__dot--unavailable'; statusLabel = 'Não instalado'; }
+    // Destino não instalado não promete integração: sem ação, e com o motivo no title.
+    const clickable = t.installed || t.connected;
 
     const icon = ICONS[t.id] || ICONS.bridge;
 
-    return `<button class="ab-target-card" data-target="${t.id}">
+    return `<button class="ab-target-card" data-target="${escHtml(t.id)}"
+      ${clickable ? '' : 'disabled aria-disabled="true" title="Não instalado nesta máquina"'}
+      ${clickable ? '' : 'style="opacity:.55;cursor:not-allowed"'}>
       <div class="ab-target-card__icon">${icon}</div>
       <div class="ab-target-card__body">
         <div class="ab-target-card__name">${t.name}</div>
@@ -166,8 +329,16 @@ function renderHome() {
   }).join('');
 
   container.querySelectorAll('.ab-target-card').forEach(card => {
+    if (card.disabled) return;
     card.addEventListener('click', () => go('target', card.dataset.target));
   });
+
+  const missingNote = document.getElementById('targets-missing');
+  if (missingNote) {
+    missingNote.textContent = missingTargets
+      ? `${missingTargets} destino(s) não instalado(s) nesta máquina ficam fora da lista.`
+      : '';
+  }
 
   const stats = document.getElementById('home-stats');
   if (stats) {
@@ -253,9 +424,13 @@ function renderTarget(key) {
 
 // ── Render: Providers list ────────────────────────────────────────────────────
 
-function renderProviders() {
+async function renderProviders() {
   const container = document.getElementById('provider-list-screen');
   if (!container) return;
+  // Diagnóstico local: credencial, validade e URL do request por provedor.
+  const diag = await api('provider_diagnostics');
+  const info = {};
+  for (const row of (diag && diag.providers) || []) info[row.name] = row;
 
   const providers = _state.providers || [];
   if (providers.length === 0) {
@@ -266,6 +441,7 @@ function renderProviders() {
   container.innerHTML = providers.map(p => {
     const modelCount = (p.models || []).length;
     const auth = p.auth || { kind: 'api_key' };
+    const d = info[p.name] || null;
     const isOauth = auth.kind === 'oauth';
     const isCookie = auth.kind === 'cookie';
     const badge = isOauth
@@ -282,11 +458,22 @@ function renderProviders() {
       ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" data-login="${escHtml(p.name)}">Entrar</button>` : '';
     const reauthBtn = (isOauth && auth.connected)
       ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" data-reauth="${escHtml(p.name)}">Reautenticar</button>` : '';
+    // Diagnostico local: credencial, validade e URL do request.
+    const diagParts = [];
+    if (d) {
+      diagParts.push(`credencial: ${d.credential}`);
+      if (d.expires_at) diagParts.push(`expira ${d.expires_at}`);
+      if (d.request_url) diagParts.push(`POST ${d.request_url}`);
+    }
+    const diagLine = diagParts.length
+      ? `<div class="ab-provider-item__diag ab-hint">${escHtml(diagParts.join(' · '))}</div>` : '';
+
     return `<div class="ab-provider-item">
       <div class="ab-provider-item__icon">${initial}</div>
       <div class="ab-provider-item__info">
         <div class="ab-provider-item__name">${escHtml(p.name)} ${badge} ${session}</div>
         <div class="ab-provider-item__sub">${escHtml(meta)}</div>
+        ${diagLine}
       </div>
       <div class="ab-provider-item__actions">
         ${loginBtn}
@@ -354,6 +541,867 @@ function renderProviders() {
   });
 }
 
+// ── Render: Agentes (descoberta read-only) ───────────────────────────────────
+
+const AGENT_STATE_BADGE = {
+  discovered: '<span class="ab-badge ab-badge--ok">instalado</span>',
+  wrapper_rejected: '<span class="ab-badge ab-badge--off">wrapper bloqueado</span>',
+  unsupported_platform: '<span class="ab-badge ab-badge--off">plataforma não suportada</span>',
+  unavailable: '<span class="ab-badge ab-badge--off">indisponível</span>',
+  not_found: '<span class="ab-badge ab-badge--off">não instalado</span>',
+};
+
+function agentVersionLabel(agent) {
+  if (agent.version_status === 'ok') return escHtml(agent.version || 'versão não informada');
+  if (agent.version_status === 'timeout') return 'versão: sem resposta';
+  if (agent.version_status === 'error') return 'versão: erro ao executar';
+  if (agent.version_status === 'unexpected') return 'versão: resposta não reconhecida';
+  return 'versão não lida';
+}
+
+function agentClaims(agent) {
+  // As quatro dimensões nunca são colapsadas num único rótulo.
+  const auth = (agent.auth && agent.auth.status) || 'unknown';
+  const connected = agent.connected || 'not_applicable';
+  const tested = agent.tested || 'not_run';
+  const testedLabel = tested === 'not_run' ? 'não testado' : tested;
+  return `autenticação: ${auth === 'unknown' ? 'desconhecida' : auth} · conectado: ${connected === 'not_applicable' ? 'n/a' : connected} · ${testedLabel}`;
+}
+
+
+// Execução: o texto da tela segue a política real, não uma constante de versão.
+let _policyCache = null;
+
+async function executionPolicy() {
+  if (_policyCache && (Date.now() - _policyCache.at) < 15000) return _policyCache.value;
+  const res = await api('execution_policy_status');
+  _policyCache = { at: Date.now(), value: res || { ok: false, enabled: false } };
+  return _policyCache.value;
+}
+
+function describePolicy(policy) {
+  if (!policy || !policy.enabled) {
+    return 'Execução desligada: crie uma política (aba Tarefas) para liberar agentes, '
+      + 'diretórios e limites. Sem ela nada roda.';
+  }
+  const agentes = (policy.agents || []).join(', ') || '—';
+  const raizes = (policy.workspace_roots || []).length;
+  const até = policy.expires_at ? `válida até ${policy.expires_at}` : 'sem prazo';
+  return `Execução liberada pela política (${até}) · agentes: ${agentes} · `
+    + `${raizes} diretório(s) permitido(s) · teto de ${policy.max_timeout_seconds || '—'}s`;
+}
+
+async function applyExecutionPolicy() {
+  const policy = await executionPolicy();
+  const texto = describePolicy(policy);
+  const agentsNote = document.getElementById('agents-exec-note');
+  if (agentsNote) agentsNote.textContent = texto;
+  const jobsNote = document.getElementById('jobs-exec-note');
+  if (jobsNote) {
+    jobsNote.textContent = 'Fila persistente de execuções. A saída não é guardada. ' + texto;
+  }
+  const titulo = document.getElementById('policy-title');
+  if (titulo) {
+    titulo.textContent = policy && policy.enabled ? 'Política ativa' : 'Habilitar execução';
+  }
+  const desc = document.getElementById('policy-desc');
+  if (desc) {
+    desc.textContent = policy && policy.enabled
+      ? 'Já existe política válida. O formulário abaixo cria uma nova e substitui a atual.'
+      : 'Executar exige uma política criada por você: quais agentes, quais diretórios, '
+        + 'qual teto e até quando vale. Sem ela nada roda.';
+  }
+  const gate = document.getElementById('run-gate');
+  if (gate) {
+    gate.textContent = policy && policy.enabled
+      ? texto
+      : 'A execução está desligada: a prévia mostra exatamente o que rodaria.';
+  }
+  return policy;
+}
+
+// Instalação facilitada: mostra o comando oficial e só executa após confirmação.
+// O texto vem do catálogo (não do usuário) e passa por escHtml antes do innerHTML.
+function agentInstallBlock(agent) {
+  const info = agent.install || {};
+  const id = escHtml(agent.id);
+  const url = info.url ? `<a class="ab-link" href="${escHtml(info.url)}" target="_blank" rel="noopener">documentação</a>` : '';
+  if (info.kind === 'none' || !info.kind) {
+    return `<div class="ab-agent-install" data-install-box="${id}">
+      <span class="ab-hint">sem comando oficial${url ? ' · ' + url : ''}</span>
+    </div>`;
+  }
+  if (info.kind === 'remote_script') {
+    return `<div class="ab-agent-install" data-install-box="${id}">
+      <code class="ab-code">${escHtml(info.script || '')}</code>
+      <span class="ab-hint">script remoto: copie e rode no seu terminal${url ? ' · ' + url : ''}</span>
+      <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
+              data-copy="${id}">Copiar comando</button>
+    </div>`;
+  }
+  if (info.kind !== 'executable') {
+    return `<div class="ab-agent-install" data-install-box="${id}">
+      <span class="ab-hint">${escHtml(info.reason || 'comando não executável')}${url ? ' · ' + url : ''}</span>
+    </div>`;
+  }
+  const linha = (info.argv || []).join(' ');
+  const pode = !!info.available;
+  return `<div class="ab-agent-install" data-install-box="${id}">
+    <code class="ab-code">${escHtml(linha)}</code>
+    ${pode ? `<button class="ab-btn ab-btn--sm" type="button" data-install="${id}">Instalar</button>`
+           : `<span class="ab-hint">${escHtml(info.reason || 'programa do instalador ausente')}</span>`}
+    ${url ? `<span class="ab-hint">${url}</span>` : ''}
+  </div>`;
+}
+
+function agentLoginBlock(agent) {
+  const info = agent.login || {};
+  const id = escHtml(agent.id);
+  const nota = info.note ? `<span class="ab-hint">${escHtml(info.note)}</span>` : '';
+  if (info.kind === 'none' || !info.kind) {
+    return `<div class="ab-agent-login" data-login-box="${id}">${nota
+      || '<span class="ab-hint">esta CLI não tem login próprio</span>'}</div>`;
+  }
+  const linha = (info.argv || []).join(' ');
+  return `<div class="ab-agent-login" data-login-box="${id}">
+    <code class="ab-code">${escHtml(linha)}</code>
+    ${info.available
+      ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-login="${id}">Entrar</button>`
+      : `<span class="ab-hint">${escHtml(info.reason || 'CLI ausente no PATH')}</span>`}
+    ${nota}
+  </div>`;
+}
+
+async function renderAgents(force = false) {
+  const list = document.getElementById('agents-list');
+  const summary = document.getElementById('agents-summary');
+  const errorBox = document.getElementById('agents-error');
+  const errorMsg = document.getElementById('agents-error-msg');
+  if (!list) return;
+
+  // Carregamento explícito e finito; a falha sempre troca este texto por um erro.
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = '<div class="ab-empty">Lendo agentes instalados…</div>';
+  if (errorBox) errorBox.hidden = true;
+
+  const policy = await applyExecutionPolicy();
+  const res = await api('get_agents', !!force);
+  list.setAttribute('aria-busy', 'false');
+
+  if (!res || res.ok !== true) {
+    list.innerHTML = '<div class="ab-empty">Sem dados de agentes.</div>';
+    if (summary) summary.innerHTML = '';
+    if (errorBox) {
+      errorBox.hidden = false;
+      if (errorMsg) {
+        errorMsg.textContent = (res && res.error)
+          || 'A descoberta não retornou dados. Verifique o log do aplicativo.';
+      }
+    }
+    return;
+  }
+
+  const all = res.agents || [];
+  const counts = res.counts || {};
+  // Instalados primeiro; as fichas conhecidas e ausentes continuam visíveis porque é
+  // nelas que aparece o comando oficial de instalar.
+  const agents = all.filter(agent => agent.installed)
+    .concat(all.filter(agent => !agent.installed));
+  const instalados = all.filter(agent => agent.installed).length;
+  const ausentes = all.length - instalados;
+  if (summary) {
+    summary.innerHTML = [
+      ['Encontrados', counts.discovered || instalados],
+      ['Conhecidos', all.length],
+      ['Sem instalar', ausentes],
+    ].map(([label, value]) => `<div class="ab-stat"><span>${escHtml(String(value))}</span> <small>${escHtml(label)}</small></div>`).join('');
+  }
+  const notFound = document.getElementById('agents-not-found');
+  if (notFound) {
+    notFound.textContent = ausentes
+      ? `${ausentes} CLI(s) conhecidas não estão no PATH. Use "Instalar" para ver o comando oficial.`
+      : '';
+  }
+
+  const navCount = document.getElementById('agents-navcount');
+  if (navCount) navCount.textContent = String(counts.discovered || 0);
+  const navDot = document.getElementById('agents-navdot');
+  if (navDot) {
+    navDot.className = `ab-navdot ab-navdot--${(counts.discovered || 0) > 0 ? 'on' : 'idle'}`;
+  }
+
+  if (agents.length === 0) {
+    list.innerHTML = '<div class="ab-empty">Nenhuma CLI de agente encontrada nesta '
+      + 'máquina. Instale uma (codex, claude, gemini, aider, qwen, kimi…) e clique em '
+      + 'Atualizar.</div>';
+    return;
+  }
+
+  list.innerHTML = agents.map(agent => {
+    const badge = AGENT_STATE_BADGE[agent.state] || '<span class="ab-badge ab-badge--off">estado desconhecido</span>';
+    const initial = escHtml((agent.label || '?').trim().charAt(0).toUpperCase());
+    const versionText = agentVersionLabel(agent);
+    const detail = (agent.version_detail && agent.version_status !== 'ok') ? agent.version_detail : '';
+    const note = escHtml(detail ? `${versionText} — ${detail}` : versionText);
+    const noteClass = agent.version_status === 'ok' ? 'ab-agent-note' : 'ab-agent-note ab-agent-note--warn';
+    // Distingue por que o agente não roda: política, adaptador ou nada ligado.
+    let policyHint = 'execução desligada';
+    if (policy && policy.enabled) {
+      if (agent.executable_now) policyHint = 'execução liberada';
+      else if (!(policy.agents || []).includes(agent.id)) policyHint = 'fora da política';
+      else policyHint = 'sem adaptador de execução';
+    }
+    const launch = agent.launch || {};
+    const via = launch.via === 'node-shim' ? 'via node' : (launch.via === 'native' ? 'nativo' : '');
+    return `<div class="ab-provider-item">
+      <div class="ab-provider-item__icon">${initial}</div>
+      <div class="ab-provider-item__info">
+        <div class="ab-provider-item__name">${escHtml(agent.label || agent.id)} ${badge} ${via ? `<span class="ab-badge ab-badge--api">${escHtml(via)}</span>` : ''}</div>
+        <div class="ab-provider-item__sub" title="${escHtml(agent.path || '')}">${escHtml(agent.path || agent.reason || '')}</div>
+        <div class="${noteClass}">${note}</div>
+        <div class="ab-agent-claims">${escHtml(agentClaims(agent))}</div>
+        ${agentInstallBlock(agent)}
+        ${agentLoginBlock(agent)}
+        <div class="ab-agent-caps" data-caps="${escHtml(agent.id)}" aria-live="polite"></div>
+      </div>
+      <div class="ab-provider-item__actions">
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
+                data-verify="${escHtml(agent.id)}">Verificar</button>
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
+                data-probe="${escHtml(agent.id)}">Capacidades</button>
+        <span class="ab-hint">${escHtml(policyHint)}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Verificar = descobrir de novo (o código 0 do instalador não instala nada).
+  list.querySelectorAll('[data-verify]').forEach(btn => {
+    btn.addEventListener('click', () => renderAgents(true));
+  });
+
+  // Copiar o script oficial: o app nunca executa pipe baixado da internet.
+  list.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.copy;
+      const repositorio = agents.find(a => a.id === id) || {};
+      const texto = ((repositorio.install || {}).script) || '';
+      try {
+        await navigator.clipboard.writeText(texto);
+        btn.textContent = 'Copiado';
+      } catch (erro) {
+        btn.textContent = 'Selecione e copie';
+      }
+    });
+  });
+
+  // Instalar: dois passos — o primeiro só confirma, o segundo executa.
+  list.querySelectorAll('[data-install]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.install;
+      const box = list.querySelector(`[data-install-box="${id}"]`);
+      if (btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.textContent = 'Confirmar instalação';
+        btn.classList.add('ab-btn--warn');
+        if (box) {
+          const aviso = document.createElement('span');
+          aviso.className = 'ab-hint ab-hint--warn';
+          aviso.textContent = ' Vai rodar o comando oficial acima.';
+          box.appendChild(aviso);
+        }
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Instalando…';
+      const res2 = await api('run_agent_install', id, true);
+      btn.disabled = false;
+      btn.dataset.armed = '';
+      btn.classList.remove('ab-btn--warn');
+      if (!res2 || res2.ok !== true) {
+        btn.textContent = 'Instalar';
+        if (box) {
+          const falha = document.createElement('span');
+          falha.className = 'ab-hint ab-hint--warn';
+          falha.textContent = ' ' + ((res2 && res2.error) || 'instalador falhou');
+          box.appendChild(falha);
+        }
+        return;
+      }
+      // Instalador terminou NÃO significa instalado: quem decide é a descoberta.
+      btn.textContent = 'Verificar instalação';
+      btn.dataset.armed = '';
+      btn.removeAttribute('data-install');
+      btn.setAttribute('data-verify', id);
+      btn.addEventListener('click', () => renderAgents(true), { once: true });
+    });
+  });
+
+  // Entrar: abre a CLI de login em terminal próprio; nada é capturado aqui.
+  list.querySelectorAll('[data-login]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.login;
+      const box = list.querySelector(`[data-login-box="${id}"]`);
+      if (btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.textContent = 'Confirmar login';
+        btn.classList.add('ab-btn--warn');
+        return;
+      }
+      btn.disabled = true;
+      const res2 = await api('open_agent_login', id, true);
+      btn.disabled = false;
+      btn.dataset.armed = '';
+      btn.classList.remove('ab-btn--warn');
+      btn.textContent = 'Entrar';
+      if (box) {
+        const aviso = document.createElement('span');
+        aviso.className = 'ab-hint';
+        aviso.textContent = (res2 && res2.ok) ? ' Janela de login aberta.'
+          : ' ' + ((res2 && res2.error) || 'não foi possível abrir o login');
+        box.appendChild(aviso);
+      }
+    });
+  });
+
+  list.querySelectorAll('[data-probe]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.probe;
+      const box = list.querySelector(`[data-caps="${id}"]`);
+      btn.disabled = true;
+      if (box) box.textContent = 'Lendo --help…';
+      const res = await api('probe_agent_capabilities', id);
+      btn.disabled = false;
+      if (!box) return;
+      if (!res || res.ok !== true) {
+        box.textContent = (res && res.error) || 'Não foi possível verificar as capacidades.';
+        box.classList.add('ab-agent-note--warn');
+        return;
+      }
+      if (res.help && res.help.status !== 'ok') {
+        box.textContent = `help: ${res.help.status}`;
+        return;
+      }
+      const flags = Object.entries(res.flags || {})
+        .map(([flag, seen]) => `${escHtml(flag)} ${seen ? '✓' : '✗'}`)
+        .join(' · ');
+      const forbidden = (res.forbidden_present || []).length
+        ? ` · bypass ignorado: ${res.forbidden_present.map(escHtml).join(', ')}` : '';
+      const modes = Object.entries(res.modes || {})
+        .map(([mode, ok]) => `${escHtml(mode)} ${ok ? '✓' : '✗'}`).join(' · ');
+      box.textContent = [flags, modes ? `modos: ${modes}` : '', forbidden]
+        .filter(Boolean).join(' · ');
+    });
+  });
+}
+
+// ── Render: Tarefas ─────────────────────────────────────────────────────────
+
+let _jobsTimer = null;
+
+function stopJobsRefresh() {
+  if (_jobsTimer) {
+    clearTimeout(_jobsTimer);
+    _jobsTimer = null;
+  }
+}
+
+const ACTIVE_JOB_STATES = ['queued', 'running', 'cancel_requested'];
+
+const JOB_STATE_BADGE = {
+  queued: 'ab-badge--oauth', running: 'ab-badge--api', cancel_requested: 'ab-badge--off',
+  cancelled: 'ab-badge--off', succeeded: 'ab-badge--ok', failed: 'ab-badge--off',
+  timed_out: 'ab-badge--off', interrupted: 'ab-badge--off',
+};
+
+function jobBadge(state) {
+  const cls = JOB_STATE_BADGE[state] || 'ab-badge--off';
+  return `<span class="ab-badge ${cls}">${escHtml(state)}</span>`;
+}
+
+async function renderPolicyCard() {
+  const card = document.getElementById('policy-card');
+  const status = document.getElementById('policy-status');
+  const box = document.getElementById('policy-agents');
+  if (!card) return;
+
+  const state = await api('execution_policy_status');
+  const enabled = !!(state && state.enabled);
+  // Com política ativa, o card só informa (não some: o usuário precisa saber a validade).
+  card.hidden = false;
+  if (box && !box.dataset.filled) {
+    const agents = (await api('get_agents')) || {};
+    const discovered = (agents.agents || []).filter(a => a.state === 'discovered');
+    box.innerHTML = discovered.length
+      ? discovered.map(a => `
+        <label class="ab-check">
+          <input type="checkbox" class="policy-agent" value="${escHtml(a.id)}" checked />
+          ${escHtml(a.label || a.id)}
+        </label>`).join('')
+      : '<span class="ab-hint">Nenhum agente descoberto.</span>';
+    box.dataset.filled = '1';
+  }
+  if (status) {
+    status.textContent = enabled
+      ? `Execução habilitada: ${(state.agents || []).join(', ')} em ${(state.workspace_roots || []).join(', ')} até ${state.expires_at || '—'}`
+      : (state && state.reason) || 'Execução desligada: crie a política abaixo.';
+    status.classList.toggle('ab-hint--ok', enabled);
+  }
+}
+
+async function createPolicyFromForm() {
+  const approve = document.getElementById('policy-approve');
+  const status = document.getElementById('policy-status');
+  if (!approve || !approve.checked) {
+    if (status) status.textContent = 'Marque "Autorizo criar esta política de execução".';
+    return;
+  }
+  const agents = [...document.querySelectorAll('.policy-agent:checked')].map(i => i.value);
+  const root = document.getElementById('policy-root')?.value || '';
+  const days = parseInt(document.getElementById('policy-days')?.value || '7', 10);
+  const timeout = parseInt(document.getElementById('policy-timeout')?.value || '300', 10);
+  const res = await api('create_execution_policy', agents, [root], days, timeout, true);
+  if (res && res.ok) {
+    toast('Política de execução criada.', 'ok');
+    if (status) status.textContent = `Execução habilitada até ${res.expires_at}.`;
+    document.getElementById('policy-approve').checked = false;
+    await renderRunPreview();
+  } else {
+    const msg = (res && res.error) || 'Não foi possível criar a política.';
+    toast(msg, 'error');
+    if (status) status.textContent = msg;
+  }
+}
+
+
+// ── R2: resultados guardados ─────────────────────────────────────────────────
+
+let _resultSelecionado = '';
+
+async function renderResultsCard() {
+  const resumo = document.getElementById('results-summary');
+  const lista = document.getElementById('results-list');
+  const toggle = document.getElementById('results-enabled');
+  if (!resumo || !lista || !toggle) return;
+  const estado = await api('results_status');
+  if (!estado || estado.ok !== true) {
+    resumo.textContent = 'Não foi possível ler os resultados: ' + ((estado && estado.error) || 'erro');
+    return;
+  }
+  toggle.checked = estado.enabled === true;
+  const itens = estado.items || [];
+  resumo.textContent = estado.enabled
+    ? `${itens.length} resultado(s) · ${estado.counts.bytes} bytes · ` +
+      `retenção ${estado.settings.retention_days} dias · ${estado.counts.redacted} com redação`
+    : 'Desligado: nada é gravado. Ligar exige seu consentimento e vale por job.';
+  lista.innerHTML = itens.length
+    ? itens.map(item => `<div class="ab-agent-note">
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-result-open="${escHtml(item.id)}">
+          ${escHtml(item.agent)} · ${item.bytes} bytes · ${new Date(item.created_at * 1000).toLocaleString('pt-BR')}
+        </button>
+        job ${escHtml(String(item.job_id).slice(0, 12))}${item.redacted ? ' · redigido' : ''}
+      </div>`).join('')
+    : '<div class="ab-hint">Nenhum resultado guardado.</div>';
+  lista.querySelectorAll('[data-result-open]').forEach(btn => {
+    btn.addEventListener('click', () => abrirResultado(btn.dataset.resultOpen));
+  });
+}
+
+async function abrirResultado(id) {
+  const saida = document.getElementById('results-content');
+  const acoes = document.getElementById('results-actions');
+  const res = await api('results_read', id);
+  if (!saida) return;
+  if (!res || res.ok !== true) {
+    saida.hidden = false;
+    saida.textContent = (res && res.error) || 'Não foi possível ler o resultado.';
+    if (acoes) acoes.hidden = true;
+    return;
+  }
+  _resultSelecionado = id;
+  saida.hidden = false;
+  saida.textContent = res.content;
+  if (acoes) acoes.hidden = false;
+}
+
+function wireResultsCard() {
+  document.getElementById('results-enabled')?.addEventListener('change', async (event) => {
+    const res = await api('results_set_enabled', event.target.checked);
+    if (!res || res.ok !== true) {
+      toast((res && res.error) || 'Não foi possível alterar o armazenamento.', 'error');
+    } else {
+      toast(res.enabled ? 'Armazenamento de resultados ligado.' : 'Armazenamento desligado.', 'success');
+    }
+    await renderResultsCard();
+  });
+  document.getElementById('btn-results-delete')?.addEventListener('click', async () => {
+    if (!_resultSelecionado) return;
+    const res = await api('results_delete', _resultSelecionado);
+    if (res && res.ok) {
+      toast('Resultado excluído.', 'success');
+      _resultSelecionado = '';
+      const saida = document.getElementById('results-content');
+      if (saida) { saida.hidden = true; saida.textContent = ''; }
+      const acoes = document.getElementById('results-actions');
+      if (acoes) acoes.hidden = true;
+    } else {
+      toast((res && res.error) || 'Não foi possível excluir.', 'error');
+    }
+    await renderResultsCard();
+  });
+  document.getElementById('btn-results-export')?.addEventListener('click', async () => {
+    if (!_resultSelecionado) return;
+    const res = await api('results_export', _resultSelecionado);
+    if (res && res.ok) {
+      const saida = document.getElementById('results-content');
+      if (saida) { saida.hidden = false; saida.textContent = JSON.stringify(res.export, null, 2); }
+      toast('Exportação com redação aplicada.', 'success');
+    } else {
+      toast((res && res.error) || 'Não foi possível exportar.', 'error');
+    }
+  });
+}
+
+async function renderJobs() {
+  await applyExecutionPolicy();
+  stopJobsRefresh();
+  const list = document.getElementById('jobs-list');
+  const summary = document.getElementById('jobs-summary');
+  const errorBox = document.getElementById('jobs-error');
+  const errorMsg = document.getElementById('jobs-error-msg');
+  if (!list) return;
+
+  renderPolicyCard();
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = '<div class="ab-empty">Lendo tarefas…</div>';
+  if (errorBox) errorBox.hidden = true;
+
+  const res = await api('get_jobs', 100);
+  list.setAttribute('aria-busy', 'false');
+
+  if (!res || res.ok !== true) {
+    list.innerHTML = '<div class="ab-empty">Sem dados de tarefas.</div>';
+    if (summary) summary.innerHTML = '';
+    if (errorBox) {
+      errorBox.hidden = false;
+      if (errorMsg) errorMsg.textContent = (res && res.error) || 'Falha ao ler as tarefas.';
+    }
+    return;
+  }
+
+  const jobs = res.jobs || [];
+  const counts = jobs.reduce((acc, job) => {
+    acc[job.state] = (acc[job.state] || 0) + 1; return acc;
+  }, {});
+  if (summary) {
+    summary.innerHTML = [
+      ['Total', jobs.length],
+      ['Rodando', counts.running || 0],
+      ['Falhas', (counts.failed || 0) + (counts.timed_out || 0) + (counts.interrupted || 0)],
+    ].map(([label, value]) => `<div class="ab-stat"><span>${escHtml(String(value))}</span> <small>${escHtml(label)}</small></div>`).join('');
+  }
+
+  const navCount = document.getElementById('jobs-navcount');
+  if (navCount) navCount.textContent = String(jobs.length);
+  const navDot = document.getElementById('jobs-navdot');
+  if (navDot) navDot.className = `ab-navdot ab-navdot--${jobs.length ? 'on' : 'idle'}`;
+
+  if (jobs.length === 0) {
+    list.innerHTML = '<div class="ab-empty">Nenhuma tarefa ainda. Use a prévia abaixo para ver o que rodaria.</div>';
+    return;
+  }
+
+  list.innerHTML = jobs.map(job => {
+    const cancellable = job.state === 'queued' || job.state === 'running';
+    return `<div class="ab-provider-item">
+      <div class="ab-provider-item__icon">${escHtml((job.agent || '?').charAt(0).toUpperCase())}</div>
+      <div class="ab-provider-item__info">
+        <div class="ab-provider-item__name">${escHtml(String(job.id).slice(0, 12))} ${jobBadge(job.state)}</div>
+        <div class="ab-provider-item__sub">${escHtml(job.agent || '')} · ${escHtml(job.updated || '')}</div>
+        ${job.failure_kind ? `<div class="ab-agent-note ab-agent-note--warn">falha: ${escHtml(job.failure_kind)}${job.failure_hint ? ' — ' + escHtml(job.failure_hint) : ''}</div>` : ''}
+      </div>
+      <div class="ab-provider-item__actions">
+        ${cancellable ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-cancel="${escHtml(job.id)}">Cancelar</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Enquanto houver tarefa ativa, a lista se atualiza sozinha (e só então).
+  if (_currentScreen === 'jobs' && jobs.some(job => ACTIVE_JOB_STATES.includes(job.state))) {
+    _jobsTimer = setTimeout(renderJobs, 2500);
+  }
+
+  list.querySelectorAll('[data-cancel]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const res = await api('cancel_job', btn.dataset.cancel);
+      btn.disabled = false;
+      if (res && res.ok) toast(`Cancelamento: ${res.state}`, 'success');
+      else toast((res && res.error) || 'Não foi possível cancelar.', 'error');
+      renderJobs();
+    });
+  });
+}
+
+async function renderRunPreview() {
+  const preview = document.getElementById('run-preview');
+  const titulo = document.getElementById('policy-title');
+  if (titulo) {
+    titulo.textContent = policy && policy.enabled ? 'Política ativa' : 'Habilitar execução';
+  }
+  const desc = document.getElementById('policy-desc');
+  if (desc) {
+    desc.textContent = policy && policy.enabled
+      ? 'Já existe política válida. O formulário abaixo cria uma nova e substitui a atual.'
+      : 'Executar exige uma política criada por você: quais agentes, quais diretórios, '
+        + 'qual teto e até quando vale. Sem ela nada roda.';
+  }
+  const gate = document.getElementById('run-gate');
+  const execute = document.getElementById('btn-execute-run');
+  if (!preview) return;
+
+  const agent = document.getElementById('run-agent')?.value || '';
+  const mode = document.getElementById('run-mode')?.value || 'delegate';
+  const workspace = document.getElementById('run-workspace')?.value || '';
+  const prompt = document.getElementById('run-prompt')?.value || '';
+  const timeout = parseInt(document.getElementById('run-timeout')?.value || '300', 10);
+
+  preview.textContent = 'Montando prévia…';
+  if (execute) execute.disabled = true;
+
+  const res = await api('preview_agent_run', agent, mode, workspace, prompt, timeout);
+  if (!res) {
+    preview.textContent = 'A prévia não respondeu. Verifique o log do aplicativo.';
+    return;
+  }
+  if (res.ok !== true) {
+    preview.textContent = res.error || 'Não foi possível montar a prévia.';
+    if (gate) gate.textContent = res.modes ? `Modos disponíveis: ${Object.keys(res.modes).join(', ')}` : '';
+    return;
+  }
+  preview.textContent = [
+    `argv: ${res.argv.join(' ')}`,
+    `cwd: ${res.cwd}`,
+    `timeout: ${res.timeout_seconds}s · saída máx: ${res.max_output_bytes} bytes`,
+    res.stdin_prompt ? 'prompt: enviado por stdin (não aparece em argv)' : 'prompt: em argv',
+    ...(res.warnings || []),
+  ].join('\n');
+  const approve = document.getElementById('run-approve');
+  if (gate) gate.textContent = res.blocked_reason || _policyLabel(res);
+  if (approve) {
+    approve.disabled = !res.execution_enabled;
+    approve.checked = false;
+    // Botão desabilitado sem motivo é beco sem saída: dizer o que falta.
+    approve.title = res.execution_enabled
+      ? 'Marque para liberar o botão Executar'
+      : (res.blocked_reason || 'Crie a política de execução para liberar');
+  }
+  if (execute) {
+    execute.disabled = true;   // só habilita com aprovação marcada
+    execute.title = res.execution_enabled ? 'Marque a autorização para executar'
+                                          : (res.blocked_reason || 'Execução desativada');
+  }
+}
+
+function _policyLabel(res) {
+  if (!res.execution_enabled) return 'execução desativada: crie uma política de execução';
+  return res.policy_source ? `política ativa: ${res.policy_source}` : 'política ativa';
+}
+
+async function submitRun() {
+  const execute = document.getElementById('btn-execute-run');
+  const approve = document.getElementById('run-approve');
+  if (!execute || execute.disabled) return;
+  execute.disabled = true;
+  const res = await api('submit_agent_run',
+    document.getElementById('run-agent')?.value || '',
+    document.getElementById('run-mode')?.value || 'delegate',
+    document.getElementById('run-workspace')?.value || '',
+    document.getElementById('run-prompt')?.value || '',
+    Boolean(approve && approve.checked));
+  if (res && res.ok) {
+    toast(`Tarefa enfileirada: ${String(res.job_id).slice(0, 12)}`, 'success');
+    renderJobs();
+  } else {
+    toast((res && (res.reason || res.error)) || 'Não foi possível executar.', 'error');
+    if (approve) approve.checked = false;
+  }
+}
+
+async function populateRunAgents() {
+  const select = document.getElementById('run-agent');
+  if (!select) return;
+  const res = await api('get_agents');
+  if (!res || res.ok !== true) return;
+  const discovered = (res.agents || []).filter(a => a.state === 'discovered');
+  select.innerHTML = discovered.length
+    ? discovered.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.label)}</option>`).join('')
+    : '<option value="">nenhum agente lançável</option>';
+}
+
+// ── Render: Revisões (F6) ───────────────────────────────────────────────────
+
+function _reviewWorkspace() {
+  return document.getElementById('review-workspace')?.value?.trim() || '';
+}
+
+function _reviewOutput(text) {
+  const out = document.getElementById('review-output');
+  if (out) out.textContent = text;
+}
+
+async function renderReviews() {
+  const out = document.getElementById('review-output');
+  if (out && !out.textContent.trim()) out.textContent = 'Nada analisado ainda.';
+}
+
+async function analyzeReview() {
+  const button = document.getElementById('btn-analyze-review');
+  const raw = document.getElementById('review-input')?.value || '';
+  if (!raw.trim()) {
+    toast('Cole a lista de findings em JSON.', 'error');
+    return;
+  }
+  if (button) button.disabled = true;
+  _reviewOutput('Analisando…');
+  const res = await api('analyze_review', raw, _reviewWorkspace());
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    _reviewOutput(`Erro: ${(res && res.error) || 'falha ao analisar'}`);
+    return;
+  }
+  _reviewOutput(res.markdown || '');
+  toast(`${res.total} achado(s) · ${res.counts.unverified} sem linha confirmada`, 'success');
+}
+
+async function synthesizeConsensus() {
+  const button = document.getElementById('btn-consensus');
+  const raw = document.getElementById('consensus-input')?.value || '';
+  if (!raw.trim()) {
+    toast('Cole a lista de opiniões em JSON.', 'error');
+    return;
+  }
+  if (button) button.disabled = true;
+  _reviewOutput('Sintetizando…');
+  const res = await api('synthesize_consensus', raw, _reviewWorkspace());
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    _reviewOutput(`Erro: ${(res && res.error) || 'falha ao sintetizar'}`);
+    return;
+  }
+  _reviewOutput(res.markdown || '');
+  const label = { approved: 'aprovado', rejected: 'reprovado',
+                  divergent: 'divergente', insufficient: 'insuficiente' }[res.decision] || res.decision;
+  toast(`Consenso: ${label} — decisão humana`, res.decision === 'approved' ? 'success' : 'error');
+}
+
+// ── Render: Workflows (F6) ────────────────────────────────────────────────
+
+function _workflowOutput(text) {
+  const out = document.getElementById('workflow-plan');
+  if (out) out.textContent = text;
+}
+
+async function renderWorkflows() {
+  const out = document.getElementById('workflow-plan');
+  if (out && !out.textContent.trim()) out.textContent = 'Nenhum workflow validado ainda.';
+}
+
+async function planWorkflow() {
+  const button = document.getElementById('btn-plan-workflow');
+  const raw = document.getElementById('workflow-input')?.value || '';
+  if (!raw.trim()) {
+    toast('Cole a especificação do workflow em JSON.', 'error');
+    return;
+  }
+  if (button) button.disabled = true;
+  _workflowOutput('Validando…');
+  const res = await api('plan_workflow', raw);
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    _workflowOutput(`Erro: ${(res && res.error) || 'falha ao validar'}`);
+    return;
+  }
+  _workflowOutput(res.markdown || '');
+  toast(`${res.tasks ?? res.order.length} tarefa(s) em ${res.waves.length} onda(s) — não executado`, 'success');
+}
+
+// ── Render: MCP (F6) ──────────────────────────────────────────────────────
+
+const MCP_KIND_LABEL = { read: 'leitura', mutate: 'mutação' };
+
+async function renderMcp() {
+  const summary = document.getElementById('mcp-summary');
+  const command = document.getElementById('mcp-command');
+  const install = document.getElementById('mcp-install');
+  const list = document.getElementById('mcp-tools');
+  const dot = document.getElementById('mcp-navdot');
+  if (!list) return;
+
+  list.setAttribute('aria-busy', 'true');
+  const res = await api('get_mcp_status');
+  list.setAttribute('aria-busy', 'false');
+
+  if (!res || res.ok !== true) {
+    if (summary) summary.textContent = `Erro: ${(res && res.error) || 'falha ao ler o servidor MCP'}`;
+    list.innerHTML = '';
+    return;
+  }
+
+  const sdk = res.sdk || {};
+  if (summary) {
+    summary.textContent = sdk.available
+      ? `Servidor pronto · transporte ${res.transport} · SDK ${sdk.version || 'instalado'}`
+      : `SDK do MCP não instalado · transporte ${res.transport}`;
+  }
+  if (command) command.textContent = `comando: ${res.command}`;
+  if (install) install.textContent = res.install_hint ? `instalar: ${res.install_hint}` : '';
+  if (dot) dot.className = `ab-navdot ab-navdot--${sdk.available ? 'on' : 'idle'}`;
+
+  list.innerHTML = (res.tools || []).map(tool => `
+    <div class="ab-provider-item">
+      <div class="ab-provider-item__icon">${escHtml((tool.kind === 'mutate' ? 'M' : 'R'))}</div>
+      <div class="ab-provider-item__info">
+        <div class="ab-provider-item__name">${escHtml(tool.name)}</div>
+        <div class="ab-provider-item__sub">${escHtml(tool.description || '')}</div>
+      </div>
+      <div class="ab-provider-item__actions">
+        <span class="ab-badge ${tool.kind === 'mutate' ? 'ab-badge--off' : 'ab-badge--ok'}">${escHtml(MCP_KIND_LABEL[tool.kind] || tool.kind)}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ── Workspaces autorizados (F6) ───────────────────────────────────────────
+
+async function populateWorkspaces() {
+  const list = document.getElementById('workspaces');
+  if (!list) return;
+  const res = await api('get_workspaces');
+  if (!res || res.ok !== true) return;
+  const items = (res.workspaces || []).filter(item => item.exists !== false);
+  list.innerHTML = items.map(item =>
+    `<option value="${escHtml(item.path)}">${escHtml(item.label || item.path)}</option>`).join('');
+}
+
+async function saveWorkspace() {
+  const input = document.getElementById('review-workspace');
+  const path = input?.value?.trim() || '';
+  if (!path) {
+    toast('Informe o caminho do workspace.', 'error');
+    return;
+  }
+  const button = document.getElementById('btn-save-workspace');
+  if (button) button.disabled = true;
+  const res = await api('add_workspace', path);
+  if (button) button.disabled = false;
+  if (!res || res.ok !== true) {
+    toast((res && res.error) || 'Não foi possível autorizar o caminho.', 'error');
+    return;
+  }
+  const entry = res.workspace || {};
+  toast(`Workspace autorizado: ${entry.label || entry.path}`, 'success');
+  populateWorkspaces();
+}
+
 // Aguarda o callback OAuth e atualiza a UI sozinho quando a sessão chegar.
 async function pollOauth(name, tries = 90) {
   for (let i = 0; i < tries; i++) {
@@ -377,6 +1425,14 @@ async function renderLogs() {
   const pathEl = document.getElementById('logs-path');
   if (pathEl) pathEl.textContent = res && res.dir ? `Arquivo: ${res.dir}\\events.jsonl` : '';
   if (!list) return;
+  const aviso = document.getElementById('logs-warning');
+  if (aviso) {
+    // Sem isto a tela fica vazia para sempre quando o log não pode ser gravado.
+    aviso.hidden = !!(res && res.ok && res.writable);
+    aviso.textContent = (res && res.write_error)
+      ? `Não foi possível gravar os eventos: ${res.write_error}`
+      : '';
+  }
   if (!res || !res.ok) { list.innerHTML = '<div class="ab-hint">Não foi possível ler os logs.</div>'; return; }
   const rows = res.events || [];
   list.innerHTML = rows.length
@@ -409,14 +1465,23 @@ async function renderMonitor() {
     if (events) events.innerHTML = '<div class="ab-hint">Não foi possível ler as métricas.</div>';
     return;
   }
+  // Sem requisição não existe "0 ms": zero sugere medição, e não há o que medir.
+  const houve = (res.requests || 0) > 0;
   if (stats) {
+    const topo = (Object.entries(res.by_provider || {}).sort((a, b) => b[1] - a[1])[0] || ['—'])[0];
     stats.innerHTML =
       `<div class="ab-stat"><span>${res.requests ?? 0}</span><small>requisições</small></div>` +
       `<div class="ab-stat"><span>${res.errors ?? 0}</span><small>erros</small></div>` +
-      `<div class="ab-stat"><span>${(Object.entries(res.by_provider || {}).sort((a, b) => b[1] - a[1])[0] || ['—'])[0]}</span><small>top provedor</small></div>` +
-      `<div class="ab-stat"><span>${res.avg_ms ?? 0} ms</span><small>latência média</small></div>` +
+      `<div class="ab-stat"><span>${houve ? escHtml(String(topo)) : '—'}</span><small>top provedor</small></div>` +
+      `<div class="ab-stat"><span>${houve ? `${res.avg_ms ?? 0} ms` : '—'}</span><small>latência média</small></div>` +
       `<div class="ab-stat"><span>${formatUptime(res.uptime_s)}</span><small>ativo</small></div>` +
       `<div class="ab-stat"><span>${res.running ? 'on' : 'off'}</span><small>proxy${res.port ? ' · ' + res.port : ''}</small></div>`;
+  }
+  const nota = document.getElementById('monitor-note');
+  if (nota) {
+    nota.textContent = houve
+      ? ''
+      : 'Nenhuma requisição medida ainda: os números aparecem quando o proxy atender.';
   }
   if (events) {
     const rows = (res.events || []).slice(0, 20);
@@ -435,6 +1500,63 @@ async function renderMonitor() {
 }
 
 // ── Configurações ─────────────────────────────────────────────────────────────
+
+// ── R1: tokens de acesso ao proxy ────────────────────────────────────────────
+
+const AUTH_ESTADO = { ativo: 'ativo', revoked: 'revogado', expired: 'expirado' };
+
+async function renderAuthCard() {
+  const resumo = document.getElementById('auth-summary');
+  const list = document.getElementById('auth-tokens');
+  if (!resumo || !list) return;
+  const res = await api('auth_status');
+  if (!res || res.ok !== true) {
+    resumo.textContent = 'Não foi possível ler os tokens: ' + ((res && res.error) || 'erro');
+    return;
+  }
+  const tokens = res.tokens || [];
+  resumo.textContent = res.enforced
+    ? `Autenticação exigida: ${res.counts.active} token(s) ativo(s) em ${res.file}`
+    : 'Nenhum token ativo: o proxy recusa todas as requisições até criar um.';
+  list.innerHTML = tokens.length
+    ? tokens.map(item => `<div class="ab-agent-note">
+        ${escHtml(item.name)} · ${escHtml(AUTH_ESTADO[item.state] || item.state)} ·
+        escopos: ${escHtml((item.scopes || []).join(', '))}
+        ${item.expires_at ? ' · expira ' + new Date(item.expires_at * 1000).toLocaleDateString('pt-BR') : ''}
+        ${item.state === 'active' ? ` <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-auth-revoke="${escHtml(item.name)}">Revogar</button>` : ''}
+      </div>`).join('')
+    : '<div class="ab-hint">Nenhum token criado ainda.</div>';
+  list.querySelectorAll('[data-auth-revoke]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const done = await api('auth_revoke_token', btn.dataset.authRevoke);
+      if (done && done.ok) { toast(`Token ${done.revoked} revogado.`, 'success'); }
+      else { toast((done && done.error) || 'Não foi possível revogar.', 'error'); }
+      await renderAuthCard();
+    });
+  });
+}
+
+function wireAuthCard() {
+  document.getElementById('btn-auth-refresh')?.addEventListener('click', () => renderAuthCard());
+  document.getElementById('btn-auth-create')?.addEventListener('click', async () => {
+    const nome = (document.getElementById('auth-name')?.value || '').trim();
+    const dias = parseInt(document.getElementById('auth-days')?.value || '0', 10) || 0;
+    const saida = document.getElementById('auth-secret');
+    if (!nome) { if (saida) saida.textContent = 'Dê um nome ao token (ex.: claude-code).'; return; }
+    const criado = await api('auth_create_token', nome, null, dias);
+    if (!criado || criado.ok !== true) {
+      if (saida) saida.textContent = (criado && criado.error) || 'Não foi possível criar.';
+      return;
+    }
+    // O segredo aparece uma vez; depois só existe o hash.
+    if (saida) {
+      saida.textContent = `Token ${criado.token.name} criado — copie agora, não será mostrado de novo: ${criado.secret}`;
+    }
+    toast('Token criado. Copie o valor exibido.', 'success');
+    await renderAuthCard();
+  });
+}
 
 async function renderSettings() {
   const res = await api('get_settings');
@@ -843,6 +1965,9 @@ function wireControls() {
     else if (api?.quit) api.quit();
   });
 
+  // Marca da sidebar volta para o início (não havia caminho de volta).
+  document.getElementById('btn-home')?.addEventListener('click', () => go('home'));
+
   // Home: providers button
   document.getElementById('btn-providers')?.addEventListener('click', () => go('providers'));
 
@@ -855,6 +1980,29 @@ function wireControls() {
   document.getElementById('btn-settings')?.addEventListener('click', () => go('settings'));
   document.getElementById('btn-monitor')?.addEventListener('click', () => go('monitor'));
   document.getElementById('btn-logs')?.addEventListener('click', () => go('logs'));
+  document.getElementById('btn-agents')?.addEventListener('click', () => go('agents'));
+  document.getElementById('btn-jobs')?.addEventListener('click', () => { go('jobs'); populateRunAgents(); populateWorkspaces(); });
+  document.getElementById('btn-reviews')?.addEventListener('click', () => { go('reviews'); populateWorkspaces(); });
+  document.getElementById('btn-save-workspace')?.addEventListener('click', () => saveWorkspace());
+  document.getElementById('btn-workflows')?.addEventListener('click', () => go('workflows'));
+  document.getElementById('btn-mcp')?.addEventListener('click', () => go('mcp'));
+  document.getElementById('btn-refresh-mcp')?.addEventListener('click', () => renderMcp());
+  document.getElementById('btn-plan-workflow')?.addEventListener('click', () => planWorkflow());
+  document.getElementById('btn-analyze-review')?.addEventListener('click', () => analyzeReview());
+  document.getElementById('btn-consensus')?.addEventListener('click', () => synthesizeConsensus());
+  document.getElementById('btn-refresh-jobs')?.addEventListener('click', () => renderJobs());
+  document.getElementById('btn-preview-run')?.addEventListener('click', () => renderRunPreview());
+
+  document.getElementById('btn-create-policy')?.addEventListener('click', () => {
+    createPolicyFromForm();
+  });
+  document.getElementById('btn-execute-run')?.addEventListener('click', () => submitRun());
+  document.getElementById('run-approve')?.addEventListener('change', (event) => {
+    const execute = document.getElementById('btn-execute-run');
+    if (execute) execute.disabled = !event.target.checked;
+  });
+  document.getElementById('btn-refresh-agents')?.addEventListener('click', () => renderAgents(true));
+  document.getElementById('btn-retry-agents')?.addEventListener('click', () => renderAgents(true));
   document.getElementById('btn-refresh-logs')?.addEventListener('click', () => renderLogs());
   document.getElementById('btn-refresh-monitor')?.addEventListener('click', () => renderMonitor());
   document.getElementById('btn-add-from-providers')?.addEventListener('click', () => go('add'));
@@ -1126,10 +2274,30 @@ function wireControls() {
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
+let _booted = false;
+// Durante o boot o refresh inicial pode demorar (estado + sessões). Se o usuário
+// clicar em outra tela nesse intervalo, o `go('home')` do fim do boot o jogava de
+// volta — o clique parecia não ter funcionado.
+let _bootInFlight = false;
+let _navDuringBoot = false;
+
 async function boot() {
+  if (_booted) return;
+  _booted = true;
+  if (window.__BRIDGE_BROWSER__) {
+    // Sem moldura própria: esconde minimizar/bandeja/fechar/redimensionar.
+    document.documentElement.classList.add('ab-browser');
+  }
   wireControls();
-  await refresh();
-  go('home');
+  wireAuthCard();
+  wireResultsCard();
+  _bootInFlight = true;
+  try {
+    await refresh();
+  } finally {
+    _bootInFlight = false;
+  }
+  if (!_navDuringBoot) go('home');
   startAutoRefresh();
 }
 
@@ -1139,12 +2307,12 @@ if (document.readyState === 'loading') {
     window.addEventListener('pywebviewready', boot, { once: true });
     // Fallback for dev: if pywebview not present, boot after 300ms
     setTimeout(() => {
-      if (!window.pywebview) boot();
+      if (!window.pywebview || window.__BRIDGE_BROWSER__) boot();
     }, 300);
   });
 } else {
   window.addEventListener('pywebviewready', boot, { once: true });
-  setTimeout(() => { if (!window.pywebview) boot(); }, 300);
+  setTimeout(() => { if (!window.pywebview || window.__BRIDGE_BROWSER__) boot(); }, 300);
 }
 
 

@@ -1,0 +1,342 @@
+{
+  "agents": [
+    {
+      "agent": "codex",
+      "binary": "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\codex.CMD",
+      "binary_digest": {
+        "bytes": 341,
+        "sha256": "c54db6755e710c39703f7c37512f9e35ed41042d8080558d2b84b8d2694323c3",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "aprovação humana explícita é obrigatória",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "argv_head": [
+          "C:\\Program Files\\nodejs\\node.EXE",
+          "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js",
+          "review"
+        ],
+        "modes": [
+          "review",
+          "delegate"
+        ],
+        "ok": true,
+        "stdin_prompt": true
+      },
+      "state": "BLOCKED_BY_EXTERNAL",
+      "version": "codex-cli 0.172.0"
+    },
+    {
+      "agent": "claude",
+      "binary": "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\claude.CMD",
+      "binary_digest": {
+        "bytes": 160,
+        "sha256": "7999fba95dbffe167d9e0a043f29057979a0518ebe89b60c4fcfc6401ea8c424",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "aprovação humana explícita é obrigatória",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "argv_head": [
+          "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe",
+          "-p",
+          "homologacao offline"
+        ],
+        "modes": [
+          "delegate"
+        ],
+        "ok": true,
+        "stdin_prompt": false
+      },
+      "state": "BLOCKED_BY_EXTERNAL",
+      "version": "2.1.332 (Claude Code)"
+    },
+    {
+      "agent": "cursor",
+      "binary": "C:\\Users\\lmpra\\AppData\\Local\\cursor-agent\\cursor-agent.CMD",
+      "binary_digest": {
+        "bytes": 517,
+        "sha256": "9244cdfcf1f42640f3ee17f40f9140171eb1ac3285077db066f51ccb4d6199a1",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'cursor'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "modes": [],
+        "ok": false,
+        "reason": "sem adaptador de execução implementado",
+        "unsupported": true
+      },
+      "state": "NOT_RUN",
+      "version": null
+    },
+    {
+      "agent": "copilot",
+      "binary": "C:\\Users\\lmpra\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim\\copilot.EXE",
+      "binary_digest": {
+        "bytes": 791912,
+        "sha256": "d16682dd7dc7d63860ad4872535cef2e2be0b30e1ebde785d7d3b6aacb6e9a67",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'copilot'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "argv_head": [
+          "C:\\Users\\lmpra\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim\\copilot.EXE",
+          "-p",
+          "homologacao offline"
+        ],
+        "modes": [
+          "delegate"
+        ],
+        "ok": true,
+        "stdin_prompt": false
+      },
+      "state": "BLOCKED_BY_EXTERNAL",
+      "version": "GitHub Copilot CLI 1.0.117."
+    },
+    {
+      "agent": "gemini",
+      "binary": "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\gemini.CMD",
+      "binary_digest": {
+        "bytes": 350,
+        "sha256": "ed3d5b269acefc5dffb342df0a214b2351794244c520c124d3556bc5ea6064c5",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'gemini'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "modes": [],
+        "ok": false,
+        "reason": "sem adaptador de execução implementado",
+        "unsupported": true
+      },
+      "state": "NOT_RUN",
+      "version": "0.71.1"
+    },
+    {
+      "agent": "opencode",
+      "binary": "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\opencode.CMD",
+      "binary_digest": {
+        "bytes": 148,
+        "sha256": "b53b698473bfa46e09487e485a7f1ad5b4881f8a8b319d3619aa251f3be8ae10",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'opencode'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "argv_head": [
+          "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe",
+          "run",
+          "homologacao offline"
+        ],
+        "modes": [
+          "delegate"
+        ],
+        "ok": true,
+        "stdin_prompt": false
+      },
+      "state": "BLOCKED_BY_EXTERNAL",
+      "version": "1.19.6"
+    },
+    {
+      "agent": "aider",
+      "binary": "C:\\Users\\lmpra\\.local\\bin\\aider.EXE",
+      "binary_digest": {
+        "bytes": 47104,
+        "sha256": "4ba24f0de90cbfc5b2eab305d4c14bb995d9f40133a1de340564c2ddc0b13036",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'aider'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "modes": [],
+        "ok": false,
+        "reason": "sem adaptador de execução implementado",
+        "unsupported": true
+      },
+      "state": "NOT_RUN",
+      "version": "aider.EXE 0.86.2"
+    },
+    {
+      "agent": "qwen",
+      "binary": "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\qwen.CMD",
+      "binary_digest": {
+        "bytes": 348,
+        "sha256": "a5c19d0c03467074c1ff755ec604422223e1019fa19f8a9bf2f81dd84f32e070",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'qwen'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "argv_head": [
+          "C:\\Program Files\\nodejs\\node.EXE",
+          "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\node_modules\\@qwen-code\\qwen-code\\cli-entry.js",
+          "-p"
+        ],
+        "modes": [
+          "delegate"
+        ],
+        "ok": true,
+        "stdin_prompt": false
+      },
+      "state": "BLOCKED_BY_EXTERNAL",
+      "version": "0.29.1"
+    },
+    {
+      "agent": "rea-agents",
+      "binary": "C:\\Users\\lmpra\\AppData\\Roaming\\npm\\rea-agents.CMD",
+      "binary_digest": {
+        "bytes": 341,
+        "sha256": "5b2639f2f141c180d60c65ba881adf2ce09aac8afde1e0a8be42e9333f3c6b5e",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'rea-agents'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "modes": [],
+        "ok": false,
+        "reason": "sem adaptador de execução implementado",
+        "unsupported": true
+      },
+      "state": "NOT_RUN",
+      "version": "6.10.1"
+    },
+    {
+      "agent": "mistral",
+      "binary": "C:\\Users\\lmpra\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\vibe.EXE",
+      "binary_digest": {
+        "bytes": 108417,
+        "sha256": "e4f83cf5e9d55e0fef974a153b473d603bc75961f0fe845d2619a692f92e7e7e",
+        "truncated": false
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'mistral'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "modes": [],
+        "ok": false,
+        "reason": "sem adaptador de execução implementado",
+        "unsupported": true
+      },
+      "state": "NOT_RUN",
+      "version": "vibe 3.1.5"
+    },
+    {
+      "agent": "kimi",
+      "binary": "C:\\Users\\lmpra\\.kimi-code\\bin\\kimi.EXE",
+      "binary_digest": {
+        "bytes": 67108864,
+        "sha256": "4cd4d361c3c18e965a8cf4344f4b86d1a99259fc0b041b5f2e92dddc1c03a98e",
+        "truncated": true
+      },
+      "execution": {
+        "attempted": false,
+        "blocked_by_policy": true,
+        "reason": "agente não autorizado pela política: 'kimi'",
+        "state": "BLOCKED_BY_EXTERNAL"
+      },
+      "homologated": false,
+      "installed": true,
+      "plan": {
+        "argv_head": [
+          "C:\\Users\\lmpra\\.kimi-code\\bin\\kimi.EXE",
+          "-p",
+          "homologacao offline"
+        ],
+        "modes": [
+          "delegate"
+        ],
+        "ok": true,
+        "stdin_prompt": false
+      },
+      "state": "BLOCKED_BY_EXTERNAL",
+      "version": "2.8.1"
+    }
+  ],
+  "allow_cost": false,
+  "at": 1796102260.2511945,
+  "counts": {
+    "tested": 12,
+    "homologated": 0,
+    "blocked": 8,
+    "not_run": 4,
+    "not_installed": 8
+  },
+  "host": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10"
+  },
+  "not_installed": [
+    "qoder",
+    "windsurf",
+    "amp",
+    "cline",
+    "continue",
+    "grok",
+    "crush",
+    "goose"
+  ],
+  "ok": true,
+  "schema": "ai_bridge.homologation/v1",
+  "note": "remedido após adicionar adaptadores de aider e vibe; nenhuma execução real (allow_cost=False)"
+}

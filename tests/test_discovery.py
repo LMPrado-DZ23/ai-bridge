@@ -1,5 +1,4 @@
 """Descoberta automática de modelos (fixtures, sem rede real)."""
-import httpx
 import pytest
 
 from ai_bridge import bridge as bridge_mod

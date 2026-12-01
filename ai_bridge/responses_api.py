@@ -55,6 +55,11 @@ def to_chat_request(data: dict, upstream_model: str, supports_reasoning: bool = 
                     "content": output,
                 })
                 continue
+            # Itens sem conteúdo de conversa (reasoning, item_reference,
+            # web_search_call...) não podem virar turno: sem este corte eles
+            # caíam no ramo abaixo e injetavam uma mensagem `user` vazia.
+            if kind != "message":
+                continue
             role = item.get("role", "user")
             # Several OpenAI-compatible upstreams (including DeepSeek) reject
             # the Responses API's "developer" role. Preserve its priority by
@@ -118,6 +123,12 @@ def to_chat_request(data: dict, upstream_model: str, supports_reasoning: bool = 
 def from_chat_response(data: dict, requested_model: str) -> dict:
     choice = (data.get("choices") or [{}])[0]
     message = choice.get("message") or {}
+    # `finish_reason` diz se o destino parou por limite. Ignorar isso faz uma
+    # resposta cortada parecer completa para o cliente.
+    finish_reason = str(choice.get("finish_reason") or "stop")
+    truncated = finish_reason in ("length", "max_tokens")
+    status = "incomplete" if truncated else "completed"
+    incomplete_details = {"reason": "max_output_tokens"} if truncated else None
     output = []
     text = message.get("content")
     if isinstance(text, list):
@@ -126,7 +137,7 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
         output.append({
             "id": "msg_" + uuid.uuid4().hex,
             "type": "message",
-            "status": "completed",
+            "status": status,
             "role": "assistant",
             "content": [{"type": "output_text", "text": str(text), "annotations": []}],
         })
@@ -135,7 +146,7 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
         output.append({
             "id": str(call.get("id") or "fc_" + uuid.uuid4().hex),
             "type": "function_call",
-            "status": "completed",
+            "status": status,
             "call_id": str(call.get("id") or uuid.uuid4().hex),
             "name": str(function.get("name", "")),
             "arguments": str(function.get("arguments", "{}")),
@@ -145,9 +156,9 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
         "id": "resp_" + uuid.uuid4().hex,
         "object": "response",
         "created_at": int(time.time()),
-        "status": "completed",
+        "status": status,
         "error": None,
-        "incomplete_details": None,
+        "incomplete_details": incomplete_details,
         "model": requested_model,
         "output": output,
         "output_text": str(text or ""),
@@ -161,9 +172,11 @@ def from_chat_response(data: dict, requested_model: str) -> dict:
 
 def as_sse(response: dict):
     """Emit a Responses-style SSE sequence after the upstream response completes."""
+    # `created` anuncia o começo: sem output e sem o texto final, senão o cliente
+    # recebe a resposta inteira antes dos deltas e o streaming perde o sentido.
     yield "event: response.created\ndata: " + json.dumps({
         "type": "response.created",
-        "response": {**response, "status": "in_progress", "output": []},
+        "response": {**response, "status": "in_progress", "output": [], "output_text": ""},
     }) + "\n\n"
     for output_index, item in enumerate(response.get("output", [])):
         item_id = item.get("id", "item_" + uuid.uuid4().hex)
@@ -204,6 +217,10 @@ def as_sse(response: dict):
             yield "event: response.output_item.done\ndata: " + json.dumps({
                 "type": "response.output_item.done", "output_index": output_index, "item": item,
             }) + "\n\n"
-    yield "event: response.completed\ndata: " + json.dumps({
-        "type": "response.completed", "response": response,
+    # O nome do evento final carrega o veredito: um stream cortado por limite
+    # precisa fechar como `response.incomplete`, não como `completed`.
+    final = "response.incomplete" if response.get("status") == "incomplete" \
+        else "response.completed"
+    yield f"event: {final}\ndata: " + json.dumps({
+        "type": final, "response": response,
     }) + "\n\n"

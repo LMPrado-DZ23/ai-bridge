@@ -13,7 +13,7 @@ import time
 import traceback
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 from werkzeug.serving import make_server
 
 ROOT = Path(__file__).resolve().parents[1]

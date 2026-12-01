@@ -12,6 +12,9 @@ CLAUDE_DIR = Path.home() / ".claude"
 SETTINGS_FILE = CLAUDE_DIR / "settings.json"
 STATE_FILE = Path.home() / ".ai-bridge" / "backups" / "claude-code-settings.json"
 _MANAGED_ENV_KEYS = (
+    # R1: o token do AI Bridge fica nesta chave; desconectar tem de restaurar a
+    # chave original do usuário (ou remover, quando não havia).
+    "ANTHROPIC_API_KEY",
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_MODEL",
     "ANTHROPIC_DEFAULT_OPUS_MODEL",
@@ -91,6 +94,11 @@ def connect(port: int, models: list):
     if not default_model:
         raise RuntimeError("O catálogo do Claude Code não contém um identificador de modelo válido.")
 
+    from . import proxy_auth as _auth
+
+    # R1: o proxy exige credencial de cliente. O token do AI Bridge entra no
+    # lugar da chave da Anthropic — o Claude Code não distingue os dois.
+    env["ANTHROPIC_API_KEY"] = _auth.client_token("claude-code", scopes=["inference"])
     env["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{port}"
     env["ANTHROPIC_MODEL"] = default_model
     env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = default_model
@@ -127,6 +135,14 @@ def disconnect():
             env.pop(key, None)
         else:
             env[key] = value
+
+    # Menor privilégio: o token do AI Bridge deixa de valer ao desconectar.
+    try:
+        from . import proxy_auth as _auth
+
+        _auth.revoke_client_token("claude-code")
+    except Exception:      # noqa: BLE001 - restaurar a config é o essencial
+        pass
 
     if env or state.get("original_env_existed"):
         data["env"] = env

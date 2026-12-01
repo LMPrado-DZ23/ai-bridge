@@ -33,6 +33,18 @@ def resolve_order(providers, explicit=None):
     if not active:
         raise RoutingError('nenhum provedor habilitado')
 
+    # Dois provedores com o mesmo nome e destinos diferentes tornariam o
+    # roteamento — e o fallback — ambíguos: um pedido explícito poderia ir para
+    # o host errado. Configuração assim falha alto em vez de adivinhar.
+    destinations: dict[str, str] = {}
+    for provider in active:
+        name = str(provider.get('name', ''))
+        target = str(provider.get('base_url') or '')
+        if name in destinations and destinations[name] != target:
+            raise RoutingError(
+                f'provedores com o mesmo nome {name!r} apontam para destinos diferentes')
+        destinations[name] = target
+
     explicit = [str(name) for name in (explicit or [])]
     by_name = {p['name']: p for p in active}
     ordered = []
@@ -50,7 +62,10 @@ def attempts_allowed(policy=None, candidates=1):
     merged.update(policy or {})
     if not merged['allow_fallback']:
         return min(1, max(0, candidates))
-    limit = max(1, int(merged.get('max_attempts', 1)))
+    try:
+        limit = max(1, int(merged.get('max_attempts', 1)))
+    except (TypeError, ValueError):
+        limit = 1                     # política ilegível não amplia tentativas
     return min(limit, max(0, candidates))
 
 

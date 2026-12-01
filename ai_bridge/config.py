@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import tempfile
 import time
 import shutil
 from pathlib import Path
@@ -21,6 +22,19 @@ except ImportError as e:
 
 log = logging.getLogger(__name__)
 
+CONFIG_ENV = 'AI_BRIDGE_CONFIG'
+
+
+def _config_file() -> Path:
+    """Arquivo de configuração: `AI_BRIDGE_CONFIG` permite perfil alternativo.
+
+    Serve para testar o app com uma configuração descartável (e para quem quer
+    perfis separados) sem tocar no `~/.ai-bridge/config.json` real.
+    """
+    override = os.environ.get(CONFIG_ENV)
+    return Path(override).expanduser() if override else CONFIG_FILE
+
+
 CONFIG_DIR = Path.home() / '.ai-bridge'
 CONFIG_FILE = CONFIG_DIR / 'config.json'
 DEFAULT_PORT = 38771
@@ -31,6 +45,30 @@ def _default() -> dict:
     return {'providers': [], 'port': DEFAULT_PORT}
 
 
+ROUTING_DEFAULTS = {
+    # Fallback é opt-in: por padrão só o provedor escolhido é tentado.
+    'allow_fallback': False,
+    'max_attempts': 1,
+}
+MAX_ROUTING_ATTEMPTS = 5
+
+
+def get_routing_policy() -> dict:
+    """Política de roteamento efetiva, com padrões garantidos e teto."""
+    data = load()
+    stored = data.get('routing') if isinstance(data.get('routing'), dict) else {}
+    policy = dict(ROUTING_DEFAULTS)
+    policy['allow_fallback'] = stored.get('allow_fallback') is True
+    try:
+        attempts = int(stored.get('max_attempts', 1))
+    except (TypeError, ValueError):
+        attempts = 1
+    policy['max_attempts'] = max(1, min(attempts, MAX_ROUTING_ATTEMPTS))
+    if not policy['allow_fallback']:
+        policy['max_attempts'] = 1
+    return policy
+
+
 SETTINGS_DEFAULTS = {
     'close_to_tray': False,
     'start_with_windows': False,
@@ -39,16 +77,17 @@ SETTINGS_DEFAULTS = {
 
 
 def load() -> dict:
-    if not CONFIG_FILE.exists():
+    path = _config_file()
+    if not path.exists():
         return _default()
     try:
-        data = json.loads(CONFIG_FILE.read_text('utf-8'))
+        data = json.loads(path.read_text('utf-8'))
     except Exception:
         # Configuração corrompida: preserva o arquivo para diagnóstico em vez de
         # apagá-lo silenciosamente, e segue com os padrões.
         try:
-            backup = CONFIG_FILE.with_name(f'config.corrupt-{int(time.time())}.json')
-            CONFIG_FILE.replace(backup)
+            backup = path.with_name(f'config.corrupt-{int(time.time())}.json')
+            path.replace(backup)
             log.error('config: JSON inválido; arquivo preservado em %s', backup.name)
         except OSError:
             log.error('config: JSON inválido e não foi possível preservar o arquivo')
@@ -79,11 +118,35 @@ def update_settings(**changes) -> dict:
     return settings
 
 
+CREDENTIAL_MODE = 0o600
+
+
 def save(data: dict):
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CONFIG_DIR / f'.tmp-{os.getpid()}'
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), 'utf-8')
-    tmp.replace(CONFIG_FILE)
+    """Grava a configuração de forma atômica e restrita.
+
+    O arquivo pode carregar `client_secret` de provider OAuth: nascer com o
+    umask do processo o deixaria legível por outros usuários. O temporário vem
+    de `mkstemp` (nome único, 0600), em vez de `.tmp-<pid>` previsível.
+    """
+    target = _config_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2, ensure_ascii=False)
+    descriptor, tmp_name = tempfile.mkstemp(prefix='.tmp-', dir=str(target.parent))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(payload)
+        try:
+            os.chmod(tmp, CREDENTIAL_MODE)
+        except OSError:
+            pass
+        tmp.replace(target)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 # ─── Keyring helpers ────────────────────────────────────────────────────────
@@ -168,10 +231,11 @@ def get_providers() -> list:
         providers = data.get('providers', [])
 
     if _migrate_escaped_model_lines(data):
-        if CONFIG_FILE.is_file():
-            backup = CONFIG_FILE.with_name('config.json.ai-bridge-models-backup.json')
+        current = _config_file()
+        if current.is_file():
+            backup = current.with_name('config.json.ai-bridge-models-backup.json')
             if not backup.exists():
-                shutil.copy2(CONFIG_FILE, backup)
+                shutil.copy2(current, backup)
         save(data)
         providers = data.get('providers', [])
 
@@ -264,7 +328,13 @@ def add_provider(name: str, base_url: str, api_key: str, models: list,
 
 
 def remove_provider(name: str):
+    """Remove o provedor e **todas** as credenciais dele no keyring.
+
+    Apagar só a chave deixava o cookie de sessão (`cookie::<nome>`) órfão: o
+    provedor sumia da tela e a credencial continuava guardada.
+    """
     _delete_key(name)
+    _delete_key(_cookie_key(name))
     data = load()
     data['providers'] = [p for p in data.get('providers', []) if p['name'] != name]
     save(data)

@@ -258,17 +258,40 @@ def _resolve_cli(command: str):
     return None
 
 
+_CMD_METACHARS = frozenset('&|^<>"()%!')
+
+
+def _console_executable(executable: str) -> str:
+    """Cita o caminho para o `cmd.exe`, não para o `CreateProcess`.
+
+    `Popen([...])` cita pensando no CreateProcess. O `cmd /k` reanalisa a linha
+    com as regras dele: um caminho **sem espaços** mas com `&` (usuário `a&b`)
+    não seria citado e o cmd executaria o resto como outro comando. Dentro de
+    aspas duplas esses caracteres são literais para o cmd.
+    """
+    if any(character in executable for character in _CMD_METACHARS) or any(
+            character.isspace() for character in executable):
+        return '"' + executable.replace('"', '""') + '"'
+    return executable
+
+
 def _launch_cli(command: str, title: str):
     executable = _resolve_cli(command)
     if not executable:
         raise RuntimeError(f"{command} não foi encontrado em um caminho conhecido. Nenhuma janela foi aberta.")
     if sys.platform == "win32":
         wt = shutil.which("wt.exe") or shutil.which("wt")
-        command_line = f'"{executable}"'
+        # Sem aspas manuais: `Popen` já cita cada argumento. Citar aqui gerava
+        # `cmd /k \"C:\...\codex.exe\"`, que o cmd.exe não interpreta — e o
+        # terminal não abria. Passando cru, a citação acontece uma única vez.
         if wt:
-            subprocess.Popen([wt, "new-tab", "--title", title, "cmd.exe", "/k", command_line])
+            # Aqui quem monta a linha é o list2cmdline do Popen: pré-citar
+            # faria ele escapar as aspas (`\"`) e o cmd não abriria.
+            subprocess.Popen([wt, "new-tab", "--title", title, "cmd.exe", "/k", executable])
         else:
-            subprocess.Popen(["cmd.exe", "/k", command_line])
+            # Sem `wt`, o cmd.exe é o próprio processo: a linha é nossa, então o
+            # caminho precisa ser citado com as regras do cmd (metacaractere).
+            subprocess.Popen(f"cmd.exe /k {_console_executable(executable)}")
     else:
         raise RuntimeError(
             f"{command} está instalado, mas a abertura automática de terminal não está configurada neste sistema."

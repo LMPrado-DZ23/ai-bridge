@@ -1,6 +1,6 @@
 """Integration tests for the proxy Flask routes using the test client."""
 import json
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
@@ -66,9 +66,11 @@ class MockStreamCtx:
 
 
 @pytest.fixture
-def client():
+def client(api_token):
     proxy_app.config['TESTING'] = True
     with proxy_app.test_client() as c:
+        # R1: o proxy exige credencial em toda rota de inferência/modelos.
+        c.environ_base['HTTP_X_BRIDGE_TOKEN'] = api_token
         yield c
 
 
@@ -359,7 +361,6 @@ def test_messages_stream_tool_call(client):
 
     assert resp.status_code == 200
     events = _parse_sse(resp.data.decode('utf-8'))
-    event_types = [e for e, _ in events]
 
     # Tool call block must open
     block_starts = [d for e, d in events if e == 'content_block_start']

@@ -1,5 +1,8 @@
 /* AI Bridge — design system (dark, sidebar layout inspired by DeepSeek Harness) */
 :root {
+      /* Controles nativos (popup do <select>, scrollbars) seguem o tema. Sem isto
+         o popup saía branco com texto claro: ilegível. */
+      color-scheme: dark;
   --bg: #0a0b10;
   --panel: #0f1219;
   --panel-2: #12151f;
@@ -8,7 +11,7 @@
   --line-strong: rgba(255, 255, 255, 0.12);
   --text: #e8eaf2;
   --muted: #9aa0b4;
-  --faint: #6b7187;
+  --faint: #80869c;   /* AA: >=4.75:1 em --panel-3, >=5.18:1 em --panel */
   --accent: #7c8cff;
   --accent-2: #22d3ee;
   --ok: #34d399;
@@ -67,14 +70,36 @@ button { font-family: inherit; }
   padding: 16px 12px 12px; background: linear-gradient(180deg, #0d1017, #0b0e15);
   border-right: 1px solid var(--line);
 }
-.ab-sidebar__brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 4px; }
+.ab-sidebar__brand {
+      display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px;
+      background: transparent; border: 0; border-radius: 10px; width: 100%;
+      text-align: left; color: inherit; font: inherit; cursor: pointer;
+    }
+    .ab-sidebar__brand:hover { background: rgba(255, 255, 255, 0.04); }
+    .ab-sidebar__brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ab-sidebar__mark { width: 34px; height: 34px; border-radius: 10px; background: rgba(124, 140, 255, 0.12); padding: 4px; }
 .ab-sidebar__brandtext { display: flex; flex-direction: column; min-width: 0; }
 .ab-sidebar__brandtext strong { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
 .ab-sidebar__brandtext span { font-size: 11px; color: var(--faint); }
 
-.ab-nav { display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1; overflow: hidden; }
-.ab-nav__group { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.ab-nav {
+      display: flex; flex-direction: column; gap: 16px; min-height: 0; flex: 1;
+      /* Rola em vez de cortar: em janela baixa as últimas seções ficavam
+         inacessíveis (medido: 44 px de conteúdo fora da caixa). */
+      overflow-y: auto; overflow-x: hidden; padding-right: 2px;
+      scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+    .ab-nav::-webkit-scrollbar { width: 8px; }
+    .ab-nav::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16); border-radius: 999px;
+    }
+    .ab-nav::-webkit-scrollbar-track { background: transparent; }
+.ab-nav__group {
+      display: flex; flex-direction: column; gap: 4px; min-height: 0;
+      /* Sem encolher: em janela baixa os grupos eram comprimidos até os rótulos se
+         tocarem (medido na tela de Agentes a 550 px de altura). O .ab-nav rola. */
+      flex-shrink: 0;
+    }
 .ab-nav__group--grow { flex: 1; overflow-y: auto; padding-right: 2px; }
 .ab-nav__title {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -227,6 +252,29 @@ button { font-family: inherit; }
 .ab-badge--api { color: #7dd3fc; background: rgba(34, 211, 238, 0.10); border-color: rgba(34, 211, 238, 0.22); }
 .ab-badge--cookie { color: #fcd34d; background: rgba(251, 191, 36, 0.10); border-color: rgba(251, 191, 36, 0.24); }
 .ab-badge--off { color: var(--warn); background: rgba(251, 191, 36, 0.10); border-color: rgba(251, 191, 36, 0.22); }
+.ab-badge--ok { color: #6ee7b7; background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.26); }
+.ab-run-form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.ab-run-form .ab-grid-2 { align-items: start; }
+.ab-field { display: flex; flex-direction: column; gap: 4px; }
+.ab-field select, .ab-field input, .ab-field textarea {
+  font-family: inherit; font-size: 12px; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--line-strong);
+  border-radius: 8px; padding: 7px 9px;
+}
+.ab-field textarea { resize: vertical; min-height: 56px; }
+.ab-review-out {
+  white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px;
+  margin: 0; max-height: 420px; overflow: auto;
+}
+.ab-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ab-check { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.ab-run-form #run-preview { white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.ab-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ab-agent-note { margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: normal; }
+.ab-agent-note--warn { color: var(--warn); }
+.ab-agent-claims { margin-top: 2px; font-size: 11px; color: var(--faint); white-space: normal; }
 
 .ab-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -486,3 +534,39 @@ select.ab-input { appearance: none; background-image: linear-gradient(45deg, tra
 .ab-events__status { text-align: right; color: var(--ok); }
 .ab-events__status.is-error { color: var(--danger); }
 .ab-events__ms { text-align: right; color: var(--faint); }
+
+/* Modo navegador: a janela é do navegador, então os controles próprios de janela
+   ficam escondidos em vez de existirem como botões que não fazem nada. */
+.ab-browser .ab-winbtn,
+.ab-browser #ab-resize-grip { display: none !important; }
+.ab-browser .ab-titlebar { cursor: default; }
+
+/* Popup do <select>: fundo e texto explícitos, porque o nativo ignorava o tema. */
+select.ab-input option,
+select.ab-input optgroup {
+  background-color: #0f131c;
+  color: #e6e8ef;
+}
+select.ab-input option:checked {
+  background-color: #2a3350;
+  color: #ffffff;
+}
+
+/* Card de largura total na home (sessões detectadas / avisos). */
+.ab-card--wide { width: 100%; margin-bottom: 4px; }
+
+/* Instalação facilitada das CLIs (Agentes) */
+.ab-agent-install, .ab-agent-login {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line);
+}
+.ab-code {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11.5px; padding: 2px 6px; border-radius: 6px;
+  background: var(--surface-2, rgba(127,127,127,.12)); color: var(--text);
+  overflow-wrap: anywhere; user-select: all;
+}
+.ab-btn--warn { border-color: var(--warn); color: var(--warn); }
+.ab-hint--warn { color: var(--warn); }
+.ab-link { color: var(--accent); text-decoration: none; }
+.ab-link:hover { text-decoration: underline; }

@@ -3,6 +3,7 @@ Local HTTP proxy that implements the Anthropic Messages API and routes to
 OpenAI-compatible providers based on the model prefix.
 """
 import json
+import os
 import re
 import socket
 import threading
@@ -14,6 +15,7 @@ import httpx
 
 from . import config as cfg
 from . import oauth
+from . import proxy_auth
 from . import translate
 from . import eventlog
 
@@ -27,6 +29,15 @@ _port: int | None = None
 
 _METRICS_LOCK = threading.Lock()
 _EVENT_LIMIT = 50
+# Corpo maior que isso não é uma requisição legítima de chat e não pode
+# consumir a memória do processo.
+MAX_CONTENT_LENGTH = 32 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
+
+# Navegador manda Origin; SDK local não. Sem allowlist, requisição de página
+# web é recusada — impede que um site use a sessão do usuário via 127.0.0.1.
+ALLOWED_ORIGINS_ENV = 'AI_BRIDGE_ALLOWED_ORIGINS'
+
 _METRICS = {
     'requests': 0,
     'errors': 0,
@@ -63,6 +74,18 @@ def _record_request(path: str, method: str, status: int, duration_ms: float,
         del _METRICS['events'][:-_EVENT_LIMIT]
 
 
+def _allowed_origins() -> set[str]:
+    raw = os.environ.get(ALLOWED_ORIGINS_ENV, '')
+    return {item.strip().lower().rstrip('/') for item in raw.split(',') if item.strip()}
+
+
+def _origin_allowed(origin: str) -> bool:
+    """Sem `Origin` (SDK/CLI) é permitido; com `Origin`, só a allowlist."""
+    if not origin:
+        return True
+    return origin.strip().lower().rstrip('/') in _allowed_origins()
+
+
 def _is_loopback_host(host_header: str) -> bool:
     """Aceita apenas Host local: evita acesso/exposição por outro nome de máquina."""
     host = (host_header or '').split(':')[0].strip('[]').lower()
@@ -73,7 +96,29 @@ def _is_loopback_host(host_header: str) -> bool:
 def _metrics_before():
     if not _is_loopback_host(request.host):
         return jsonify({'error': {'message': 'host não permitido; use 127.0.0.1', 'type': 'invalid_request_error'}}), 403
+    if request.method == 'POST' and not _origin_allowed(request.headers.get('Origin', '')):
+        return jsonify({'error': {
+            'message': ('origem não autorizada; requisições de navegador são recusadas '
+                        f'(defina {ALLOWED_ORIGINS_ENV} para liberar)'),
+            'type': 'invalid_request_error'}}), 403
+    # R1: loopback não é autorização. Todo request de inferência/modelos exige
+    # credencial de cliente do AI Bridge (nunca a credencial do provedor).
+    try:
+        g._ab_token = proxy_auth.authenticate(request.headers, request.path)
+    except proxy_auth.AuthError as exc:
+        resposta = jsonify({'error': {'message': str(exc), 'type': exc.reason}})
+        resposta.status_code = exc.status
+        resposta.headers['WWW-Authenticate'] = 'Bearer realm="ai-bridge"'
+        if exc.status == 429:
+            resposta.headers['Retry-After'] = str(int(proxy_auth.RATE_WINDOW_SECONDS))
+        return resposta
     g._ab_started = time.perf_counter()
+
+
+@app.errorhandler(413)
+def _payload_too_large(_error):
+    return jsonify({'error': {'type': 'invalid_request_error',
+                              'message': f'corpo acima de {MAX_CONTENT_LENGTH} bytes'}}), 413
 
 
 @app.after_request
@@ -125,7 +170,55 @@ def reset_metrics():
 
 # ─── Upstream helpers ──────────────────────────────────────────────────────────
 
-def _auth_error(exc: oauth.MissingCredentials):
+def _redact_log(text: str) -> str:
+    """Texto de log nunca carrega credencial colada em mensagem de destino."""
+    try:
+        from .context_exchange import redact
+
+        return redact(str(text))[:300]
+    except Exception:  # noqa: BLE001 - log não pode derrubar o pedido
+        return ''
+
+
+def _bad_request(exc) -> tuple:
+    """Pedido malformado é 400 — nunca 500 com página HTML."""
+    log.warning('pedido inválido: %s', exc)
+    return jsonify({
+        'type': 'error',
+        'error': {'type': 'invalid_request_error',
+                  'message': f'pedido inválido: {exc}'},
+    }), 400
+
+
+
+def _upstream_error_response(resp):
+    """Repassa o erro do destino no formato que o cliente espera.
+
+    Antes o corpo do upstream virava uma *string* dentro de `error.message`
+    (`{"error":{"message":"{\"type\":\"error\",...}"}}`): duplamente codificado,
+    ilegível na tela e nos logs do cliente. Se o destino já respondeu um erro
+    estruturado, ele é devolvido íntegro com o mesmo status.
+    """
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and ('error' in payload or payload.get('type') == 'error'):
+        return jsonify(payload), resp.status_code
+    return jsonify({
+        'type': 'error',
+        'error': {'type': 'api_error', 'message': (resp.text or '')[:500]},
+    }), resp.status_code
+
+
+def _auth_error(exc):
+    """Credencial ausente é 401; destino mal configurado é 400 (erro do pedido)."""
+    if isinstance(exc, oauth.DestinationError):
+        return jsonify({
+            'type': 'error',
+            'error': {'type': 'invalid_request_error', 'message': str(exc)},
+            'error_msg': str(exc),
+        }), 400
     return jsonify({
         'type': 'error',
         'error': {'type': 'authentication_error', 'message': str(exc)},
@@ -199,14 +292,100 @@ def _post_json(provider: dict, auth: oauth.ResolvedAuth, url: str, payload: dict
     if resp.status_code == 401 and oauth.is_oauth(provider):
         try:
             retried = _resolve(provider, force_refresh=True)
-        except oauth.MissingCredentials:
+        except (oauth.MissingCredentials, oauth.DestinationError):
             return resp
         resp = httpx.post(url, json=payload, headers=retried.headers, timeout=timeout)
     return resp
 
 
+# Status que indicam problema do destino (vale tentar outro). 4xx é decisão do
+# pedido/credencial: repetir em outro provedor mudaria o destino dos dados.
+_TRANSIENT_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
+_TRANSIENT_ERRORS = (httpx.TimeoutException, httpx.TransportError)
+
+
+def _routing_policy() -> dict:
+    """Política de fallback vinda da configuração (opt-in)."""
+    getter = getattr(cfg, 'get_routing_policy', None)
+    return getter() if callable(getter) else {}
+
+
+def _fallback_candidates(provider: dict, endpoint: str, auth: oauth.ResolvedAuth):
+    """Lista de (provider, auth, url) a tentar, começando pelo escolhido.
+
+    Sem `allow_fallback` na configuração a lista tem **um** item — o
+    comportamento anterior. Só entram provedores que consigam resolver
+    credencial: candidato sem credencial não é tentativa válida.
+    """
+    from . import routing
+
+    try:
+        order = routing.resolve_order(cfg.get_providers(), explicit=[provider['name']])
+    except routing.RoutingError:
+        order = [provider]
+    limit = routing.attempts_allowed(_routing_policy(), len(order))
+    attempts = []
+    for candidate in order[:limit]:
+        try:
+            candidate_auth = auth if candidate is provider else _resolve(candidate)
+        except (oauth.MissingCredentials, oauth.DestinationError):
+            continue
+        attempts.append((candidate, candidate_auth,
+                         candidate_auth.base_url.rstrip('/') + endpoint))
+    return attempts or [(provider, auth, auth.base_url.rstrip('/') + endpoint)]
+
+
+def _post_json_resilient(provider: dict, auth: oauth.ResolvedAuth, endpoint: str,
+                         payload: dict, timeout: httpx.Timeout | None = None):
+    """`_post_json` com fallback opt-in, apenas em falha transitória."""
+    attempts = _fallback_candidates(provider, endpoint, auth)
+    last = None
+    for index, (candidate, candidate_auth, url) in enumerate(attempts):
+        try:
+            last = _post_json(candidate, candidate_auth, url, payload, timeout=timeout)
+        except _TRANSIENT_ERRORS as exc:
+            if index + 1 >= len(attempts):
+                raise
+            log.warning('upstream %s falhou (%s); tentando %s',
+                        candidate.get('name'), type(exc).__name__,
+                        attempts[index + 1][0].get('name'))
+            continue
+        if (last.status_code in _TRANSIENT_STATUS and index + 1 < len(attempts)):
+            log.warning('upstream %s respondeu %s; tentando %s',
+                        candidate.get('name'), last.status_code,
+                        attempts[index + 1][0].get('name'))
+            continue
+        return last
+    return last
+
+
+MAX_STREAM_BYTES = 64 * 1024 * 1024
+
+
+
+def _sse_failure(message: str, *, status: int = 500):
+    """Erro para quem pediu stream: SSE com evento terminal, nunca JSON cru."""
+    def generate():
+        error = {'type': 'server_error', 'message': message}
+        yield 'event: error\ndata: ' + json.dumps(
+            {'type': 'error', 'error': error}) + '\n\n'
+        yield 'event: response.failed\ndata: ' + json.dumps({
+            'type': 'response.failed',
+            'response': {'id': 'resp_error', 'object': 'response',
+                         'status': 'failed', 'error': error, 'output': []},
+        }) + '\n\n'
+
+    return Response(generate(), status=status, content_type='text/event-stream',
+                    headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
 def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_event: str):
-    """Pass SSE chunks through unchanged (Anthropic or Responses wire format)."""
+    """Pass SSE chunks through unchanged (Anthropic or Responses wire format).
+
+    Tem teto: um upstream quebrado pode transmitir sem parar, e o `read` timeout
+    não dispara enquanto chegam bytes. Acima de `MAX_STREAM_BYTES` a conexão é
+    encerrada com evento de erro em vez de segurar a thread e a memória.
+    """
     def generate():
         try:
             with httpx.stream('POST', url, json=payload, headers=auth.headers,
@@ -217,9 +396,19 @@ def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_ev
                                       'error': {'type': 'api_error', 'message': body[:800]}})
                     yield f'event: {error_event}\ndata: {err}\n\n'
                     return
+                sent = 0
                 for chunk in r.iter_bytes():
-                    if chunk:
-                        yield chunk
+                    if not chunk:
+                        continue
+                    sent += len(chunk)
+                    if sent > MAX_STREAM_BYTES:
+                        err = json.dumps({
+                            'type': 'error',
+                            'error': {'type': 'api_error',
+                                      'message': 'resposta do destino excedeu o limite de 64 MiB'}})
+                        yield f'event: {error_event}\ndata: {err}\n\n'
+                        return
+                    yield chunk
         except httpx.TimeoutException:
             err = json.dumps({'type': 'error',
                               'error': {'type': 'overloaded_error', 'message': 'Request timed out'}})
@@ -249,9 +438,13 @@ def _passthrough(auth: oauth.ResolvedAuth, url: str, payload: dict, stream: bool
         resp = httpx.post(url, json=payload, headers=auth.headers,
                           timeout=httpx.Timeout(30.0, read=600.0))
     if resp.status_code != 200:
-        return jsonify({'type': 'error',
-                        'error': {'type': 'api_error', 'message': resp.text[:800]}}), resp.status_code
-    return jsonify(resp.json())
+        return _upstream_error_response(resp)
+    try:
+        return jsonify(resp.json())
+    except ValueError:
+        return jsonify({'type': 'error', 'error': {
+            'type': 'api_error',
+            'message': 'resposta do provedor não era JSON'}}), 502
 
 
 
@@ -294,9 +487,44 @@ def oauth_callback():
 
 
 
+
+def _invalid_request(protocol: str, message: str, code: str = 'invalid_request'):
+    """400 no formato de erro do protocolo do cliente.
+
+    Antes, JSON inválido caía em `{}` e virava "Model not found" (404) com o nome
+    do modelo vazio: mensagem enganosa, que manda quem depura para o lado errado.
+    """
+    if protocol == 'anthropic':
+        return jsonify({
+            'type': 'error',
+            'error': {'type': 'invalid_request_error', 'message': message},
+        }), 400
+    return jsonify({
+        'error': {'message': message, 'type': 'invalid_request_error', 'code': code},
+    }), 400
+
+
+def _require_object(protocol: str):
+    """Devolve (data, resposta_de_erro). Só dict com `messages` (ou `input`) passa."""
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return None, _invalid_request(protocol, 'corpo da requisição deve ser um objeto JSON')
+    if protocol == 'responses':
+        if 'input' not in data and 'messages' not in data:
+            return None, _invalid_request(protocol, 'input é obrigatório')
+        return data, None
+    # Presença do campo, não conteúdo: lista vazia segue para o provedor, que é quem
+    # decide (a API real responde 400). O defeito era o campo AUSENTE virar 200.
+    if 'messages' not in data or data['messages'] is None:
+        return None, _invalid_request(protocol, 'messages é obrigatório')
+    return data, None
+
+
 @app.route('/v1/messages', methods=['POST'])
 def messages():
-    data = request.get_json(force=True, silent=True) or {}
+    data, error = _require_object('anthropic')
+    if error is not None:
+        return error
     model = data.get('model', '')
 
     provider, _actual_model = _select_target(model, _explicit_provider())
@@ -308,7 +536,7 @@ def messages():
 
     try:
         auth = _resolve(provider)
-    except oauth.MissingCredentials as exc:
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
         return _auth_error(exc)
 
     actual_model = _actual_model
@@ -319,7 +547,10 @@ def messages():
         url = auth.base_url.rstrip('/') + '/messages'
         return _passthrough(auth, url, {**data, 'model': actual_model}, stream, provider=provider)
 
-    oai_req = translate.to_openai_request(data, actual_model)
+    try:
+        oai_req = translate.to_openai_request(data, actual_model)
+    except (KeyError, TypeError, ValueError) as exc:
+        return _bad_request(exc)
     headers = auth.headers
     url = auth.base_url.rstrip('/') + '/chat/completions'
 
@@ -349,6 +580,14 @@ def messages():
                 except httpx.ConnectError as e:
                     err = json.dumps({'type': 'error', 'error': {'type': 'api_error', 'message': str(e)}})
                     yield f"event: error\ndata: {err}\n\n"
+                except Exception as exc:  # noqa: BLE001 - o cliente precisa de um fim
+                    # Qualquer outra falha (protocolo, leitura, bug na tradução)
+                    # sairia do gerador e cortaria o stream sem evento terminal:
+                    # o cliente exibiria a resposta parcial como se fosse final.
+                    log.warning('stream interrompido: %s', _redact_log(str(exc)))
+                    err = json.dumps({'type': 'error',
+                                      'error': {'type': 'api_error', 'message': str(exc)}})
+                    yield f"event: error\ndata: {err}\n\n"
 
             return Response(
                 generate(),
@@ -361,12 +600,9 @@ def messages():
             )
 
         else:
-            resp = _post_json(provider, auth, url, oai_req)
+            resp = _post_json_resilient(provider, auth, '/chat/completions', oai_req)
             if resp.status_code != 200:
-                return jsonify({
-                    'type': 'error',
-                    'error': {'type': 'api_error', 'message': resp.text[:500]},
-                }), resp.status_code
+                return _upstream_error_response(resp)
             return jsonify(translate.to_anthropic_response(resp.json(), model))
 
     except httpx.TimeoutException:
@@ -385,6 +621,41 @@ def messages():
             'type': 'error',
             'error': {'type': 'api_error', 'message': str(e)},
         }), 500
+
+
+
+# ── R2: resultados por API autenticada (escopo `results:read`) ───────────────
+# O escopo já era declarado em ROUTE_SCOPES; sem rota ele era promessa vazia.
+
+
+@app.route('/v1/results', methods=['GET'])
+def _results_list():
+    from . import task_results
+
+    if not task_results.enabled():
+        return jsonify({'error': {
+            'type': 'results_disabled',
+            'message': ('armazenamento de resultados desligado; habilite com '
+                        '`ai-bridge results enable` e consentimento explícito')}}), 409
+    limite = request.args.get('limit', type=int) or 50
+    itens = task_results.listing()[:max(1, min(limite, 200))]
+    return jsonify({'ok': True, 'count': len(itens), 'results': itens})
+
+
+@app.route('/v1/results/<result_id>', methods=['GET'])
+def _results_read(result_id: str):
+    from . import task_results
+
+    if not task_results.enabled():
+        return jsonify({'error': {'type': 'results_disabled',
+                                  'message': 'armazenamento de resultados desligado'}}), 409
+    try:
+        return jsonify(task_results.read(result_id))
+    except task_results.NotFound:
+        return jsonify({'error': {'type': 'not_found',
+                                  'message': f'resultado não encontrado: {result_id}'}}), 404
+    except task_results.ResultsError as exc:
+        return jsonify({'error': {'type': exc.reason, 'message': str(exc)}}), 409
 
 
 @app.route('/v1/models')
@@ -456,7 +727,10 @@ def codex_models():
 def responses():
     """Responses API adapter used by Codex; upstream remains OpenAI Chat Completions."""
     from . import responses_api
-    data = request.get_json(force=True, silent=True) or {}
+
+    data, error = _require_object('responses')
+    if error is not None:
+        return error
     model = str(data.get('model', ''))
     provider, _actual_model = _select_target(model, _explicit_provider())
     if provider is None:
@@ -467,7 +741,7 @@ def responses():
 
     try:
         auth = _resolve(provider)
-    except oauth.MissingCredentials as exc:
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
         return _auth_error(exc)
 
     # Provider speaks the Responses API natively (Codex/ChatGPT OAuth, DeepSeek):
@@ -490,17 +764,24 @@ def responses():
     except ValueError as exc:
         return jsonify({'error': {'message': str(exc), 'type': 'invalid_request_error'}}), 400
 
-    headers = auth.headers
     url = auth.base_url.rstrip('/') + '/chat/completions'
     try:
         # The adapter returns a valid Responses event sequence for streaming clients.
         # Upstream inference completes first because the current translator is non-streaming.
-        resp = _post_json(provider, auth, url, chat_request)
+        resp = _post_json_resilient(provider, auth, '/chat/completions', chat_request)
         if resp.status_code != 200:
-            return jsonify({
-                'error': {'message': resp.text[:500], 'type': 'upstream_error'}
-            }), resp.status_code
-        response_data = responses_api.from_chat_response(resp.json(), model)
+            if data.get('stream'):
+                return _sse_failure(resp.text[:500], status=resp.status_code)
+            return _upstream_error_response(resp)
+        try:
+            upstream_json = resp.json()
+        except ValueError:
+            # 200 com HTML (portal de captura, proxy corporativo) não é resposta.
+            if data.get('stream'):
+                return _sse_failure('destino respondeu 200 sem JSON', status=502)
+            return jsonify({'error': {'type': 'upstream_error',
+                                      'message': 'destino respondeu 200 sem JSON'}}), 502
+        response_data = responses_api.from_chat_response(upstream_json, model)
         if data.get('stream'):
             return Response(
                 responses_api.as_sse(response_data),
@@ -509,8 +790,12 @@ def responses():
             )
         return jsonify(response_data)
     except httpx.TimeoutException:
+        if data.get('stream'):
+            return _sse_failure('Request timed out', status=529)
         return jsonify({'error': {'message': 'Request timed out', 'type': 'server_error'}}), 529
     except httpx.ConnectError:
+        if data.get('stream'):
+            return _sse_failure('Connection failed to provider', status=502)
         return jsonify({'error': {'message': 'Connection failed to provider', 'type': 'server_error'}}), 502
     except Exception as exc:
         log.exception('Unexpected error (Responses API)')
@@ -520,7 +805,9 @@ def responses():
 @app.route('/v1/chat/completions', methods=['POST'])
 def chat_completions():
     """OpenAI-compatible endpoint — for Codex, Cursor and other OpenAI clients."""
-    data = request.get_json(force=True, silent=True) or {}
+    data, error = _require_object('openai')
+    if error is not None:
+        return error
     model = data.get('model', '')
 
     provider, _actual_model = _select_target(model, _explicit_provider())
@@ -538,12 +825,19 @@ def chat_completions():
 
     try:
         auth = _resolve(provider)
-    except oauth.MissingCredentials as exc:
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
         return _auth_error(exc)
 
     if auth.protocol == 'responses':
         return jsonify({'error': {
             'message': 'Este provedor fala Responses API; use /v1/responses.',
+            'type': 'invalid_request_error',
+        }}), 501
+    if auth.protocol == 'anthropic':
+        # Anthropic não expõe /chat/completions: mandar para lá geraria um 404 do
+        # destino, confuso para quem chamou. Recusar aqui diz o que fazer.
+        return jsonify({'error': {
+            'message': 'Este provedor fala Anthropic Messages; use /v1/messages.',
             'type': 'invalid_request_error',
         }}), 501
 
@@ -565,9 +859,32 @@ def chat_completions():
                             yield f"data: {json.dumps({'error': {'message': body.decode('utf-8', errors='replace')}})}\n\n"
                             yield 'data: [DONE]\n\n'
                             return
+                        saw_done = False
+                        saw_finish = False
                         for line in r.iter_lines():
-                            if line:
-                                yield line + '\n\n'
+                            if not line:
+                                continue
+                            stripped = line.strip()
+                            if stripped == 'data: [DONE]':
+                                saw_done = True
+                            elif stripped.startswith('data: '):
+                                try:
+                                    payload = json.loads(stripped[6:])
+                                except ValueError:
+                                    payload = {}
+                                for choice in (payload.get('choices') or []):
+                                    if isinstance(choice, dict) and choice.get('finish_reason'):
+                                        saw_finish = True
+                            yield line + '\n\n'
+                        if not saw_done:
+                            if not saw_finish:
+                                # Stream cortado sem sinal de término: avisar antes
+                                # do [DONE], senão o cliente trata o parcial como final.
+                                yield 'data: ' + json.dumps({'error': {
+                                    'type': 'api_error',
+                                    'message': 'o stream do destino terminou sem finish_reason'}}) + '\n\n'
+                            # Sem [DONE] o cliente OpenAI fica esperando para sempre.
+                            yield 'data: [DONE]\n\n'
                 except Exception as exc:
                     yield f"data: {json.dumps({'error': {'message': str(exc)}})}\n\n"
                     yield 'data: [DONE]\n\n'
@@ -578,9 +895,9 @@ def chat_completions():
                 headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'},
             )
 
-        resp = _post_json(provider, auth, url, req)
+        resp = _post_json_resilient(provider, auth, '/chat/completions', req)
         if resp.status_code != 200:
-            return jsonify({'error': {'message': resp.text[:500]}}), resp.status_code
+            return _upstream_error_response(resp)
         return jsonify(resp.json())
 
     except httpx.TimeoutException:
@@ -616,6 +933,16 @@ def start() -> int:
 
     preferred = cfg.get_port()
     _port = _find_port(preferred)
+    # Instalação nova: cria o primeiro token e grava o segredo em arquivo 0600
+    # (nunca no log). Sem token, o proxy não atende — não há bypass.
+    try:
+        criado = proxy_auth.ensure_bootstrap()
+        if criado:
+            log.warning('token de acesso criado (%r); segredo em %s',
+                        criado['token']['name'],
+                        proxy_auth.tokens_file().parent / 'proxy-token.txt')
+    except Exception as exc:      # noqa: BLE001 - não impede o proxy de subir
+        log.warning('não foi possível preparar o token de acesso: %s', exc)
 
     def run():
         wz_log = logging.getLogger('werkzeug')

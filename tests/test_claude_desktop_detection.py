@@ -85,7 +85,14 @@ def test_connect_writes_official_config_library_and_preserves_app_settings(tmp_p
     assert entry["inferenceProvider"] == "gateway"
     assert entry["inferenceCredentialKind"] == "static"
     assert entry["inferenceGatewayBaseUrl"] == "http://127.0.0.1:38771"
-    assert entry["inferenceGatewayApiKey"] == "ai-bridge-local"
+    # R1: a chave é um token real do AI Bridge, não uma constante — e tem de
+    # autenticar no proxy.
+    from ai_bridge import proxy_auth
+
+    chave = entry["inferenceGatewayApiKey"]
+    assert chave.startswith("ab_")
+    assert proxy_auth.authenticate({"x-api-key": chave}, "/v1/messages")["name"]
+    assert entry.get("aiBridgeManaged") is True
     assert entry["inferenceGatewayAuthScheme"] == "bearer"
     assert entry["modelDiscoveryEnabled"] is False
     assert entry["inferenceModels"] == _models()
@@ -202,3 +209,135 @@ def test_gateway_detection_rejects_applied_id_not_registered_in_entries(tmp_path
     meta_file.write_text(json.dumps({"appliedId": "orphan", "entries": []}), encoding="utf-8")
 
     assert not claude_desktop_gateway.is_configured(38771)
+
+
+# ─── id vindo do backup (revisão adversarial) ──────────────────────────────
+
+def test_entry_path_rejects_traversal_in_backup_id():
+    """config_id é lido do backup; `..` faria gravar/apagar fora da biblioteca."""
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('../../../evil')
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('..')
+
+
+def test_entry_path_rejects_absolute_path():
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('/etc/passwd')
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway._entry_path('C:\\Windows\\System32\\x')
+
+
+def test_entry_path_rejects_empty_or_separator():
+    for bad in ('', '   ', 'a/b', 'a\\b', 'id.json', 'a' * 65):
+        with pytest.raises(RuntimeError, match='identificador'):
+            claude_desktop_gateway._entry_path(bad)
+
+
+def test_entry_path_accepts_a_generated_uuid(tmp_path, monkeypatch):
+    import uuid
+
+    monkeypatch.setattr(claude_desktop_gateway, '_CONFIG_LIBRARY', tmp_path)
+    config_id = str(uuid.uuid4())
+    assert claude_desktop_gateway._entry_path(config_id) == tmp_path / f'{config_id}.json'
+
+
+def test_tampered_backup_blocks_configure_instead_of_writing_outside(tmp_path, monkeypatch):
+    """O caminho inválido precisa interromper antes de qualquer escrita."""
+    library = tmp_path / 'library'
+    library.mkdir()
+    backup_dir = tmp_path / 'backups'
+    backup_dir.mkdir()
+    backup = backup_dir / 'state.json'
+    backup.write_text(json.dumps({'config_id': '../../evil'}), encoding='utf-8')
+
+    monkeypatch.setattr(claude_desktop_gateway, '_CONFIG_LIBRARY', library)
+    monkeypatch.setattr(claude_desktop_gateway, '_META_FILE', library / '_meta.json')
+    monkeypatch.setattr(claude_desktop_gateway, '_APP_CONFIG', tmp_path / 'app.json')
+    monkeypatch.setattr(claude_desktop_gateway, '_BACKUP_FILE', backup)
+    monkeypatch.setattr(claude_desktop_gateway.sys, 'platform', 'win32')
+
+    with pytest.raises(RuntimeError, match='identificador'):
+        claude_desktop_gateway.configure(38771, [{'name': 'claude-sonnet'}])
+    assert not (tmp_path.parent / 'evil.json').exists()
+
+
+# ─── invariantes de integridade da configuração alheia (round 25) ────────
+
+def test_configure_is_idempotent(tmp_path, monkeypatch):
+    """Conectar duas vezes não pode duplicar entry nem perder o snapshot original."""
+    library, meta_file, _app, _bdir, backup_file = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": [], "appliedId": ""})
+    first = claude_desktop_gateway.configure(38771, _models())
+    snapshot = backup_file.read_text(encoding="utf-8")
+
+    second = claude_desktop_gateway.configure(38771, _models())
+
+    assert second["config_id"] == first["config_id"]
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    assert meta["entries"].count(first["config_id"]) == 1
+    assert backup_file.read_text(encoding="utf-8") == snapshot, "snapshot original foi sobrescrito"
+    entries = [p.name for p in library.glob("*.json") if p.name != "_meta.json"]
+    assert entries.count(f"{first['config_id']}.json") == 1
+
+
+def test_failure_halfway_never_leaves_a_dangling_pointer(tmp_path, monkeypatch):
+    """Se a gravação falhar, o meta não pode apontar para um entry inexistente."""
+    library, meta_file, _app, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": ["preexisting"], "appliedId": "preexisting"})
+    # O cenário só é honesto se o ponteiro original já resolver.
+    (library / "preexisting.json").write_text(json.dumps({"inferenceProvider": "gateway"}),
+                                              encoding="utf-8")
+    real = claude_desktop_gateway._write_json
+    state = {"failed": False}
+
+    def flaky(path, value):
+        if path == meta_file and not state["failed"]:
+            state["failed"] = True
+            raise OSError("disco cheio")
+        return real(path, value)
+
+    monkeypatch.setattr(claude_desktop_gateway, "_write_json", flaky)
+    with pytest.raises(OSError):
+        claude_desktop_gateway.configure(38771, _models())
+
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    applied = str(meta.get("appliedId") or "")
+    if applied:
+        assert (library / f"{applied}.json").is_file(), "meta aponta para configuração ausente"
+
+
+def test_foreign_entries_survive_connect_and_disconnect(tmp_path, monkeypatch):
+    library, meta_file, _app, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": ["preexisting"], "appliedId": "preexisting"})
+    foreign = library / "preexisting.json"
+    foreign.write_text(json.dumps({"inferenceProvider": "gateway"}), encoding="utf-8")
+    original = foreign.read_text(encoding="utf-8")
+
+    claude_desktop_gateway.configure(38771, _models())
+    claude_desktop_gateway.disconnect()
+
+    assert foreign.read_text(encoding="utf-8") == original
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    assert meta["appliedId"] == "preexisting"
+    assert "preexisting" in meta["entries"]
+
+
+def test_no_temp_files_are_left_behind(tmp_path, monkeypatch):
+    library, _meta, _app, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": [], "appliedId": ""})
+    claude_desktop_gateway.configure(38771, _models())
+    claude_desktop_gateway.disconnect()
+    assert [p.name for p in library.glob("*.tmp")] == []
+
+
+def test_corrupt_app_config_is_preserved_byte_for_byte(tmp_path, monkeypatch):
+    _library, _meta, app_config, _bdir, _backup = _prepare_gateway_test(
+        tmp_path, monkeypatch, {"entries": [], "appliedId": ""})
+    app_config.write_text("{ isto não é json", encoding="utf-8")
+    before = app_config.read_text(encoding="utf-8")
+
+    with pytest.raises(RuntimeError):
+        claude_desktop_gateway.configure(38771, _models())
+
+    assert app_config.read_text(encoding="utf-8") == before

@@ -1,7 +1,8 @@
 import sys
-import os
 import logging
+import os
 import threading
+import time
 from pathlib import Path
 
 logging.basicConfig(level=logging.WARNING)
@@ -85,7 +86,113 @@ def _apply_brand_icon(window):
         pass
 
 
+def _log_crash(exc: BaseException) -> str:
+    """Grava o traceback em arquivo: build de janela não tem stderr.
+
+    Sem isso, uma falha no executável aparece só como caixa "Error" do PyInstaller
+    e não há o que investigar depois.
+    """
+    import traceback
+
+    target = os.environ.get('AI_BRIDGE_CRASH_LOG') or ''
+    path = Path(target) if target else Path.home() / '.ai-bridge' / 'crash.log'
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open('a', encoding='utf-8') as handle:
+            handle.write(time.strftime('\n=== %Y-%m-%d %H:%M:%S ===\n'))
+            handle.write(''.join(traceback.format_exception(
+                type(exc), exc, exc.__traceback__)))
+        return str(path)
+    except Exception:  # noqa: BLE001 - registrar nunca pode mascarar o erro original
+        return ''
+
+
+def _say(message: str) -> None:
+    """`print` que não quebra em build de janela, onde `sys.stdout` é None."""
+    stream = sys.stdout
+    if stream is None:
+        return
+    try:
+        print(message, flush=True)
+    except Exception:  # noqa: BLE001 - saída é conveniência, não requisito
+        pass
+
+
+def _announce(url: str, *, dialog: bool = True) -> None:
+    """Mostra a URL. Diálogo só quando não há console **e** é a instância primária.
+
+    Numa segunda execução o app já está na tela: abrir um modal ali só atrapalha
+    (e `webbrowser.open` devolve False com frequência mesmo tendo aberto).
+    """
+    _say(f'AI Bridge rodando em {url}')
+    _say('Feche esta janela (Ctrl+C) para encerrar.')
+    if sys.stdout is not None or not dialog:
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(
+            None,
+            f'O AI Bridge está rodando no seu navegador.\n\n{url}\n\n'
+            'Se a aba não abriu, cole este endereço no navegador.',
+            'AI Bridge',
+            0x40,  # MB_ICONINFORMATION
+        )
+    except Exception:  # noqa: BLE001 - sem diálogo ainda resta a URL no log
+        pass
+
+
+def _run_browser_fallback(bridge, reason: str) -> int:
+    """Última linha de defesa: servir a UI por HTTP local e abrir o navegador.
+
+    Acontece quando `pywebview` não consegue abrir janela (falta o runtime .NET do
+    `pythonnet`, por exemplo). Sem isso o aplicativo não roda de jeito nenhum.
+    """
+    import webbrowser
+
+    from ai_bridge import single_instance
+    from ai_bridge.browser_mode import BrowserHost
+
+    logging.getLogger('ai_bridge').warning(
+        'janela nativa indisponível (%s); abrindo no navegador', reason)
+
+    # Abrir o app duas vezes não deve criar duas instâncias: reaproveita a viva.
+    adopted = single_instance.adopt_existing()
+    if adopted:
+        _say(f'AI Bridge já está rodando em {adopted}')
+        try:
+            webbrowser.open(adopted)
+        except Exception:  # noqa: BLE001 - a instância já está aberta
+            pass
+        return 0
+
+    host = BrowserHost(bridge)
+    url = host.start()
+    try:
+        single_instance.write_state(port=host.port, token=host.token)
+    except Exception:  # noqa: BLE001 - sem o arquivo ainda funciona, só não deduplica
+        logging.getLogger('ai_bridge').debug('não foi possível gravar runtime.json')
+    try:
+        opened = webbrowser.open(url)
+    except Exception:  # noqa: BLE001 - sem navegador padrão: a URL é mostrada assim mesmo
+        opened = False
+    if not opened:
+        _announce(url)
+    else:
+        _say(f'AI Bridge rodando em {url}')
+        _say('Feche esta janela (Ctrl+C) para encerrar.')
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        single_instance.clear_state()
+        host.stop()
+        return 0
+
+
 def main():
+    # O executável é GUI (console=False): sem stdout confiável. A CLI vive no
+    # pacote pip (`ai-bridge ...`), não neste binário — ver docs/RELEASE.md.
     from ai_bridge import proxy
     from ai_bridge.bridge import Bridge
 
@@ -94,9 +201,33 @@ def main():
     # Start proxy before creating the window so the port is ready
     proxy.start()
 
-    import webview  # type: ignore[import]
+    # `--browser` força o modo navegador mesmo quando a janela nativa existe.
+    if '--browser' in sys.argv:
+        bridge = Bridge()
+        try:
+            bridge.recover_jobs()
+        except Exception:
+            pass
+        return _run_browser_fallback(bridge, 'pedido com --browser')
+
+    native_reason = ''
+    try:
+        import webview  # type: ignore[import]
+    except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
+        bridge = Bridge()
+        try:
+            bridge.recover_jobs()
+        except Exception:
+            pass
+        return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
     bridge = Bridge()
+
+    # Jobs de uma sessão anterior que morreram no meio viram `interrupted`.
+    try:
+        bridge.recover_jobs()
+    except Exception:
+        pass
 
     # "--tray" abre direto na bandeja (sem janela), para atalho do menu Iniciar.
     start_hidden = any(arg in sys.argv for arg in ('--tray', '--hidden'))
@@ -171,11 +302,25 @@ def main():
     except ImportError:
         pass  # pystray/PIL unavailable — close button destroys the window normally
 
-    webview.start(debug=('--debug' in sys.argv))
+    try:
+        webview.start(debug=('--debug' in sys.argv))
+    except Exception as exc:  # noqa: BLE001 - ex.: pythonnet sem runtime .NET
+        if tray:
+            try:
+                tray.stop()
+            except Exception:
+                pass
+        return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
     if tray:
         tray.stop()
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException as exc:  # noqa: BLE001 - registrar antes de morrer
+        _log_crash(exc)
+        raise
