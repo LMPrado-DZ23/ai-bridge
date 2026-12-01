@@ -5,7 +5,7 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Atualizado em 2026-11-30, HEAD `024970b` (branch `feat/agent-orchestration`, PR #2).
+Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs) (branch `feat/agent-orchestration`, PR #2).
 Cada linha de gate abaixo cita o comando e a saída observados **nesta** sessão; o que não
 foi executado aqui está `NOT_RUN` ou `BLOCKED_BY_EXTERNAL`, nunca `PASS`.
 
@@ -162,7 +162,7 @@ Nada disso é código pendente no escopo autorizado; são pré-requisitos extern
 fases de um ciclo que o próprio V4 reserva para nova invocação.
 
 
-## Fase final — matriz de gates (2026-11-30, HEAD `024970b`)
+## Fase final — matriz de gates (2026-11-30, HEAD `024970b` (build) / `859472a` (docs))
 
 Evidência desta sessão: `pytest tests -q -rs` → **1102 passed, 2 skipped** (skips POSIX
 já justificados em `SKIPPED_TESTS.md`); CI do commit `b3354f8` verde.

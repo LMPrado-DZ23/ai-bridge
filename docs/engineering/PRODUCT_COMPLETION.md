@@ -1,6 +1,6 @@
 # Product Completion — R1 a R7
 
-Roadmap escrito em 2026-11-30 (HEAD `024970b`), **nada implementado nesta sessão**. Cada fase tem só quatro linhas:
+Roadmap escrito em 2026-11-30 (HEAD `024970b` (build) / `859472a` (docs)), **nada implementado nesta sessão**. Cada fase tem só quatro linhas:
 estado, aceite, teste e dependência. Todas começam em **não iniciada**.
 
 Regra que vale para o documento inteiro: enquanto R1–R6 não estiverem aceitos (ou com
