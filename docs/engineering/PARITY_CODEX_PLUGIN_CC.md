@@ -52,7 +52,7 @@ A saída do agente continua sem persistência; nada de armazenamento novo nesta 
 
 ## Matriz por agente
 
-Artefatos deste ciclo construídos no commit `75ef0db`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `772ccbb`; o commit que contém este parágrafo é posterior e só altera documentação.
 
 Medido em 2026-11-30 (HEAD `024970b` (build) / `859472a` (docs)) com `agent_registry.discover` no host desta sessão. Cinco colunas
 **independentes**: nenhuma preenche a outra.
