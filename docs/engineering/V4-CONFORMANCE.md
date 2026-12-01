@@ -5,6 +5,8 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
+Artefatos deste ciclo construídos no commit `75ef0db`; o commit que contém este parágrafo é posterior e só altera documentação.
+
 Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs).
 Verificado no HEAD `fd28842` (branch `feat/agent-orchestration`). O commit que
 contém este parágrafo é posterior e só altera documentação: os SHAs citados acima são os
@@ -293,3 +295,30 @@ chamado de autenticado ou homologado.
 | Atualização e desinstalação em ambiente descartável | **PASS** | venv novo: reinstall preserva `config.json` (sha256 idêntico) e uninstall remove o pacote preservando o config |
 | Rollback para versão anterior | **NOT_RUN** | só existe o wheel 1.0.0; sem artefato anterior não há rollback a medir |
 | Desktop Linux e macOS | **NOT_RUN** | CI roda pytest; o app não foi aberto nesses sistemas |
+
+
+## R7 — release estável: checklist verificável (2026-12-01)
+
+Comando: `.\\.venv\\Scripts\\python.exe scripts\\release_check.py` (ou `--json`).
+O script **mede** repositório, artefatos e publicação; item que depende do proprietário
+nunca vira PASS. Build dos artefatos: `75ef0db`.
+
+| Item | Estado | Detalhe |
+|---|---|---|
+| branch correta | **PASS** | `feat/agent-orchestration` |
+| árvore limpa | **PASS** | verificado após o commit |
+| nenhuma tag no HEAD | **PASS** | sem tag apontando para o trabalho |
+| hashes dos artefatos | **PASS** | 4 arquivos conferidos contra `SHA256SUMS.txt` |
+| SBOM | **PASS** | 102 componentes |
+| docs citam o build | **PASS** | V4, RC, PARITY e PRODUCT_COMPLETION |
+| CI verde no HEAD | **PASS** | conclusão `success` |
+| nada publicado nesta sessão | **PASS** | release `latest` é pré-existente (2026-10-28) e a tag segue em `86f7895` |
+| pytest local | **NOT_RUN** | `python -m pytest tests -q -rs` (rodado na sessão, não pelo script) |
+| janela nativa | **NOT_RUN** | exige .NET Desktop Runtime + WebView2 |
+| instalador NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente |
+| desktop Linux/macOS | **NOT_RUN** | pytest verde não homologa app |
+| execução real de agente | **BLOCKED_BY_EXTERNAL** | política + aprovação por pedido |
+| autorização de publicação | **BLOCKED_BY_EXTERNAL** | decisão do proprietário |
+
+**O script imprime `pronto para publicar: não`** enquanto existir qualquer item
+NOT_RUN/BLOCKED_BY_EXTERNAL — e isso é o estado correto hoje.

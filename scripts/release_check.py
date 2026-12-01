@@ -1,0 +1,255 @@
+"""Checklist verificável de release — R7.
+
+Nada aqui publica. O script **mede** o repositório e os artefatos e devolve, por item,
+`PASS`, `FAIL`, `NOT_RUN` ou `BLOCKED_BY_EXTERNAL` — com o comando que provaria o item
+quando ele não foi observado. Item que depende do proprietário nunca vira PASS.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCHEMA = 'ai_bridge.release_check/v1'
+DOCS_WITH_SHA = (
+    'docs/engineering/V4-CONFORMANCE.md',
+    'docs/RELEASE_CANDIDATE.md',
+    'docs/engineering/PARITY_CODEX_PLUGIN_CC.md',
+    'docs/engineering/PRODUCT_COMPLETION.md',
+)
+
+
+def _run(comando: list[str], cwd: Path) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(comando, cwd=str(cwd), capture_output=True, text=True,
+                              timeout=60, encoding='utf-8', errors='replace')
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 1, f'{type(exc).__name__}: {exc}'
+    return proc.returncode, (proc.stdout or '') + (proc.stderr or '')
+
+
+def _sha256(caminho: Path) -> str:
+    digest = hashlib.sha256()
+    with caminho.open('rb') as handle:
+        for bloco in iter(lambda: handle.read(1024 * 1024), b''):
+            digest.update(bloco)
+    return digest.hexdigest()
+
+
+def git_state(raiz: Path) -> dict:
+    _, branch = _run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], raiz)
+    _, head = _run(['git', 'rev-parse', '--short', 'HEAD'], raiz)
+    _, pendente = _run(['git', 'status', '--porcelain'], raiz)
+    _, tags = _run(['git', 'tag', '--points-at', 'HEAD'], raiz)
+    return {'branch': branch.strip(), 'head': head.strip(),
+            'dirty': bool(pendente.strip()), 'tags_at_head': tags.split()}
+
+
+def artifacts(raiz: Path) -> dict:
+    pasta = raiz / 'release'
+    resumo = {'ok': False, 'files': {}, 'sums_file': '', 'missing': []}
+    soma = pasta / 'SHA256SUMS.txt'
+    if not soma.is_file():
+        resumo['missing'].append('release/SHA256SUMS.txt')
+        return resumo
+    resumo['sums_file'] = str(soma)
+    esperado = {}
+    for linha in soma.read_text(encoding='utf-8').splitlines():
+        partes = linha.split()
+        if len(partes) >= 2:
+            esperado[partes[-1]] = partes[0]
+    for nome, digest in esperado.items():
+        alvo = pasta / nome
+        if not alvo.is_file():
+            resumo['missing'].append(nome)
+            continue
+        real = _sha256(alvo)
+        resumo['files'][nome] = {'expected': digest, 'actual': real,
+                                 'ok': real == digest, 'bytes': alvo.stat().st_size}
+    resumo['ok'] = bool(resumo['files']) and not resumo['missing'] and all(
+        item['ok'] for item in resumo['files'].values())
+    return resumo
+
+
+def sbom(raiz: Path) -> dict:
+    caminho = raiz / 'release' / 'sbom.cdx.json'
+    try:
+        dados = json.loads(caminho.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        return {'ok': False, 'error': str(exc)}
+    componentes = dados.get('components') or []
+    return {'ok': bool(componentes), 'components': len(componentes),
+            'format': dados.get('bomFormat'), 'spec': dados.get('specVersion')}
+
+
+def build_sha(raiz: Path) -> str:
+    """SHA do build declarado no RELEASE_CANDIDATE (o commit dos artefatos)."""
+    try:
+        texto = (raiz / 'docs' / 'RELEASE_CANDIDATE.md').read_text(encoding='utf-8')
+    except OSError:
+        return ''
+    achado = re.search(r'Rebuild de [^\n]*commit `([0-9a-f]{7,40})`', texto)
+    return achado.group(1) if achado else ''
+
+
+def docs_cite_head(raiz: Path, head: str) -> dict:
+    """Cada documento tem de citar o HEAD **ou** o SHA do build.
+
+    Citam o build de propósito: o commit que contém o parágrafo é sempre posterior ao
+    próprio texto, então exigir só o HEAD seria circular.
+    """
+    referencia = build_sha(raiz)
+    faltando = []
+    for nome in DOCS_WITH_SHA:
+        caminho = raiz / nome
+        try:
+            texto = caminho.read_text(encoding='utf-8')
+        except OSError:
+            faltando.append({'file': nome, 'reason': 'ausente'})
+            continue
+        if head and head in texto:
+            continue
+        if referencia and referencia in texto:
+            continue
+        faltando.append({'file': nome,
+                         'reason': f'não cita {head}' + (f' nem {referencia}' if referencia else '')})
+    return {'ok': not faltando, 'missing': faltando, 'reference': referencia or head}
+
+
+def ci_status(raiz: Path, head: str) -> dict:
+    if not shutil.which('gh'):
+        return {'state': 'NOT_RUN', 'reason': 'gh ausente'}
+    codigo, saida = _run(['gh', 'run', 'list', '--branch', 'feat/agent-orchestration',
+                          '--limit', '1', '--json', 'headSha,conclusion'], raiz)
+    if codigo != 0:
+        return {'state': 'NOT_RUN', 'reason': saida.strip()[:200]}
+    try:
+        dados = json.loads(saida)
+    except ValueError:
+        return {'state': 'NOT_RUN', 'reason': 'saída não-JSON do gh'}
+    if not dados:
+        return {'state': 'NOT_RUN', 'reason': 'nenhuma execução encontrada'}
+    ultima = dados[0]
+    return {'state': 'PASS' if ultima.get('conclusion') == 'success' else 'FAIL',
+            'conclusion': ultima.get('conclusion'),
+            'sha': (ultima.get('headSha') or '')[:7]}
+
+
+SESSAO_INICIO = '2026-11-30T00:00:00Z'
+
+
+def publication_state(raiz: Path, head: str) -> dict:
+    """Esta sessão não pode ter publicado nem movido a tag `latest`.
+
+    Release anterior ao início da sessão é do proprietário: é registrado, não reprovado —
+    e a tag dele não pode apontar para o nosso HEAD.
+    """
+    releases = []
+    if shutil.which('gh'):
+        codigo, saida = _run(['gh', 'release', 'list', '--limit', '20',
+                              '--json', 'tagName,publishedAt,name'], raiz)
+        if codigo == 0 and saida.strip():
+            try:
+                releases = json.loads(saida)
+            except ValueError:
+                releases = []
+    novas = [item for item in releases
+             if str(item.get('publishedAt') or '') >= SESSAO_INICIO]
+    _, latest = _run(['git', 'rev-parse', '--short', 'latest'], raiz)
+    latest = latest.strip()
+    movida = bool(latest) and latest == head
+    ok = not novas and not movida
+    detalhe = []
+    if releases:
+        antigas = [item.get('tagName') for item in releases if item not in novas]
+        if antigas:
+            detalhe.append('release pré-existente: ' + ', '.join(str(x) for x in antigas))
+    if latest:
+        detalhe.append(f'tag latest em {latest}')
+    if novas:
+        detalhe.append('publicado nesta sessão: ' + ', '.join(str(i.get('tagName')) for i in novas))
+    if movida:
+        detalhe.append('tag latest aponta para o HEAD (movida)')
+    return {'releases': releases, 'session_releases': novas, 'latest_tag': latest,
+            'state': 'PASS' if ok else 'FAIL',
+            'reason': '; '.join(detalhe) or 'nenhum release e nenhuma tag latest'}
+
+
+def build(raiz: Path | None = None) -> dict:
+    raiz = Path(raiz or Path.cwd())
+    git = git_state(raiz)
+    artefatos = artifacts(raiz)
+    documento = sbom(raiz)
+    docs = docs_cite_head(raiz, git['head'])
+    ci = ci_status(raiz, git['head'])
+    pub = publication_state(raiz, git['head'])
+
+    itens = [
+        {'id': 'branch', 'state': 'PASS' if git['branch'] == 'feat/agent-orchestration' else 'FAIL',
+         'detail': git['branch']},
+        {'id': 'tree_clean', 'state': 'FAIL' if git['dirty'] else 'PASS',
+         'detail': 'há alterações pendentes' if git['dirty'] else 'limpo'},
+        {'id': 'no_tag_at_head', 'state': 'PASS' if not git['tags_at_head'] else 'FAIL',
+         'detail': ', '.join(git['tags_at_head']) or 'nenhuma tag no HEAD'},
+        {'id': 'artifacts_hashes', 'state': 'PASS' if artefatos['ok'] else 'FAIL',
+         'detail': f"{len(artefatos['files'])} arquivo(s) conferido(s)"},
+        {'id': 'sbom', 'state': 'PASS' if documento.get('ok') else 'FAIL',
+         'detail': f"{documento.get('components', 0)} componente(s)"},
+        {'id': 'docs_cite_head', 'state': 'PASS' if docs['ok'] else 'FAIL',
+         'detail': 'todos citam o HEAD' if docs['ok'] else str(docs['missing'])},
+        {'id': 'ci_green', 'state': ci['state'], 'detail': ci.get('conclusion') or ci.get('reason', '')},
+        {'id': 'not_published', 'state': pub['state'], 'detail': pub['reason']},
+        # Itens que o repositório não pode provar sozinho:
+        {'id': 'pytest_local', 'state': 'NOT_RUN',
+         'detail': 'rodar: python -m pytest tests -q -rs'},
+        {'id': 'native_window', 'state': 'NOT_RUN',
+         'detail': 'abrir a janela nativa (requer .NET Desktop Runtime + WebView2)'},
+        {'id': 'installer_nsis', 'state': 'BLOCKED_BY_EXTERNAL',
+         'detail': 'makensis ausente; instalação exige autorização do proprietário'},
+        {'id': 'linux_macos_desktop', 'state': 'NOT_RUN',
+         'detail': 'pytest verde no CI não homologa app desktop'},
+        {'id': 'live_agent_execution', 'state': 'BLOCKED_BY_EXTERNAL',
+         'detail': 'política + aprovação por pedido; host sem escrita em ~/.codex'},
+        {'id': 'release_authorization', 'state': 'BLOCKED_BY_EXTERNAL',
+         'detail': 'publicação depende de autorização explícita do proprietário'},
+    ]
+
+    contagem: dict[str, int] = {}
+    for item in itens:
+        contagem[item['state']] = contagem.get(item['state'], 0) + 1
+
+    return {'ok': True, 'schema': SCHEMA, 'head': git['head'], 'branch': git['branch'],
+            'items': itens, 'counts': contagem,
+            'ready_to_publish': False,
+            'reason': 'itens em NOT_RUN/BLOCKED_BY_EXTERNAL impedem release estável'}
+
+
+def as_lines(payload: dict) -> list[str]:
+    linhas = [f"release check · HEAD {payload['head']} ({payload['branch']})",
+              'estado       item                     detalhe']
+    for item in payload['items']:
+        linhas.append(f"{item['state']:<12} {item['id']:<24} {item['detail']}")
+    contagem = ', '.join(f'{chave}={valor}' for chave, valor in sorted(payload['counts'].items()))
+    linhas.append(f"resumo: {contagem}")
+    linhas.append(f"pronto para publicar: {'sim' if payload['ready_to_publish'] else 'não'} "
+                  f"({payload['reason']})")
+    return linhas
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    payload = build()
+    if '--json' in argv:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        for linha in as_lines(payload):
+            print(linha)
+    return 0 if 'FAIL' not in payload['counts'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

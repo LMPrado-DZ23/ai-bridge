@@ -1,0 +1,121 @@
+"""R7 — checklist de release: mede, não declara."""
+import hashlib
+import json
+
+import pytest
+
+from scripts import release_check as rc
+
+
+def _sha_bytes(dados: bytes) -> str:
+    return hashlib.sha256(dados).hexdigest()
+
+
+@pytest.fixture
+def raiz(tmp_path):
+    (tmp_path / 'release' / 'packages').mkdir(parents=True)
+    (tmp_path / 'docs' / 'engineering').mkdir(parents=True)
+    return tmp_path
+
+
+def test_artifacts_match_checksums(raiz):
+    alvo = raiz / 'release' / 'ai-bridge-1.0.0-portable-win64.zip'
+    alvo.write_bytes(b'conteudo')
+    (raiz / 'release' / 'SHA256SUMS.txt').write_text(
+        f'{_sha_bytes(b"conteudo")}  {alvo.name}\n', encoding='utf-8')
+
+    resumo = rc.artifacts(raiz)
+    assert resumo['ok'] is True
+    assert resumo['files'][alvo.name]['ok'] is True
+
+
+def test_artifacts_detect_tampering(raiz):
+    alvo = raiz / 'release' / 'x.zip'
+    alvo.write_bytes(b'original')
+    (raiz / 'release' / 'SHA256SUMS.txt').write_text(f'{_sha_bytes(b"outro")}  x.zip\n',
+                                                     encoding='utf-8')
+    resumo = rc.artifacts(raiz)
+    assert resumo['ok'] is False
+    assert resumo['files']['x.zip']['ok'] is False
+
+
+def test_sbom_needs_components(raiz):
+    (raiz / 'release' / 'sbom.cdx.json').write_text(json.dumps({'bomFormat': 'CycloneDX',
+                                                               'components': []}),
+                                                    encoding='utf-8')
+    assert rc.sbom(raiz)['ok'] is False
+    (raiz / 'release' / 'sbom.cdx.json').write_text(json.dumps({'components': [{'name': 'a'}]}),
+                                                    encoding='utf-8')
+    assert rc.sbom(raiz) == {'ok': True, 'components': 1, 'format': None, 'spec': None}
+
+
+def test_docs_accept_the_build_sha(raiz):
+    for nome in rc.DOCS_WITH_SHA:
+        caminho = raiz / nome
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text('Rebuild de hoje no commit `abcdef1`\n', encoding='utf-8')
+    (raiz / 'docs' / 'RELEASE_CANDIDATE.md').write_text(
+        'Rebuild de 2026-12-01 no commit `abcdef1`\n', encoding='utf-8')
+
+    resultado = rc.docs_cite_head(raiz, 'ffffff9')
+    assert resultado['ok'] is True
+    assert resultado['reference'] == 'abcdef1'
+
+
+def test_docs_fail_when_nothing_matches(raiz):
+    for nome in rc.DOCS_WITH_SHA:
+        caminho = raiz / nome
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text('sem sha nenhum\n', encoding='utf-8')
+    (raiz / 'docs' / 'RELEASE_CANDIDATE.md').write_text('sem build\n', encoding='utf-8')
+    assert rc.docs_cite_head(raiz, 'ffffff9')['ok'] is False
+
+
+def test_publication_ignores_preexisting_release(monkeypatch, raiz):
+    def fake_run(comando, cwd):
+        if comando[0] == 'gh':
+            return 0, json.dumps([{'tagName': 'latest', 'publishedAt': '2026-10-28T10:00:00Z',
+                                   'name': 'AI Bridge — Latest Build'}])
+        if 'rev-parse' in comando:
+            return 0, '86f7895\n'
+        return 0, ''
+
+    monkeypatch.setattr(rc, '_run', fake_run)
+    estado = rc.publication_state(raiz, 'abc1234')
+    assert estado['state'] == 'PASS'
+    assert 'pré-existente' in estado['reason']
+
+
+def test_publication_fails_if_released_this_session(monkeypatch, raiz):
+    def fake_run(comando, cwd):
+        if comando[0] == 'gh':
+            return 0, json.dumps([{'tagName': 'v1.0.0', 'publishedAt': '2026-12-01T10:00:00Z'}])
+        if 'rev-parse' in comando:
+            return 0, 'abc1234\n'
+        return 0, ''
+
+    monkeypatch.setattr(rc, '_run', fake_run)
+    estado = rc.publication_state(raiz, 'abc1234')
+    assert estado['state'] == 'FAIL'
+    assert 'movida' in estado['reason']
+
+
+def test_report_never_says_ready(monkeypatch, raiz):
+    monkeypatch.setattr(rc, 'git_state', lambda r: {'branch': 'feat/agent-orchestration',
+                                                    'head': 'abc1234', 'dirty': False,
+                                                    'tags_at_head': []})
+    monkeypatch.setattr(rc, 'artifacts', lambda r: {'ok': True, 'files': {'a': {}},
+                                                    'sums_file': '', 'missing': []})
+    monkeypatch.setattr(rc, 'sbom', lambda r: {'ok': True, 'components': 1})
+    monkeypatch.setattr(rc, 'docs_cite_head', lambda r, h: {'ok': True, 'missing': []})
+    monkeypatch.setattr(rc, 'ci_status', lambda r, h: {'state': 'PASS', 'conclusion': 'success'})
+    monkeypatch.setattr(rc, 'publication_state',
+                        lambda r, h: {'state': 'PASS', 'reason': 'nada publicado'})
+
+    payload = rc.build(raiz)
+    assert payload['ready_to_publish'] is False
+    assert payload['counts']['NOT_RUN'] >= 1
+    assert payload['counts']['BLOCKED_BY_EXTERNAL'] >= 3
+    assert any(item['id'] == 'release_authorization' for item in payload['items'])
+    linhas = rc.as_lines(payload)
+    assert any('pronto para publicar: não' in linha for linha in linhas)

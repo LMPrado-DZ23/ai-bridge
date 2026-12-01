@@ -11,9 +11,9 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R1 — Autenticação do proxy local, compatível com os clientes atuais
 
-- **Estado:** **em andamento** — fatia 1 implementada e medida (ADR-0001). O gate HTTP,
-  o cofre de tokens, a CLI e a tela de Configurações existem; falta homologar a
-  configuração de cada cliente (Claude Code, Claude Desktop, Codex) com o token real.
+- **Estado:** **implementado (parcial)** — gate HTTP, cofre de tokens, CLI, tela e os três
+  destinos (Claude Code, Desktop, Codex) enviando token (ADR-0001). Falta homologar cada
+  cliente com request real: `NOT_RUN`.
 - **Aceite:** todo request ao proxy exige credencial que o próprio cliente envia sem
   bypass; Claude Code, Claude Desktop e Codex Desktop funcionam com a configuração
   documentada; loopback sozinho **não** conta como autorização; recusa é 401 com motivo.
@@ -25,7 +25,7 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R2 — Resultado de tarefa opcional e retomada de sessão
 
-- **Estado:** **em andamento** — núcleo implementado (ADR-0002): consentimento duplo,
+- **Estado:** **implementado (parcial)** — núcleo, CLI, tela e MCP (ADR-0002): consentimento duplo,
   redação, AES-GCM em repouso, retenção, cota, exclusão individual/lote, exportação e
   CLI, tela (Tarefas → Resultados guardados) e ferramentas MCP
   `bridge_results_list`/`bridge_result_get`/`bridge_result_delete` com escopo
@@ -42,7 +42,7 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R3 — Plugin separado para Claude Code, com paridade ao `codex-plugin-cc`
 
-- **Estado:** **em andamento** — fatia 1 (ADR-0003): gerador do plugin no formato oficial,
+- **Estado:** **implementado (parcial)** — (ADR-0003): gerador do plugin no formato oficial,
   11 comandos como wrappers da CLI, `.mcp.json` com o servidor embutido, hooks opt-in e
   review gate com iteração/timeout/orçamento/interrupção; instalar e remover validados em
   pasta descartável. Homologação dentro do host segue **NOT_RUN**.
@@ -56,7 +56,7 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R4 — Adaptadores oficiais
 
-- **Estado:** **em andamento** — matriz de capacidades medida por agente e versão
+- **Estado:** **implementado (parcial)** — matriz de capacidades medida por agente e versão
   (`ai_bridge/agent_capabilities.py`, `ai-bridge agents matrix`), com cache por versão e
   `unknown` quando o `--help` não prova a flag. Adaptadores novos para `copilot`,
   `opencode`, `qwen` e `kimi` implementados com teste de plano e recusa; execução real
@@ -71,7 +71,9 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R5 — Homologação ponta a ponta
 
-- **Estado:** não iniciada.
+- **Estado:** **harness pronto, homologação não executada** — `ai-bridge homologate run`
+  mede tudo o que não custa e registra bloqueio nominal; `homologados=0` (nenhum agente
+  rodou tarefa real). Ver `docs/engineering/homologation/2026-12-01.json`.
 - **Aceite:** cada agente com adaptador executa uma tarefa real pelo app e o resultado é
   registrado com versão, host, saída e classificação de falha; quem não rodou aparece
   como não homologado.
@@ -82,7 +84,11 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R6 — Instalador, atualização, rollback e desktop por sistema
 
-- **Estado:** não iniciada.
+- **Estado:** **implementado (parcial)** — causa raiz do pywebview diagnosticada e exposta
+  no `doctor`; atualização/desinstalação medidas em venv descartável com config preservado;
+  portátil, wheel, sdist, SBOM e SHA-256 prontos. Pendem: NSIS (`BLOCKED_BY_EXTERNAL`),
+  rollback entre versões (`NOT_RUN`), janela nativa (`NOT_RUN`) e desktop Linux/macOS
+  (`NOT_RUN`).
 - **Aceite:** instalador Windows construído e testado (instalar, atualizar preservando
   `~/.ai-bridge`, desinstalar, rollback), e app desktop aberto de verdade em Windows,
   Linux e macOS — cada um só depois da execução correspondente.
@@ -93,7 +99,10 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R7 — Release estável
 
-- **Estado:** não iniciada.
+- **Estado:** **checklist pronto, publicação pendente** — `scripts/release_check.py` mede
+  branch, árvore, tags, hashes, SBOM, docs, CI e ausência de publicação; imprime
+  `pronto para publicar: não` enquanto houver NOT_RUN/BLOCKED_BY_EXTERNAL. A autorização de
+  publicação é do proprietário e não foi pedida.
 - **Aceite:** autorização explícita do proprietário e R1–R6 aceitos, ou bloqueio externo
   escrito para cada um que não estiver; tag e publicação só então.
 - **Teste:** checklist de release conferido item a item, com o estado de cada R no dia da
@@ -109,3 +118,6 @@ Não são fases pendentes, são decisões de produto já tomadas e registradas e
 dentro do app desktop, sem persistir saída de agente por padrão, sem plugin nativo
 embutido (ele é R3, separado). Essas linhas ficam **NOT_IN_SCOPE** — não são
 `UNSUPPORTED` nem rejeição de produto.
+
+
+Artefatos deste ciclo construídos no commit `75ef0db`; o commit que contém este parágrafo é posterior e só altera documentação.
