@@ -15,13 +15,13 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 986 KB | `6b33ab02…df0b` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 091 KB | `6f859548…4254` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `addc7658…4d98` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 015 KB | `9e0c68f3…fe97` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 129 KB | `24e950aa…0e9c` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,9 MB | `d9c6e1d3…ed71` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-11-30 23:02 no commit `024970b`, com os três defeitos desta rodada
+Rebuild de 2026-12-01 02:46 no commit `75ef0db`, com os três defeitos desta rodada
 fechados (callback OAuth sempre em loopback, cookie removido junto do provedor,
 `config import --force` substituindo e sem gravar `api_key`) e a correção de UI que
 impede o boot de desfazer a navegação do usuário.
@@ -29,13 +29,15 @@ impede o boot de desfazer a navegação do usuário.
 Exercitado no **binário**, não no código:
 
 ```text
-portátil extraído do zip (SHA 024970b)
-  ai-bridge-cli.exe doctor --json       -> exit 0, agentes descobertos
-  ai-bridge-cli.exe agents list --json  -> exit 0, lista com estado por agente
+portátil extraído do zip (SHA 75ef0db)
+  ai-bridge-cli.exe doctor              -> agentes descobertos: 10/19
+                                           desktop: janela nativa indisponível — pythonnet não carrega o runtime .NET
+  ai-bridge-cli.exe agents matrix       -> total=19 instalados=11 com_launch=8 com_adaptador=6
   ai-bridge-cli.exe jobs list --json    -> exit 0, {"count":0,"execution_enabled":true}
+  ai-bridge-cli.exe auth status         -> exigida: não (nenhum token ativo) + caminho do cofre
   ai-bridge-cli.exe mcp serve           -> exit 0, initialize respondido
                                            {"serverInfo":{"name":"ai-bridge","version":"1.0.0"}},
-                                           stdout só protocolo; stderr leva o log mcp_stdio_start
+                                           stdout só protocolo
 conteúdo do zip: AI-Bridge.exe, ai-bridge-cli.exe, README.md, LICENSE, CHANGELOG.md, COMO-USAR.txt
 ```
 
