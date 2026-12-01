@@ -62,7 +62,14 @@ def _use_icacls() -> bool:
     Não basta olhar `sys.platform`: testes e emulação trocam a plataforma, e existem
     Windows sem icacls no PATH. Sem o binário, cai para chmod em vez de estourar.
     """
-    return sys.platform == 'win32' and bool(shutil.which('icacls'))
+    if sys.platform != 'win32':
+        return False
+    try:
+        return bool(shutil.which('icacls'))
+    except Exception:      # noqa: BLE001
+        # Ambiente sem PATH (ou PATHEXT) quebra a busca no Windows; sem icacls
+        # garantido, o caminho seguro é chmod.
+        return False
 
 
 def restrict_to_owner(caminho: str | Path) -> dict:
