@@ -279,3 +279,16 @@ chamado de autenticado ou homologado.
 | Nada declarado homologado sem execução real | **PASS** | `homologados=0`; bloqueios com motivo nominal |
 | Execução real por agente | **BLOCKED_BY_EXTERNAL** | política autoriza `codex`/`claude` e exige aprovação por pedido; host sem escrita em `~/.codex` |
 | Inferência real | **NOT_RUN** | exige cota autorizada pelo proprietário |
+
+
+## R6 — desktop e distribuição (2026-12-01)
+
+| Critério de aceite | Estado | Evidência |
+|---|---|---|
+| Causa raiz do pywebview investigada | **PASS** | `pythonnet 3.2.1` sem runtime .NET: `netfx` falha em `Python.Runtime.Loader.Initialize`; `coreclr` falha com `Failed to create a .NET runtime`; `dotnet` ausente do PATH |
+| Diagnóstico exposto ao usuário | **PASS** | `ai_bridge/desktop_probe.py` + campo `desktop` no `doctor`; sonda marca `tested: false` |
+| Telas, formulários e estados | **PASS (DOM)** | 10 telas + cartões de acesso (R1) e resultados (R2); janela nativa **NOT_RUN** |
+| Portátil, wheel, sdist, SBOM, SHA-256 | **PASS** | `scripts/build_release_candidate.py` (a reconstruir no SHA final) |
+| Instalador Windows NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente; nenhum instalador de terceiros baixado |
+| Atualização, desinstalação, rollback | **NOT_RUN** | roteiro em `RELEASE_CANDIDATE.md`; execução em pasta descartável pendente |
+| Desktop Linux e macOS | **NOT_RUN** | CI roda pytest; o app não foi aberto nesses sistemas |

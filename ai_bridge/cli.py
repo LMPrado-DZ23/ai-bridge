@@ -64,6 +64,13 @@ def _store():
 # ─── doctor ────────────────────────────────────────────────────────────────
 
 def cmd_doctor(args) -> int:
+    # R6: por que a janela nativa não abre (ou abre) — sempre explicado.
+    try:
+        from . import desktop_probe
+
+        _desktop = desktop_probe.probe()
+    except Exception as exc:      # noqa: BLE001 - diagnóstico não pode derrubar o doctor
+        _desktop = {'ok': False, 'error': str(exc)}
     from . import agent_registry, runtime, version
 
     try:
@@ -96,6 +103,7 @@ def cmd_doctor(args) -> int:
         'jobs_db': str(jobs_db_path()),
         'jobs_db_exists': jobs_db_path().exists(),
         'jobs_sample': jobs,
+        'desktop': _desktop,
     }
     if error:
         payload['ok'] = False
@@ -108,6 +116,9 @@ def cmd_doctor(args) -> int:
     ] + [f"  {a['id']}: {a['state']}" + (f" ({a['version']})" if a['version'] else '')
          for a in agents] + [
         f"jobs db: {payload['jobs_db']} ({'existe' if payload['jobs_db_exists'] else 'ausente'})",
+        'desktop: ' + (((_desktop or {}).get('native_window_ready') and 'pré-requisitos ok (não testada)')
+                       or 'janela nativa indisponível — ' + '; '.join(
+                           (_desktop or {}).get('reasons') or ['motivo desconhecido'])),
     ]
     _emit(payload, args.json, lines)
     return EXIT_OK if payload['ok'] else EXIT_ERROR

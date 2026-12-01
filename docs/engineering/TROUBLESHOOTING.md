@@ -219,3 +219,35 @@ Depois ponha o token no cliente: `ANTHROPIC_API_KEY` (Claude Code), `OPENAI_API_
 token existe mas não tem o escopo da rota (`inference` para `/v1/messages`, `/v1/responses`,
 `/v1/chat/completions`; `models:read` para `/v1/models`). Se for `429`, o rate limit por
 token (240/min) foi atingido — `AI_BRIDGE_RATE_LIMIT` ajusta.
+
+## A janela nativa não abre (pywebview) — causa raiz medida
+
+Sintoma: o processo sobe, cai para o modo navegador e o log mostra
+
+```text
+WARNING:ai_bridge:janela nativa indisponível (RuntimeError: Failed to resolve
+Python.Runtime.Loader.Initialize from ...\pythonnet\runtime\Python.Runtime.dll)
+```
+
+Diagnóstico (`ai-bridge doctor`, campo `desktop`):
+
+```powershell
+ai-bridge doctor --json | Select-String -Pattern "desktop|reasons|actions"
+```
+
+Causa medida neste host (2026-12-01): `pywebview 6.2.1` no Windows usa o backend
+EdgeChromium, que exige **pythonnet + runtime .NET**. `pythonnet 3.2.1` não encontra
+runtime: o caminho `netfx` falha em `Python.Runtime.Loader.Initialize` e forçar
+`PYTHONNET_RUNTIME=coreclr` falha antes, com `Failed to create a .NET runtime (coreclr)`;
+`dotnet` não existe no PATH.
+
+Correção (exige instalação, portanto não é feita pelo app):
+
+```powershell
+winget install Microsoft.DotNet.DesktopRuntime.8
+winget install Microsoft.EdgeWebView2Runtime
+```
+
+Depois disso, reabrir o app. `ai-bridge doctor` passa a mostrar
+`desktop: pré-requisitos ok (não testada)` — a sonda **não** abre janela, então presença de
+pré-requisito nunca é tratada como homologação da janela nativa.
