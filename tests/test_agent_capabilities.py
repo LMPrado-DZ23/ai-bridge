@@ -1,8 +1,6 @@
 """R4 — matriz de capacidades: só o que foi observado no help conta."""
 import json
 
-import pytest
-
 from ai_bridge import agent_capabilities as ac
 
 HELP_GEMINI = """Usage: gemini [options]
