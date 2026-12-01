@@ -124,16 +124,29 @@ def _key() -> bytes:
     caminho = _key_path()
     try:
         existente = caminho.read_bytes()
-    except OSError:
+    except FileNotFoundError:
         existente = b''
+    except OSError as exc:
+        # Chave existe mas não pôde ser lida (lock de antivírus, permissão): criar outra
+        # aqui transformaria todo o histórico em lixo indecifrável.
+        raise ResultsError(
+            'no_key', f'chave de criptografia existe mas não pôde ser lida: {exc}')
     if len(existente) == 32:
         return existente
+    if existente:
+        raise ResultsError('no_key',
+                           'chave de criptografia com tamanho inválido; não vou sobrescrever')
     novo = secrets.token_bytes(32)
     try:
         caminho.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        # O_EXCL evita que dois saves concorrentes gerem chaves diferentes e um
+        # sobrescreva a do outro.
+        fd = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'wb') as handle:
             handle.write(novo)
+    except FileExistsError:
+        # Outra thread/processo criou a chave primeiro: usa a dele, não a minha.
+        return _key()
     except OSError as exc:
         raise ResultsError('no_key', f'não foi possível guardar a chave de criptografia: {exc}')
     from . import fs_security
@@ -305,6 +318,17 @@ def _row(result_id: str) -> sqlite3.Row:
         linha = db.execute('SELECT * FROM results WHERE id = ?', (result_id,)).fetchone()
     if linha is None:
         raise NotFound('not_found', f'resultado não encontrado: {result_id}')
+    # Retenção é limite duro: vale na gravação E na leitura. Linha vencida não é
+    # legível por id (antes só o listing() a escondia).
+    expira = linha['expires_at'] if 'expires_at' in linha.keys() else None
+    if expira and float(expira) <= time.time():
+        try:
+            with _connect() as db:
+                db.execute('DELETE FROM results WHERE id = ?', (result_id,))
+                db.commit()
+        except sqlite3.Error:
+            pass
+        raise NotFound('expired', f'resultado expirado pela retenção: {result_id}')
     return linha
 
 

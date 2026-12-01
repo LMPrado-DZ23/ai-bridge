@@ -54,3 +54,19 @@ obrigatório, criptografia em repouso (texto não aparece no arquivo do banco), 
 retenção, cota, limite por item, exclusão individual/lote, exportação redigida,
 adulteração detectada, `status` sem conteúdo. `tests/test_cli_results.py` (5): fluxo
 `status → list → show → export → delete`, códigos de saída e `enable/disable`.
+
+
+## O escopo `results:read` sem rota (2026-12-01)
+
+`ROUTE_SCOPES` declarava `/v1/results` desde o R1, mas o proxy **não tinha** essa rota: um
+token com `results:read` era aceito para um endpoint que respondia 404 genérico, e a
+documentação prometia acesso por API que não existia.
+
+Agora existem:
+
+* `GET /v1/results?limit=N` — lista metadados (sem conteúdo), respeitando `results:read`;
+* `GET /v1/results/<id>` — devolve conteúdo decifrado com verificação de hash, 404 para id
+  inexistente e 409 `corrupt` quando o conteúdo não confere.
+
+Estados cobertos por teste: 401 sem token, 403 com escopo errado, 200 com escopo correto,
+404 para id inexistente e 409 `results_disabled` quando o armazenamento está desligado.

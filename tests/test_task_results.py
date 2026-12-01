@@ -161,3 +161,63 @@ def test_missing_crypto_refuses_instead_of_storing_plaintext(ligado, monkeypatch
     with pytest.raises(tr.ResultsError, match='criptografia'):
         ligado.save('job', 'codex', 'nao pode vazar', consent=True)
     assert ligado.listing() == []
+
+
+def test_expired_result_is_not_readable_by_id(ligado):
+    """Retenção é limite duro: vale na leitura, não só no listing."""
+    import sqlite3
+    import time as _time
+
+    from ai_bridge import task_results as tr
+
+    salvo = ligado.save('job-x', 'codex', 'conteudo', consent=True, ttl_days=1)
+    with sqlite3.connect(ligado.db_path()) as db:
+        db.execute('UPDATE results SET expires_at = ? WHERE id = ?',
+                   (_time.time() - 60, salvo['id']))
+        db.commit()
+    try:
+        tr.read(salvo['id'])
+    except tr.NotFound as exc:
+        assert 'expirad' in str(exc)
+    else:                                  # pragma: no cover - falha do teste
+        raise AssertionError('resultado vencido não pode ser legível por id')
+    assert all(item['id'] != salvo['id'] for item in tr.listing())
+
+
+def test_unreadable_key_is_not_silently_replaced(ligado, monkeypatch):
+    """Chave ilegível não pode ser sobrescrita: isso destruiria o histórico."""
+    from ai_bridge import task_results as tr
+
+    tr._key()                              # cria a chave
+    caminho = tr._key_path()
+
+    original = type(caminho).read_bytes
+
+    def leitura_falha(self):
+        raise PermissionError('arquivo em uso')
+
+    monkeypatch.setattr(type(caminho), 'read_bytes', leitura_falha)
+    try:
+        tr._key()
+    except tr.ResultsError as exc:
+        assert 'não pôde ser lida' in str(exc)
+    else:                                  # pragma: no cover - falha do teste
+        raise AssertionError('deveria recusar em vez de gerar chave nova')
+    assert caminho.exists()
+    monkeypatch.setattr(type(caminho), 'read_bytes', original)
+    assert len(caminho.read_bytes()) == 32
+
+
+def test_invalid_sized_key_is_not_overwritten(ligado, monkeypatch):
+    from ai_bridge import task_results as tr
+
+    caminho = tr._key_path()
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_bytes(b'curta')
+    try:
+        tr._key()
+    except tr.ResultsError as exc:
+        assert 'tamanho inválido' in str(exc)
+    else:                                  # pragma: no cover - falha do teste
+        raise AssertionError('deveria recusar chave de tamanho inválido')
+    assert caminho.read_bytes() == b'curta'

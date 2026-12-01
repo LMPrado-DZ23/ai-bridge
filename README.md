@@ -375,6 +375,10 @@ AES-GCM em repouso com chave 0600 fora do banco, retenção em dias, cota total 
 MCP (`bridge_results_list`, `bridge_result_get`, `bridge_result_delete`) e pelo escopo
 `results:read`. Sem consentimento nada é gravado. ADR-0002.
 
+A API autenticada expõe o que o escopo promete: `GET /v1/results` (lista, `?limit=N`) e
+`GET /v1/results/<id>` (conteúdo decifrado com verificação de hash). Sem o escopo → 403;
+com o armazenamento desligado → 409 `results_disabled`.
+
 ## Plugin do Claude Code (R3, opcional)
 
 ```powershell

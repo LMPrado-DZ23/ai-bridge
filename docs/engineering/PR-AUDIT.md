@@ -72,3 +72,25 @@ aparecem no Windows local.
 - Não substitui revisão humana de arquitetura e de produto.
 - Não mede execução real de agente, janela nativa, instalador ou desktop Linux/macOS —
   isso está em `PRODUCT_COMPLETION.md` como `NOT_RUN`/`BLOCKED_BY_EXTERNAL`.
+
+
+## Revisão independente (2026-12-01, HEAD `c3a9ba7`)
+
+Um revisor independente leu `main...HEAD` sem alterar nada. **Nenhum bloqueador.** Dez
+achados obrigatórios e cinco observações. Correções já aplicadas nesta rodada:
+
+| Achado | Correção |
+|---|---|
+| `ci_green` aceitava CI de **outro** commit (branch fixo, `headSha` ignorado) | `gh run list --commit <head>`, aceita só execução do HEAD medido; ausência ou run em andamento = `NOT_RUN` |
+| `ready_to_publish` era `False` literal | derivado dos itens; o motivo lista cada impedimento pelo nome |
+| Teste tautológico `rc.main(['--ci']) in (0, 1)` | agora `== 1`; passa a reprovar de verdade |
+| Retenção de resultados não valia na leitura | `read()` trata `expires_at` vencido como `NotFound('expired')` e apaga a linha |
+| `OSError` ao ler a chave AES-GCM gerava chave nova (perda do histórico) | só `FileNotFoundError` cria; outro `OSError` e tamanho inválido falham sem sobrescrever; criação com `O_EXCL` |
+| `_touch()` reescrevia o cofre e rodava `icacls` em cada request, dentro do lock | throttle de 60 s por token e ACL só quando o arquivo é criado/rotacionado |
+| Revogar todos os tokens fazia o próximo start semear `default` com todos os escopos | `enforced()` considera qualquer registro; lockdown não é desfeito |
+| Escopo `results:read` sem rota | `GET /v1/results` e `GET /v1/results/<id>` com o gate |
+
+Pendentes desta lista (próxima rodada): `uninstall()` com `rmtree`, comando `rescue`
+apontando para `jobs status`, idempotência de job na corrida, `agents.delegate()` morto,
+contradição na primeira linha de `PRODUCT_COMPLETION.md`, semântica da flag `redacted` e
+docstring de auditoria sem sink.

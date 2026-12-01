@@ -92,7 +92,7 @@ def _read() -> dict:
     return data
 
 
-def _write(data: dict) -> None:
+def _write(data: dict, *, reapply_acl: bool = True) -> None:
     path = tokens_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix('.tmp')
@@ -103,10 +103,12 @@ def _write(data: dict) -> None:
             handle.write(text)
         os.replace(tmp, path)
     finally:
-        # No Windows o chmod não restringe; a restrição real é por ACL (fs_security).
-        from . import fs_security
+        if reapply_acl:
+            # No Windows o chmod não restringe; a restrição real é por ACL (fs_security).
+            # Reaplicar a cada gravação custava um `icacls` (spawn) por request.
+            from . import fs_security
 
-        fs_security.restrict_to_owner(path)
+            fs_security.restrict_to_owner(path)
 
 
 def _public(record: dict) -> dict:
@@ -274,13 +276,28 @@ def authenticate(headers, path: str) -> dict | None:
     return _public(record)
 
 
+TOUCH_INTERVAL_SECONDS = 60.0
+_TOUCH: dict[str, float] = {}
+
+
 def _touch(token_id: str) -> None:
+    """Atualiza `last_used_at` no máximo uma vez por minuto por token.
+
+    Antes, cada request autenticado reescrevia o cofre inteiro (read+write+replace) e
+    reaplicava ACL via `icacls` **dentro do lock global** — 80-130 ms por request e fila
+    entre requisições concorrentes.
+    """
+    agora = time.time()
     with _LOCK:
+        ultimo = _TOUCH.get(token_id) or 0.0
+        if agora - ultimo < TOUCH_INTERVAL_SECONDS:
+            return
+        _TOUCH[token_id] = agora
         data = _read()
         for record in data.get('tokens') or []:
             if record.get('id') == token_id:
-                record['last_used_at'] = time.time()
-                _write(data)
+                record['last_used_at'] = agora
+                _write(data, reapply_acl=False)
                 return
 
 
@@ -307,11 +324,18 @@ def enforced() -> bool:
     proxy — ver `ensure_bootstrap()`. Não existe modo "sem autenticação" com token
     criado: isso seria bypass.
     """
-    return bool([item for item in listing() if item['state'] == 'active'])
+    # Qualquer registro (mesmo revogado/expirado) significa "já inicializado": sem isso,
+    # revogar todos os tokens fazia o próximo start semear um `default` com todos os
+    # escopos, desfazendo o lockdown sem o dono pedir.
+    return bool(listing())
 
 
 def ensure_bootstrap() -> dict | None:
-    """Cria o primeiro token quando não há nenhum ativo; devolve o segredo uma vez."""
+    """Cria o primeiro token apenas em instalação nova; devolve o segredo uma vez.
+
+    Instalação com tokens (todos revogados, por exemplo) **não** é reinstalada: o
+    proprietário teve uma intenção ao revogar, e semear outro token a desfaria.
+    """
     if enforced():
         return None
     criado = create('default', scopes=list(SCOPES),

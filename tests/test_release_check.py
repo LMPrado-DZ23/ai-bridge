@@ -149,7 +149,7 @@ def test_ci_mode_fails_on_documentation_drift(monkeypatch, raiz):
     payload = rc.build(raiz, ci_mode=True)
     falhas = {item['id'] for item in payload['items'] if item['state'] == 'FAIL'}
     assert falhas == {'docs_cite_head', 'no_tag_at_head'}
-    assert rc.main(['--ci']) in (0, 1)
+    assert rc.main(['--ci']) == 1      # deriva de doc tem de REPROVAR, não '0 ou 1'
 
 
 def _wheel(tmp_path, com_modulos=True, com_crypto=True, com_entry=True):
@@ -331,3 +331,46 @@ def test_pytest_item_only_runs_with_the_flag(monkeypatch, raiz):
     com_flag = {item['id']: item['state'] for item in rc.build(raiz, with_tests=True)['items']}
     assert com_flag['pytest_local'] == 'PASS'
     assert chamadas == [1]
+
+
+def test_ci_status_ignores_runs_from_other_commits(monkeypatch, tmp_path):
+    """CI verde de outro commit não pode aprovar o HEAD medido."""
+    monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')
+    monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, json.dumps([
+        {'headSha': 'aaaaaaaaaaaa', 'conclusion': 'success'}])))
+    resultado = rc.ci_status(tmp_path, 'bbbbbbbbbbbb')
+    assert resultado['state'] == 'NOT_RUN'
+    assert 'bbbbbbb' in resultado['reason']
+
+
+def test_ci_status_passes_only_for_the_same_commit(monkeypatch, tmp_path):
+    monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')
+    monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, json.dumps([
+        {'headSha': 'bbbbbbbbbbbb', 'conclusion': 'success'}])))
+    assert rc.ci_status(tmp_path, 'bbbbbbbbbbbb')['state'] == 'PASS'
+
+
+def test_ci_status_reports_running_head_as_not_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')
+    monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, json.dumps([
+        {'headSha': 'bbbbbbbbbbbb', 'conclusion': ''}])))
+    assert rc.ci_status(tmp_path, 'bbbbbbbbbbbb')['state'] == 'NOT_RUN'
+
+
+def test_ready_to_publish_is_derived_from_the_items(monkeypatch, raiz):
+    monkeypatch.setattr(rc, 'git_state', lambda r: {
+        'branch': 'feat/agent-orchestration', 'head': 'abc1234', 'dirty': False,
+        'tags_at_head': []})
+    monkeypatch.setattr(rc, 'docs_cite_head', lambda r, h: {'ok': True, 'missing': []})
+    monkeypatch.setattr(rc, 'artifacts', lambda r: {'ok': True, 'files': {}, 'missing': []})
+    monkeypatch.setattr(rc, 'sbom', lambda r: {'ok': True, 'components': 1})
+    monkeypatch.setattr(rc, 'wheel_contents', lambda r: {'ok': True, 'files': 1})
+    monkeypatch.setattr(rc, 'portable_smoke', lambda r: {'state': 'PASS', 'checks': [1]})
+    monkeypatch.setattr(rc, 'ci_status', lambda r, h: {'state': 'PASS', 'conclusion': 'success'})
+    monkeypatch.setattr(rc, 'publication_state', lambda r, h: {'state': 'PASS', 'reason': ''})
+
+    payload = rc.build(raiz)
+    # os itens fixos (janela nativa, instalador, etc.) continuam impedindo publicação
+    assert payload['ready_to_publish'] is False
+    assert 'native_window' in payload['reason'] or 'BLOCKED' in payload['reason']
+    assert payload['ok'] is True             # ok reflete FAIL, não NOT_RUN

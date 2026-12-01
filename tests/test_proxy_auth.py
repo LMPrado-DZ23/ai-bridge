@@ -206,3 +206,82 @@ def test_absolute_path_does_not_hide_the_token_file(monkeypatch, tmp_path):
     proxy_auth.create('isolado', scopes=['inference'])
     assert alvo.is_file()
     assert os.path.getsize(alvo) > 0
+
+
+def test_results_endpoints_require_the_right_scope(tmp_path, monkeypatch):
+    """O escopo `results:read` era declarado sem rota; agora a rota existe e é fechada."""
+    from ai_bridge import proxy, proxy_auth, task_results
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    monkeypatch.setenv(task_results.RESULTS_ENV, str(tmp_path / 'results.db'))
+    monkeypatch.setenv(task_results.KEY_ENV, str(tmp_path / 'results.key'))
+    monkeypatch.setenv('AI_BRIDGE_CONFIG', str(tmp_path / 'config.json'))
+    (tmp_path / 'config.json').write_text('{"providers": [], "settings": {"results": {"enabled": true}}}',
+                                          encoding='utf-8')
+
+    leitura = proxy_auth.create('leitor', scopes=['results:read'])
+    inferencia = proxy_auth.create('inferencia', scopes=['inference'])
+    cliente = proxy.app.test_client()
+
+    assert cliente.get('/v1/results').status_code == 401
+    assert cliente.get('/v1/results',
+                       headers={'X-Bridge-Token': inferencia['secret']}).status_code == 403
+    ok = cliente.get('/v1/results', headers={'X-Bridge-Token': leitura['secret']})
+    assert ok.status_code == 200
+    assert ok.get_json()['ok'] is True
+    faltando = cliente.get('/v1/results/nao-existe',
+                           headers={'X-Bridge-Token': leitura['secret']})
+    assert faltando.status_code == 404
+
+
+def test_results_endpoint_refuses_when_storage_is_off(tmp_path, monkeypatch):
+    from ai_bridge import proxy, proxy_auth, task_results
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    monkeypatch.setenv(task_results.RESULTS_ENV, str(tmp_path / 'results.db'))
+    monkeypatch.setenv(task_results.KEY_ENV, str(tmp_path / 'results.key'))
+    monkeypatch.setenv('AI_BRIDGE_CONFIG', str(tmp_path / 'config.json'))
+    (tmp_path / 'config.json').write_text('{"providers": []}', encoding='utf-8')
+
+    leitura = proxy_auth.create('leitor', scopes=['results:read'])
+    resposta = proxy.app.test_client().get(
+        '/v1/results', headers={'X-Bridge-Token': leitura['secret']})
+    assert resposta.status_code == 409
+    assert resposta.get_json()['error']['type'] == 'results_disabled'
+
+
+def test_revoking_every_token_does_not_reseed_bootstrap(tmp_path, monkeypatch):
+    """Revogar tudo é intenção, não instalação nova: o próximo start não cria outro."""
+    from ai_bridge import proxy_auth
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    criado = proxy_auth.create('unico', scopes=['inference'])
+    proxy_auth.revoke('unico')
+    assert proxy_auth.listing()[0]['state'] != 'active'
+    assert proxy_auth.ensure_bootstrap() is None
+    assert proxy_auth.create.__module__                  # sanidade
+    assert len(proxy_auth.listing()) == 1
+    assert criado['secret'] not in (tmp_path / 'tokens.json').read_text(encoding='utf-8')
+
+
+def test_touch_does_not_rewrite_the_store_on_every_request(tmp_path, monkeypatch):
+    """Cada request autenticado reescrevia o cofre e rodava icacls (80-130 ms)."""
+    from ai_bridge import proxy_auth
+
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(tmp_path / 'tokens.json'))
+    criado = proxy_auth.create('cliente', scopes=['inference'])
+    escritas = []
+    original = proxy_auth._write
+
+    def contar(data, **kwargs):
+        escritas.append(kwargs)
+        return original(data, **kwargs)
+
+    monkeypatch.setattr(proxy_auth, '_write', contar)
+    proxy_auth._TOUCH.clear()
+
+    for _ in range(5):
+        proxy_auth.authenticate({'X-Bridge-Token': criado['secret']}, '/v1/messages')
+
+    assert len(escritas) == 1                    # só a primeira marca
+    assert escritas[0].get('reapply_acl') is False

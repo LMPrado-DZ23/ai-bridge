@@ -269,17 +269,23 @@ def docs_cite_head(raiz: Path, head: str) -> dict:
 def ci_status(raiz: Path, head: str) -> dict:
     if not shutil.which('gh'):
         return {'state': 'NOT_RUN', 'reason': 'gh ausente'}
-    codigo, saida = _run(['gh', 'run', 'list', '--branch', 'feat/agent-orchestration',
-                          '--limit', '1', '--json', 'headSha,conclusion'], raiz)
+    # Filtrar pelo commit medido: sem isso o item fica verde com CI de outro commit,
+    # e o checklist diria "pronto" para um HEAD que nunca passou.
+    codigo, saida = _run(['gh', 'run', 'list', '--commit', head,
+                          '--limit', '5', '--json', 'headSha,conclusion'], raiz)
     if codigo != 0:
         return {'state': 'NOT_RUN', 'reason': saida.strip()[:200]}
     try:
         dados = json.loads(saida)
     except ValueError:
         return {'state': 'NOT_RUN', 'reason': 'saída não-JSON do gh'}
-    if not dados:
-        return {'state': 'NOT_RUN', 'reason': 'nenhuma execução encontrada'}
-    ultima = dados[0]
+    do_head = [item for item in dados if (item.get('headSha') or '').startswith(head[:7])]
+    if not do_head:
+        return {'state': 'NOT_RUN', 'reason': f'nenhuma execução para o HEAD {head[:7]}'}
+    ultima = do_head[0]
+    if not ultima.get('conclusion'):
+        return {'state': 'NOT_RUN', 'reason': 'execução do HEAD ainda em andamento',
+                'sha': (ultima.get('headSha') or '')[:7]}
     return {'state': 'PASS' if ultima.get('conclusion') == 'success' else 'FAIL',
             'conclusion': ultima.get('conclusion'),
             'sha': (ultima.get('headSha') or '')[:7]}
@@ -404,10 +410,17 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False,
     for item in itens:
         contagem[item['state']] = contagem.get(item['state'], 0) + 1
 
-    return {'ok': True, 'schema': SCHEMA, 'head': git['head'], 'branch': git['branch'],
-            'ci_mode': ci_mode, 'items': itens, 'counts': contagem,
-            'ready_to_publish': False,
-            'reason': 'itens em NOT_RUN/BLOCKED_BY_EXTERNAL impedem release estável'}
+    # O veredito é DERIVADO dos itens; antes era `False` literal, o que tornava o
+    # "pronto para publicar" uma constante e não uma medição.
+    impeditivos = {item['id']: item['state'] for item in itens
+                   if item['state'] != 'PASS'}
+    pronto = not impeditivos
+    motivos = ', '.join(f'{chave}={estado}' for chave, estado in impeditivos.items())
+    return {'ok': 'FAIL' not in contagem, 'schema': SCHEMA, 'head': git['head'],
+            'branch': git['branch'], 'ci_mode': ci_mode, 'items': itens,
+            'counts': contagem, 'ready_to_publish': pronto,
+            'reason': ('todos os itens verificáveis passaram' if pronto
+                       else f'itens impedem release estável: {motivos}')}
 
 
 def as_lines(payload: dict) -> list[str]:

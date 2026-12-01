@@ -623,6 +623,41 @@ def messages():
         }), 500
 
 
+
+# ── R2: resultados por API autenticada (escopo `results:read`) ───────────────
+# O escopo já era declarado em ROUTE_SCOPES; sem rota ele era promessa vazia.
+
+
+@app.route('/v1/results', methods=['GET'])
+def _results_list():
+    from . import task_results
+
+    if not task_results.enabled():
+        return jsonify({'error': {
+            'type': 'results_disabled',
+            'message': ('armazenamento de resultados desligado; habilite com '
+                        '`ai-bridge results enable` e consentimento explícito')}}), 409
+    limite = request.args.get('limit', type=int) or 50
+    itens = task_results.listing()[:max(1, min(limite, 200))]
+    return jsonify({'ok': True, 'count': len(itens), 'results': itens})
+
+
+@app.route('/v1/results/<result_id>', methods=['GET'])
+def _results_read(result_id: str):
+    from . import task_results
+
+    if not task_results.enabled():
+        return jsonify({'error': {'type': 'results_disabled',
+                                  'message': 'armazenamento de resultados desligado'}}), 409
+    try:
+        return jsonify(task_results.read(result_id))
+    except task_results.NotFound:
+        return jsonify({'error': {'type': 'not_found',
+                                  'message': f'resultado não encontrado: {result_id}'}}), 404
+    except task_results.ResultsError as exc:
+        return jsonify({'error': {'type': exc.reason, 'message': str(exc)}}), 409
+
+
 @app.route('/v1/models')
 def models():
     """List all configured models in OpenAI format."""
