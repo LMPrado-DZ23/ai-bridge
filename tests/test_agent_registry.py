@@ -39,15 +39,20 @@ def _clear_cache():
 def test_every_runner_command_has_a_discovery_spec():
     """O runner nao pode oferecer agente que a descoberta nao conhece.
 
-    A recíproca nao vale desde 2026-11-30: aider, qoder, windsurf, amp, cline e
-    continue sao **apenas descoberta** (sem adaptador de execucao testado). Inventar
-    um adaptador para eles seria pior do que nao executa-los.
+    A recíproca nao vale: qoder, windsurf, amp, cline e continue sao **apenas
+    descoberta** (sem adaptador de execucao testado). Inventar um adaptador para eles
+    seria pior do que nao executa-los.
+
+    Mudanca de 2026-12-01: aider e vibe deixaram de ser apenas-descoberta porque as flags
+    de execucao foram **observadas** no `--help` instalado (aider `--message` e
+    `--yes-always`; vibe `--prompt`/-p). Aider continua exigindo as duas flags verificadas:
+    sem `--yes-always` o plano e bloqueado, porque ele perguntaria antes de editar.
     """
     known = {spec.id for spec in agent_registry.SPECS}
     assert set(agents.COMMANDS) <= known
     assert {'codex', 'claude'} <= set(agents.COMMANDS)
     only_discovery = known - set(agents.COMMANDS)
-    assert 'aider' in only_discovery
+    assert 'qoder' in only_discovery
 
 
 def test_payload_contract():

@@ -52,7 +52,7 @@ A saída do agente continua sem persistência; nada de armazenamento novo nesta 
 
 ## Matriz por agente
 
-Artefatos deste ciclo construídos no commit `76223d8`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `2a26fae`; o commit que contém este parágrafo é posterior e só altera documentação.
 
 Medido em 2026-11-30 (HEAD `024970b` (build) / `859472a` (docs)) com `agent_registry.discover` no host desta sessão. Cinco colunas
 **independentes**: nenhuma preenche a outra.
@@ -69,7 +69,10 @@ executada pelo app.
 | **Gemini CLI** | implementado | **instalado `0.71.1`** | desconhecida | não autorizado pela política | **não executada** |
 | **OpenCode** | implementado | **instalado `1.19.6`** | desconhecida | não autorizado pela política | **não executada** |
 | **Cursor** | implementado | **parcial** — `cursor-agent.CMD` recusado (`wrapper_rejected`) | não aplicável | bloqueada (wrapper) | **não executada** |
-| **Aider · Qwen · REA Agents · Mistral Vibe · Kimi** | não implementado | instalados `0.86.2` · `0.29.1` · `6.10.1` · `3.1.5` · `2.8.1` | desconhecida | sem adaptador | **não executada** |
+| **Qwen · Kimi** | implementado | instalados `0.29.1` · `2.8.1` | desconhecida | plano montado (`-p`), execução não realizada | **não executada** |
+| **Aider** | implementado (2026-12-01) | `0.86.2` | desconhecida | `--message` + `--yes-always` verificados | **não executada** |
+| **Mistral Vibe** | implementado (2026-12-01) | `3.1.5` | desconhecida | `-p/--prompt` verificado | **não executada** |
+| **REA Agents · Qoder** | não implementado | instalado `6.10.1` | desconhecida | sem flag não interativa verificada | **não executada** |
 | **Qoder · Windsurf · Amp · Cline · Continue · Grok · Crush · Goose** | não implementado | **não instalado** | não aplicável | sem adaptador | **não executada** |
 
 Contagem medida: `{total: 19, installed: 11, with_launch: 6, with_adapters: 2}`.

@@ -26,6 +26,9 @@ SCHEMA = 'ai_bridge.agent_capabilities/v1'
 CACHE_ENV = 'AI_BRIDGE_CAPABILITIES_CACHE'
 CACHE_TTL_SECONDS = 7 * 86400
 PROBE_TIMEOUT_SECONDS = 10.0
+# CLIs com import pesado (aider) levam >10 s no primeiro `--help`; sem retry elas aparecem
+# como "não observadas" mesmo instaladas, e a matriz mente sobre o motivo.
+PROBE_TIMEOUT_SLOW_SECONDS = 45.0
 
 # Como pedir ajuda a cada CLI. Só o que o próprio binário documenta.
 HELP_ARGS = {
@@ -55,6 +58,7 @@ FLAG_CAPABILITIES = {
     '--json': 'json_output',
     '--message': 'prompt_flag',
     '--yes': 'non_interactive',
+    '--yes-always': 'non_interactive',      # aider: sem isso ele pergunta e o job trava
     '-y': 'non_interactive',
 }
 
@@ -101,22 +105,38 @@ def _run(comando: list[str], timeout: float = PROBE_TIMEOUT_SECONDS) -> dict:
     return {'ok': True, 'code': proc.returncode, 'text': texto}
 
 
+def _flags_for_display(texto: str, limite: int = 60) -> list[str]:
+    """Flags observadas, com as que o AI Bridge usa primeiro (o resto é contexto)."""
+    todas = parse_flags(texto)
+    relevantes = sorted(flag for flag in todas if flag in FLAG_CAPABILITIES)
+    outras = sorted(flag for flag in todas if flag not in FLAG_CAPABILITIES)
+    return relevantes + outras[:max(0, limite - len(relevantes))]
+
+
 def probe(agent: str, path: str | None) -> dict:
     """Lê o help de um agente instalado e devolve as capacidades observadas."""
     if not path:
         return {'observed': False, 'reason': 'binário não encontrado', 'help_chars': 0}
     args = HELP_ARGS.get(agent, ('--help',))
     resultado = _run([path, *args])
+    lento = False
+    if not resultado['ok'] and 'Timeout' in str(resultado.get('error', '')):
+        resultado = _run([path, *args], timeout=PROBE_TIMEOUT_SLOW_SECONDS)
+        lento = True
     if not resultado['ok']:
-        return {'observed': False, 'reason': resultado['error'], 'help_chars': 0}
+        return {'observed': False, 'reason': resultado['error'], 'help_chars': 0,
+                'slow_retry': lento}
     texto = resultado['text']
     caps = capabilities_from_help(texto)
     return {
         'observed': bool(caps) or len(texto.strip()) > 0,
         'help_chars': len(texto),
-        'flags': sorted(parse_flags(texto))[:60],
+        # Aider declara centenas de flags: cortar em ordem alfabética escondia
+        # `--message` e `--yes-always`, e o adaptador ficava bloqueado sem motivo.
+        'flags': _flags_for_display(texto),
         'capabilities': caps,
         'exit_code': resultado.get('code'),
+        'slow_retry': lento,
     }
 
 

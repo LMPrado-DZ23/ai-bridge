@@ -13,5 +13,5 @@ def test_invalid_request(agent,prompt):
 def test_discovery():
     # Desde o R4 (2026-12-01) qwen e kimi também lançam: o `--help` deles
     # documenta `-p/--prompt` não-interativo, e o adaptador exige lançamento.
-    assert set(discover()) == {"codex", "claude", "cursor", "copilot", "gemini",
+    assert set(discover()) == {"codex", "claude", "cursor", "copilot", "gemini", "aider", "vibe",
                                "opencode", "qwen", "kimi"}

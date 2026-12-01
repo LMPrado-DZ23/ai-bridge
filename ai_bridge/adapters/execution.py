@@ -116,6 +116,16 @@ ADAPTERS: dict[str, dict[str, dict]] = {
     'kimi': {
         'delegate': {'prefix': ('-p',), 'required': ('--prompt',), 'stdin_prompt': False},
     },
+    # Medidos em 2026-12-01: aider anuncia `[--message COMMAND]` e `--yes-always`
+    # (sem `--yes-always` ele pergunta antes de aplicar edição, o que travaria o job);
+    # vibe anuncia `-p, --prompt [<PROMPT>]`. Nenhum dos dois declara revisão.
+    'aider': {
+        'delegate': {'prefix': ('--message',), 'required': ('--message', '--yes-always'),
+                     'stdin_prompt': False, 'extra': ('--yes-always',)},
+    },
+    'vibe': {
+        'delegate': {'prefix': ('-p',), 'required': ('--prompt',), 'stdin_prompt': False},
+    },
 }
 
 
@@ -207,7 +217,9 @@ def plan_run(request: RunRequest, launch: LaunchPlan | None, observed: dict) -> 
     else:
         if request.prompt.startswith('-'):
             raise ValueError('prompt não pode começar com "-" quando vai em argv')
-        tail = (request.prompt,)
+        # `extra` são flags que precisam vir depois do valor do prompt (aider: --yes-always,
+        # sem a qual ele pergunta antes de aplicar edição e o job travaria).
+        tail = (request.prompt, *spec.get('extra', ()))
         warnings.append('prompt vai em argv (a CLI não declara leitura por stdin)')
     warnings.append('execução desligada: este plano não foi executado')
 

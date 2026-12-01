@@ -86,3 +86,45 @@ def test_prompt_starting_with_dash_is_refused_when_going_in_argv(pedido):
     with pytest.raises(ValueError, match='começar com'):
         execution.plan_run(pedido(plano_agent, prompt='--ajuda'),
                            _launch(plano_agent), _observado(spec['required']))
+
+
+def _launch(agente='aider'):
+    from ai_bridge.adapters.contract import LaunchPlan
+    return LaunchPlan(executable=agente)
+
+
+def test_aider_plan_carries_yes_always(tmp_path):
+    """Sem --yes-always o aider pergunta antes de aplicar edição e o job travaria."""
+    from ai_bridge.adapters import execution as ex
+
+    raiz = tmp_path.resolve()
+    req = ex.build_request('aider', 'lista os arquivos', raiz, mode='delegate',
+                           consent=True, allowed_roots=(raiz,))
+    plano = ex.plan_run(req, _launch(), {'--message': True, '--yes-always': True})
+    assert plano.argv[1:] == ('--message', 'lista os arquivos', '--yes-always')
+    assert plano.stdin_prompt is False
+
+
+def test_aider_blocks_without_yes_always(tmp_path):
+    """Flag não verificada bloqueia o plano: nada de prompt interativo em job."""
+    from ai_bridge.adapters import execution as ex
+
+    raiz = tmp_path.resolve()
+    req = ex.build_request('aider', 'oi', raiz, mode='delegate', consent=True,
+                           allowed_roots=(raiz,))
+    try:
+        ex.plan_run(req, _launch(), {'--message': True})
+    except ex.Unsupported as exc:
+        assert '--yes-always' in str(exc)
+    else:                                  # pragma: no cover - falha do teste
+        raise AssertionError('deveria bloquear sem --yes-always')
+
+
+def test_vibe_plan_uses_prompt_flag(tmp_path):
+    from ai_bridge.adapters import execution as ex
+
+    raiz = tmp_path.resolve()
+    req = ex.build_request('vibe', 'resuma', raiz, mode='delegate', consent=True,
+                           allowed_roots=(raiz,))
+    plano = ex.plan_run(req, _launch('vibe'), {'--prompt': True})
+    assert plano.argv[1:] == ('-p', 'resuma')

@@ -129,7 +129,16 @@ SPECS: tuple[AgentSpec, ...] = (
         description='Par de programação no terminal; edita arquivos do repositório.',
         binaries=('aider', 'aider-chat'),
         docs='https://aider.chat',
-        capability_flags=('--version', '--help', '--model', '--yes', '--message'),
+        capability_flags=('--version', '--help', '--model', '--yes', '--yes-always',
+                          '--message'),
+    ),
+    AgentSpec(
+        id='vibe',
+        label='Mistral Vibe',
+        description='CLI do Mistral para tarefas no terminal, com modo não interativo.',
+        binaries=('vibe',),
+        docs='https://docs.mistral.ai',
+        capability_flags=('--prompt', '-p'),
     ),
     AgentSpec(
         id='qoder',

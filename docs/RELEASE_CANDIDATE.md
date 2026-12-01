@@ -15,13 +15,13 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 025 KB | `e9766386…eebb` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 147 KB | `409f1f96…d39e` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,9 MB | `d2b445c3…8250` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 024 KB | `d78b2c60…d22e` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 147 KB | `079231b6…edff` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,9 MB | `7f023d74…9efc` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-12-01 08:42 no commit `76223d8`, com os três defeitos desta rodada
+Rebuild de 2026-12-01 09:42 no commit `2a26fae`, com os três defeitos desta rodada
 fechados (callback OAuth sempre em loopback, cookie removido junto do provedor,
 `config import --force` substituindo e sem gravar `api_key`) e a correção de UI que
 impede o boot de desfazer a navegação do usuário.
@@ -29,7 +29,7 @@ impede o boot de desfazer a navegação do usuário.
 Exercitado no **binário**, não no código:
 
 ```text
-portátil extraído do zip (SHA 76223d8)
+portátil extraído do zip (SHA 2a26fae)
   COMO-USAR.txt                         -> inclui AUTENTICACAO, RESULTADOS, JANELA NATIVA, AINDA NAO PROVADO
   ai-bridge-cli.exe plugin build        -> 11 comandos
   ai-bridge-cli.exe plugin validate     -> PASS (validador do host)

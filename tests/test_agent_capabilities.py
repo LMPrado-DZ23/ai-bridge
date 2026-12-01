@@ -113,3 +113,41 @@ def test_summary_rows_are_ready_for_the_cli():
     linhas = ac.summary_rows(payload)
     assert linhas[0]['adapters'] == 'delegate'
     assert linhas[0]['capabilities'] == 'prompt_flag'
+
+
+def test_display_flags_prioritize_mapped_ones():
+    """CLI com centenas de flags: as que o AI Bridge usa não podem ser cortadas."""
+    from ai_bridge import agent_capabilities as ac
+
+    texto = ' '.join(['--zeta', '--alpha', '--message', '--yes-always'] + ['--x%d' % i for i in range(80)])
+    exibidas = ac._flags_for_display(texto, limite=10)
+    assert '--message' in exibidas
+    assert '--yes-always' in exibidas
+    assert len(exibidas) == 10
+
+
+def test_yes_always_counts_as_non_interactive():
+    from ai_bridge import agent_capabilities as ac
+
+    caps = ac.capabilities_from_help('aider --message COMMAND --yes-always no prompts')
+    assert caps.get('non_interactive') is True
+    assert caps.get('prompt_flag') is True
+
+
+def test_probe_retries_slow_cli(monkeypatch):
+    """CLI lenta (aider) não pode virar 'não observada' por timeout de 10 s."""
+    from ai_bridge import agent_capabilities as ac
+
+    chamadas = []
+
+    def fake_run(comando, timeout=ac.PROBE_TIMEOUT_SECONDS):
+        chamadas.append(timeout)
+        if len(chamadas) == 1:
+            return {'ok': False, 'error': 'TimeoutExpired: timed out', 'text': ''}
+        return {'ok': True, 'code': 0, 'text': '--message COMMAND --yes-always'}
+
+    monkeypatch.setattr(ac, '_run', fake_run)
+    dados = ac.probe('aider', '/usr/local/bin/aider')
+    assert dados['observed'] is True
+    assert dados['slow_retry'] is True
+    assert chamadas == [ac.PROBE_TIMEOUT_SECONDS, ac.PROBE_TIMEOUT_SLOW_SECONDS]

@@ -122,4 +122,4 @@ embutido (ele é R3, separado). Essas linhas ficam **NOT_IN_SCOPE** — não sã
 `UNSUPPORTED` nem rejeição de produto.
 
 
-Artefatos deste ciclo construídos no commit `76223d8`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `2a26fae`; o commit que contém este parágrafo é posterior e só altera documentação.

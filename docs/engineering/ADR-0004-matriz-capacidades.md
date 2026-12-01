@@ -47,3 +47,27 @@
 `tests/test_agent_capabilities.py` (8): parser não inventa flag, capacidades só do help,
 `-y` exigindo evidência, probe sem binário, separação launch/adapters, `unavailable` em vez
 de adivinhação, cache por versão, linhas de resumo.
+
+
+## Dois defeitos de medição que escondiam agentes (2026-12-01)
+
+Ao completar os adaptadores de `aider` e `vibe`, dois erros de medição apareceram — ambos
+faziam a matriz dizer "não observado" para uma CLI **instalada**:
+
+1. **Timeout curto**: `PROBE_TIMEOUT_SECONDS = 10` não cobre o cold start do aider (>10 s).
+   Agora há um retry único com `PROBE_TIMEOUT_SLOW_SECONDS = 45` quando a primeira tentativa
+   falha por timeout, e o resultado registra `slow_retry: true`.
+2. **Truncamento alfabético**: `parse_flags(...)[:60]` cortava `--message` e `--yes-always`
+   (aider declara centenas de flags; `m` e `y` ficam no fim da ordenação). Agora
+   `_flags_for_display()` mostra primeiro as flags mapeadas em `FLAG_CAPABILITIES`.
+
+Com a medição corrigida, os dois passaram a ter adaptador **com evidência**:
+
+| Agente | argv montado | Exigência |
+|---|---|---|
+| aider | `aider --message <prompt> --yes-always` | as duas flags verificadas; sem `--yes-always` o plano é bloqueado (ele perguntaria antes de editar e o job travaria) |
+| vibe | `vibe -p <prompt>` | `--prompt`/`-p` verificado |
+
+`qoder`, `rea-agents`, `windsurf`, `amp`, `cline` e `continue` continuam **sem adaptador**:
+não declaram flag não interativa no help instalado, e inventar uma seria pior do que não
+executar.

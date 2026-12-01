@@ -30,6 +30,9 @@ COMMANDS = {
     # Provados no --help em 2026-12-01: `-p/--prompt` não-interativo.
     "qwen": ("qwen", "-p"),
     "kimi": ("kimi", "-p"),
+    # Lançamento interativo; o argv do job vem do adaptador (--message/--yes-always, -p).
+    "aider": ("aider",),
+    "vibe": ("vibe",),
 }
 
 DEFAULT_MAX_OUTPUT_BYTES = 200_000

@@ -512,10 +512,13 @@ def test_executable_count_comes_from_the_policy(monkeypatch):
     monkeypatch.setattr(api, 'execution_policy_status',
                         lambda: {'ok': True, 'enabled': True, 'agents': ['codex', 'claude', 'aider']})
     annotated = api._annotate_executable(payload)
-    assert annotated['counts']['executable'] == 2      # aider não tem adaptador
-    assert annotated['executable_agents'] == ['claude', 'codex']
+    # 2026-12-01: aider passou a ter adaptador (flags observadas no --help), então ele
+    # entra na lista de executáveis; qoder continua sem adaptador e nunca executa.
+    assert annotated['counts']['executable'] == 3
+    assert annotated['executable_agents'] == ['aider', 'claude', 'codex']
     assert {a['id']: a['executable_now'] for a in annotated['agents']}['codex'] is True
-    assert {a['id']: a['executable_now'] for a in annotated['agents']}['aider'] is False
+    assert {a['id']: a['executable_now'] for a in annotated['agents']}['aider'] is True
+    assert {a['id']: a['executable_now'] for a in annotated['agents']}['qoder'] is False
 
 
 def test_executable_count_is_zero_without_policy(monkeypatch):
