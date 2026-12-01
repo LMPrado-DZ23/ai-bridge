@@ -121,3 +121,17 @@ def test_secret_file_is_removed_when_restriction_fails(monkeypatch, tmp_path):
 
     assert not (tmp_path / 'clientes' / 'claude-code.token').exists()
     assert pa.listing() == [] or all(item['state'] != 'active' for item in pa.listing())
+
+
+def test_falls_back_to_chmod_when_icacls_is_missing(monkeypatch, tmp_path):
+    """Plataforma falsa (testes trocam sys.platform) não pode virar chamada a icacls."""
+    arquivo = tmp_path / 'segredo'
+    arquivo.write_text('x', encoding='utf-8')
+    monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs.shutil, 'which', lambda nome: None)
+    chamadas = []
+    monkeypatch.setattr(fs.os, 'chmod', lambda caminho, modo: chamadas.append(modo))
+
+    resultado = fs.restrict_to_owner(arquivo)
+    assert resultado['method'] == 'chmod'
+    assert chamadas == [0o600]

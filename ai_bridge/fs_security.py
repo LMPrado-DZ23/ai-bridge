@@ -15,6 +15,7 @@ Nenhum segredo é impresso: só o caminho e a contagem de entradas.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -55,12 +56,21 @@ def _aces(texto: str) -> list[str]:
     return linhas
 
 
+def _use_icacls() -> bool:
+    """Windows **com** icacls disponível.
+
+    Não basta olhar `sys.platform`: testes e emulação trocam a plataforma, e existem
+    Windows sem icacls no PATH. Sem o binário, cai para chmod em vez de estourar.
+    """
+    return sys.platform == 'win32' and bool(shutil.which('icacls'))
+
+
 def restrict_to_owner(caminho: str | Path) -> dict:
     """Aplica a restrição e devolve como ela foi feita (sem expor conteúdo)."""
     alvo = Path(caminho)
     if not alvo.exists():
         return {'ok': False, 'schema': SCHEMA, 'error': f'{alvo} não existe'}
-    if sys.platform == 'win32':
+    if _use_icacls():
         dono = _owner()
         if not dono:
             return {'ok': False, 'schema': SCHEMA, 'error': 'não foi possível descobrir o dono'}
@@ -82,7 +92,7 @@ def owner_only(caminho: str | Path) -> dict:
     alvo = Path(caminho)
     if not alvo.exists():
         return {'ok': False, 'schema': SCHEMA, 'error': 'arquivo ausente'}
-    if sys.platform != 'win32':
+    if not _use_icacls():
         modo = alvo.stat().st_mode & 0o777
         return {'ok': modo & 0o077 == 0, 'schema': SCHEMA, 'method': 'mode',
                 'mode': oct(modo)}
