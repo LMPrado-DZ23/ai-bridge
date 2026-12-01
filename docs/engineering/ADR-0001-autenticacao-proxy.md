@@ -62,3 +62,21 @@
 escopo insuficiente, válida, isolamento entre clientes, rate limit → 429, replay,
 `/health` aberto, Origin de navegador recusado, cofre sem segredo, rotação.
 Revertendo `proxy.py`, 8 desses testes falham — o gate é o que os sustenta.
+
+
+## Correção de premissa: `chmod 0600` não restringe no Windows (2026-12-01)
+
+Este ADR afirmava que o cofre fica em arquivo `0600`. Medido: no Windows `os.chmod` só
+alterna o atributo "somente leitura" — um arquivo criado com `os.open(..., 0o600)` continua
+legível por `BUILTIN\Usuários` e por grupos de sandbox (a ACL herdada permanece).
+
+Por isso existe `ai_bridge/fs_security.py`:
+
+* POSIX: `chmod 0600`;
+* Windows: `icacls <arquivo> /inheritance:r /grant:r "<DONO>:F"` — remove a herança e deixa
+  apenas o dono (o rótulo obrigatório não é permissão de leitura);
+* `owner_only()` **verifica** depois, contando as entradas de ACL.
+
+Aplicado ao cofre de tokens, ao segredo de cada cliente e à chave de criptografia dos
+resultados. Se a restrição falhar, o segredo **é apagado** e a operação falha com motivo —
+é preferível não ter o segredo no disco a tê-lo legível por qualquer usuário.

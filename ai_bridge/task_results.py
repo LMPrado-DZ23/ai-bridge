@@ -136,6 +136,17 @@ def _key() -> bytes:
             handle.write(novo)
     except OSError as exc:
         raise ResultsError('no_key', f'não foi possível guardar a chave de criptografia: {exc}')
+    from . import fs_security
+
+    restricao = fs_security.restrict_to_owner(caminho)
+    if not restricao.get('ok'):
+        try:
+            caminho.unlink()
+        except OSError:
+            pass
+        raise ResultsError('no_key',
+                           'chave descartada: não foi possível restringi-la ao dono ('
+                           + str(restricao.get('error') or 'motivo desconhecido') + ')')
     return novo
 
 

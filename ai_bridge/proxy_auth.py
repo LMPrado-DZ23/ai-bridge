@@ -103,10 +103,10 @@ def _write(data: dict) -> None:
             handle.write(text)
         os.replace(tmp, path)
     finally:
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
+        # No Windows o chmod não restringe; a restrição real é por ACL (fs_security).
+        from . import fs_security
+
+        fs_security.restrict_to_owner(path)
 
 
 def _public(record: dict) -> dict:
@@ -317,12 +317,25 @@ def ensure_bootstrap() -> dict | None:
     criado = create('default', scopes=list(SCOPES),
                     note='criado automaticamente no primeiro start do proxy')
     destino = tokens_file().parent / 'proxy-token.txt'
+    from . import fs_security
+
     try:
         fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             handle.write(criado['secret'] + '\n')
     except OSError:
-        pass
+        return criado
+    restricao = fs_security.restrict_to_owner(destino)
+    if not restricao.get('ok'):
+        # Não deixa o segredo em arquivo que qualquer usuário lê.
+        try:
+            destino.unlink()
+        except OSError:
+            pass
+        criado['secret_file'] = ''
+        criado['secret_file_error'] = restricao.get('error') or 'restrição falhou'
+    else:
+        criado['secret_file'] = str(destino)
     return criado
 
 
@@ -378,6 +391,18 @@ def client_token(name: str, scopes=None) -> str:
     fd = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as handle:
         handle.write(criado['secret'] + '\n')
+    from . import fs_security
+
+    restricao = fs_security.restrict_to_owner(caminho)
+    if not restricao.get('ok'):
+        # Sem permissão restrita o segredo não pode ficar no disco.
+        try:
+            caminho.unlink()
+        except OSError:
+            pass
+        revoke(name)
+        raise RuntimeError('não foi possível restringir o segredo ao dono do arquivo: '
+                           + str(restricao.get('error') or 'motivo desconhecido'))
     return criado['secret']
 
 
