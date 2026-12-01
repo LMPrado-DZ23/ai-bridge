@@ -1503,6 +1503,15 @@ class Bridge:
         return {'ok': True, 'path': str(target), 'summary': cx.summary(payload)}
 
     # ── R2: resultados opcionais ────────────────────────────────────────────
+    def session_kinds(self) -> dict:
+        """R2: tipos de sessão e o que NÃO é retomada nativa."""
+        from . import session_kinds as kinds_mod
+
+        try:
+            return kinds_mod.kinds()
+        except Exception as exc:      # noqa: BLE001 - a UI mostra o motivo
+            return {'ok': False, 'error': f'falha ao ler os tipos de sessão: {exc}'}
+
     def results_status(self) -> dict:
         from . import task_results
 

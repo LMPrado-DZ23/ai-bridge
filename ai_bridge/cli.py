@@ -614,6 +614,13 @@ def build_parser() -> argparse.ArgumentParser:
     gate_check.add_argument('--json', action='store_true')
     gate_check.set_defaults(func=cmd_gate_check)
 
+    sessions_parser = sub.add_parser('sessions', help='tipos de sessão (R2)')
+    sessions_sub = sessions_parser.add_subparsers(dest='sessions_command', required=True)
+    sessions_kinds = sessions_sub.add_parser('kinds', help='o que cada tipo de sessão é')
+    sessions_kinds.add_argument('--agent', default=None)
+    sessions_kinds.add_argument('--json', action='store_true')
+    sessions_kinds.set_defaults(func=cmd_sessions_kinds)
+
     results_parser = sub.add_parser('results', help='resultados de tarefa (R2, opt-in)')
     results_sub = results_parser.add_subparsers(dest='results_command', required=True)
 
@@ -1257,6 +1264,21 @@ def cmd_plugin_validate(args) -> int:
     _emit(resultado, args.json, linhas)
     return EXIT_OK if resultado['state'] == 'PASS' else (
         EXIT_ERROR if resultado['state'] == 'FAIL' else EXIT_OK)
+
+
+def cmd_sessions_kinds(args) -> int:
+    from . import session_kinds
+
+    if args.agent:
+        payload = session_kinds.for_agent(args.agent)
+        linhas = [f"{payload['agent']}: " + ', '.join(payload['available'])]
+        if not payload['native_resume']:
+            linhas.append('retomada nativa: não — ' + payload['native_reason'])
+        _emit(payload, args.json, linhas)
+        return EXIT_OK
+    payload = session_kinds.kinds()
+    _emit(payload, args.json, session_kinds.describe(payload))
+    return EXIT_OK
 
 def main(argv=None) -> int:
     _force_utf8()

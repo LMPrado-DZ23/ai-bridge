@@ -391,6 +391,18 @@ não duplica orquestração e o host também alcança o MCP embutido. Hooks de `
 tempo e orçamento e nunca falha a sessão do host. Estado: validação pelo host **PASS**;
 execução de um comando dentro de sessão real **não executada**.
 
+## Tipos de sessão (R2)
+
+```powershell
+ai-bridge sessions kinds              # nativa, supervisor, handoff, nova execução
+ai-bridge sessions kinds --agent codex
+```
+
+O produto distingue os quatro caminhos e **nunca** apresenta reconstrução de contexto como
+retomada nativa. Hoje `native_resume` é `false` para todos os agentes: nenhum declara
+retomada oficial verificada neste host. Handoff e nova execução a partir de contexto são
+comprovados; "retomar" a sessão interna do agente não é.
+
 ## Homologação (R5)
 
 ```powershell

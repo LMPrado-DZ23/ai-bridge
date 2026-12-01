@@ -241,7 +241,8 @@ chamado de autenticado ou homologado.
 | Recuperação após reinício | **PASS** | SQLite reaberto; teste relê o conteúdo após nova conexão |
 | Exportação segura | **PASS** | `export` com redação e `sha256`; CLI grava arquivo |
 | Consultável por desktop/CLI/MCP | **PASS** | CLI `results`, cartão na tela Tarefas e 3 ferramentas MCP (list/get/delete) |
-| Retomada de sessão (nativa vs. supervisor vs. handoff) | **NOT_RUN** | depende de suporte oficial por agente; diferenciação documentada, não implementada |
+| Diferenciação dos tipos de sessão | **PASS** | `ai-bridge/session_kinds.py` + `ai-bridge sessions kinds [--agent]`: nativa, supervisor, handoff e nova execução, cada uma com `proven` e a regra de que reconstrução nunca é rotulada como nativa |
+| Retomada **nativa** de sessão | **NOT_RUN** | exige suporte oficial declarado pelo agente e execução comprovada; `for_agent()` responde `native_resume: false` com o motivo |
 
 
 ## R3 — plugin do Claude Code (2026-12-01)

@@ -29,8 +29,9 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
   redação, AES-GCM em repouso, retenção, cota, exclusão individual/lote, exportação e
   CLI, tela (Tarefas → Resultados guardados) e ferramentas MCP
   `bridge_results_list`/`bridge_result_get`/`bridge_result_delete` com escopo
-  `results:read`. Falta só a retomada de sessão, que depende de suporte oficial por
-  agente e está classificada NOT_RUN.
+  `results:read`. A diferenciação dos quatro tipos de sessão existe e é verificável
+  (`ai-bridge sessions kinds`); retomada **nativa** continua NOT_RUN porque depende de
+  suporte oficial declarado pelo agente e execução comprovada.
 - **Aceite:** persistir saída é opt-in por job, com consentimento explícito, retenção
   definida, redação, controle de acesso, exclusão sob pedido, cota e criptografia quando
   o conteúdo exigir; modo sem persistência continua o padrão; retomada de sessão de agente
