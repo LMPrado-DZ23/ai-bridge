@@ -150,3 +150,54 @@ def test_ci_mode_fails_on_documentation_drift(monkeypatch, raiz):
     falhas = {item['id'] for item in payload['items'] if item['state'] == 'FAIL'}
     assert falhas == {'docs_cite_head', 'no_tag_at_head'}
     assert rc.main(['--ci']) in (0, 1)
+
+
+def _wheel(tmp_path, com_modulos=True, com_crypto=True, com_entry=True):
+    import zipfile
+
+    pasta = tmp_path / 'release' / 'packages'
+    pasta.mkdir(parents=True)
+    wheel = pasta / 'dz23aibridge-1.0.0-py3-none-any.whl'
+    with zipfile.ZipFile(wheel, 'w') as pacote:
+        if com_modulos:
+            for modulo in rc.MODULOS_OBRIGATORIOS:
+                pacote.writestr(modulo, '# modulo')
+        meta = 'Metadata-Version: 2.1\nName: dz23aibridge\n'
+        if com_crypto:
+            meta += 'Requires-Dist: cryptography>=42\n'
+        pacote.writestr('dz23aibridge-1.0.0.dist-info/METADATA', meta)
+        if com_entry:
+            pacote.writestr('dz23aibridge-1.0.0.dist-info/entry_points.txt', '[console_scripts]\n')
+    return wheel
+
+
+def test_wheel_contents_ok(tmp_path):
+    _wheel(tmp_path)
+    resultado = rc.wheel_contents(tmp_path)
+    assert resultado['ok'] is True
+    assert resultado['missing_modules'] == []
+    assert resultado['requires_cryptography'] is True
+    assert resultado['entry_points'] is True
+
+
+def test_wheel_contents_flags_missing_module(tmp_path):
+    wheel = _wheel(tmp_path, com_modulos=False)
+    import zipfile
+    with zipfile.ZipFile(wheel, 'a') as pacote:      # só um módulo qualquer
+        pacote.writestr('ai_bridge/proxy_auth.py', '# x')
+    resultado = rc.wheel_contents(tmp_path)
+    assert resultado['ok'] is False
+    assert 'ai_bridge/fs_security.py' in resultado['missing_modules']
+
+
+def test_wheel_contents_flags_missing_dependency(tmp_path):
+    _wheel(tmp_path, com_crypto=False)
+    resultado = rc.wheel_contents(tmp_path)
+    assert resultado['ok'] is False
+    assert resultado['requires_cryptography'] is False
+
+
+def test_wheel_contents_without_wheel(tmp_path):
+    resultado = rc.wheel_contents(tmp_path)
+    assert resultado['ok'] is False
+    assert 'nenhum wheel' in resultado['reason']

@@ -314,6 +314,7 @@ nunca vira PASS. Build dos artefatos: `2009305`.
 | árvore limpa | **PASS** | verificado após o commit |
 | nenhuma tag no HEAD | **PASS** | sem tag apontando para o trabalho |
 | hashes dos artefatos | **PASS** | 4 arquivos conferidos contra `SHA256SUMS.txt` |
+| conteúdo do wheel | **PASS** | 69 arquivos; os 8 módulos do release presentes, `cryptography` nas dependências e `entry_points` gerado |
 | SBOM | **PASS** | 102 componentes |
 | docs citam o build | **PASS** | V4, RC, PARITY e PRODUCT_COMPLETION |
 | CI verde no HEAD | **PASS** | conclusão `success` |

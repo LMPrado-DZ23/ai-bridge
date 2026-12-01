@@ -75,6 +75,50 @@ def artifacts(raiz: Path) -> dict:
     return resumo
 
 
+MODULOS_OBRIGATORIOS = (
+    'ai_bridge/proxy_auth.py',
+    'ai_bridge/fs_security.py',
+    'ai_bridge/task_results.py',
+    'ai_bridge/session_kinds.py',
+    'ai_bridge/homologation.py',
+    'ai_bridge/claude_plugin.py',
+    'ai_bridge/desktop_probe.py',
+    'ai_bridge/agent_capabilities.py',
+)
+
+
+def wheel_contents(raiz: Path) -> dict:
+    """O wheel contém os módulos que o release diz que existem?
+
+    Hash não prova conteúdo: um wheel pode ter hash correto e faltar um módulo (empacotamento,
+    `packages` mal configurado). Aqui se verifica o artefato por dentro.
+    """
+    import zipfile
+
+    pasta = raiz / 'release' / 'packages'
+    wheels = sorted(pasta.glob('*.whl')) if pasta.is_dir() else []
+    if not wheels:
+        return {'ok': False, 'reason': 'nenhum wheel em release/packages'}
+    wheel = wheels[-1]
+    try:
+        with zipfile.ZipFile(wheel) as pacote:
+            nomes = pacote.namelist()
+            metadados = [nome for nome in nomes if nome.endswith('.dist-info/METADATA')]
+            metadata = pacote.read(metadados[0]).decode('utf-8', 'replace') if metadados else ''
+    except (OSError, zipfile.BadZipFile) as exc:
+        return {'ok': False, 'reason': f'wheel ilegível: {exc}'}
+    faltando = [modulo for modulo in MODULOS_OBRIGATORIOS if modulo not in nomes]
+    requeridas = [linha.split(':', 1)[1].strip()
+                  for linha in metadata.splitlines() if linha.startswith('Requires-Dist:')]
+    tem_crypto = any('cryptography' in item for item in requeridas)
+    entry = [nome for nome in nomes if nome.endswith('entry_points.txt')]
+    return {'ok': not faltando and tem_crypto and bool(entry),
+            'wheel': wheel.name, 'files': len(nomes),
+            'missing_modules': faltando,
+            'requires_cryptography': tem_crypto,
+            'entry_points': bool(entry)}
+
+
 def sbom(raiz: Path) -> dict:
     caminho = raiz / 'release' / 'sbom.cdx.json'
     try:
@@ -186,6 +230,7 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
     # Só no modo completo: no CI não existe release/ e nada disso é observável.
     artefatos = artifacts(raiz) if not ci_mode else {'ok': False, 'files': {}}
     documento = sbom(raiz) if not ci_mode else {'ok': False, 'components': 0}
+    conteudo = wheel_contents(raiz) if not ci_mode else {'ok': False, 'reason': 'modo CI'}
     estado_ci = ci_status(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN'}
     pub = publication_state(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN',
                                                                    'reason': ''}
@@ -213,6 +258,13 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
              'detail': f"{len(artefatos['files'])} arquivo(s) conferido(s)"},
             {'id': 'sbom', 'state': 'PASS' if documento.get('ok') else 'FAIL',
              'detail': f"{documento.get('components', 0)} componente(s)"},
+            {'id': 'wheel_contents',
+             'state': 'PASS' if conteudo.get('ok') else 'FAIL',
+             'detail': (f"{conteudo.get('files', 0)} arquivos, módulos e dependências ok"
+                        if conteudo.get('ok') else
+                        f"faltando={conteudo.get('missing_modules')} "
+                        f"crypto={conteudo.get('requires_cryptography')} "
+                        f"motivo={conteudo.get('reason', '')}")},
             {'id': 'ci_green', 'state': estado_ci['state'],
              'detail': estado_ci.get('conclusion') or estado_ci.get('reason', '')},
             {'id': 'not_published', 'state': pub['state'], 'detail': pub['reason']},
