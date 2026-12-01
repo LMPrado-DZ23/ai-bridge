@@ -23,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -54,6 +55,25 @@ EXECUTION_DISABLED_REASON = 'execução desativada nesta versão (descoberta som
 
 
 @dataclass(frozen=True)
+class InstallCommand:
+    """Comando oficial de instalação para UMA plataforma.
+
+    ``argv`` é uma lista fixa (nunca string, nunca shell). Quando o instalador oficial é
+    um script remoto (curl|bash, irm|iex), ``argv`` fica vazio e ``script`` guarda a linha
+    **para copiar**: executar pipe baixado da internet não é algo que o app faça.
+    """
+
+    platform: str
+    url: str = ''
+    argv: tuple[str, ...] = ()
+    script: str = ''
+
+    def to_dict(self) -> dict:
+        return {'platform': self.platform, 'url': self.url,
+                'argv': list(self.argv), 'script': self.script}
+
+
+@dataclass(frozen=True)
 class AgentSpec:
     """Static description of one supported coding-agent CLI."""
 
@@ -69,6 +89,11 @@ class AgentSpec:
     # Caminho resolvido pela varredura: CLIs como o Kimi Code instalam em
     # ~/.kimi-code/bin/kimi.exe, fora do PATH, onde o `which` nunca as acharia.
     path_hint: str = ''
+    # Instalação facilitada: só comandos copiados da documentação oficial, por sistema.
+    install: tuple[InstallCommand, ...] = ()
+    # Login oficial (argv fixo). Interativo sempre: o app abre, não conduz.
+    login: tuple[str, ...] = ()
+    login_note: str = ''
 
     def supports_current_platform(self) -> bool:
         return sys.platform in self.platforms
@@ -136,8 +161,8 @@ SPECS: tuple[AgentSpec, ...] = (
         id='vibe',
         label='Mistral Vibe',
         description='CLI do Mistral para tarefas no terminal, com modo não interativo.',
-        binaries=('vibe',),
-        docs='https://docs.mistral.ai',
+        binaries=('vibe', 'mistral-vibe', 'mistral'),
+        docs='https://docs.mistral.ai/vibe/code/cli',
         capability_flags=('--prompt', '-p'),
     ),
     AgentSpec(
@@ -191,13 +216,6 @@ SPECS: tuple[AgentSpec, ...] = (
         docs='https://github.com/LMPrado-DZ23',
     ),
     AgentSpec(
-        id='mistral',
-        label='Mistral Vibe',
-        description='CLI do Mistral para agentes de código.',
-        binaries=('vibe', 'mistral-vibe', 'mistral'),
-        docs='https://mistral.ai',
-    ),
-    AgentSpec(
         id='kimi',
         label='Kimi CLI',
         description='CLI do Kimi (Moonshot) para trabalho em repositório.',
@@ -225,6 +243,55 @@ SPECS: tuple[AgentSpec, ...] = (
         description='Agente de código open source da Block.',
         binaries=('goose',),
         docs='https://block.github.io/goose/',
+    ),
+    AgentSpec(
+        id='auggie',
+        label='Augment Auggie',
+        description='CLI da Augment Code para trabalhar no repositório pelo terminal.',
+        binaries=('auggie',),
+        docs='https://docs.augmentcode.com/cli/setup-auggie/install-auggie-cli',
+    ),
+    AgentSpec(
+        id='droid',
+        label='Factory Droid',
+        description='Agente de código da Factory para o terminal.',
+        binaries=('droid',),
+        docs='https://docs.factory.ai/droid-cli/quickstart',
+    ),
+    AgentSpec(
+        id='plandex',
+        label='Plandex',
+        description='Agente de planejamento e execução de tarefas longas no terminal.',
+        binaries=('plandex',),
+        docs='https://docs.plandex.ai/install',
+    ),
+    AgentSpec(
+        id='openhands',
+        label='OpenHands',
+        description='CLI do OpenHands para agentes de desenvolvimento no terminal.',
+        binaries=('openhands',),
+        docs='https://docs.openhands.dev/openhands/usage/cli/installation',
+    ),
+    AgentSpec(
+        id='cody',
+        label='Sourcegraph Cody',
+        description='CLI do Cody para consultas e edições assistidas.',
+        binaries=('cody',),
+        docs='https://sourcegraph.com/docs/cody/clients/install-cli',
+    ),
+    AgentSpec(
+        id='qodo',
+        label='Qodo',
+        description='Agentic Toolbox do Qodo para revisão e testes.',
+        binaries=('qodo',),
+        docs='https://www.qodo.ai/products/agentic-toolbox/',
+    ),
+    AgentSpec(
+        id='devin',
+        label='Devin CLI',
+        description='Devin local no terminal, com transferência para a nuvem.',
+        binaries=('devin',),
+        docs='https://cognition.com/blog/devin-for-terminal',
     ),
 )
 
@@ -489,7 +556,11 @@ def _probe_version(executable: str, args: tuple[str, ...],
     return {'status': 'ok', 'version': version, 'detail': ''}
 
 
-def _blank_entry(spec: AgentSpec) -> dict:
+def what_platform() -> str:
+    return sys.platform
+
+
+def _blank_entry(spec: AgentSpec, which=shutil.which) -> dict:
     return {
         'id': spec.id,
         'label': spec.label,
@@ -604,6 +675,75 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version,
     return entry
 
 
+
+def spec_for(agent_id: str) -> AgentSpec | None:
+    return next((spec for spec in SPECS if spec.id == agent_id), None)
+
+
+def install_plan(agent_id: str, platform: str | None = None,
+                 which=shutil.which) -> dict:
+    """Comando oficial de instalação para a plataforma atual — sem executar nada.
+
+    Regras que a UI depende:
+
+    * sem página oficial, o campo fica vazio (`kind='none'`) e a ficha mostra
+      "sem comando oficial" — nada é inventado;
+    * script remoto (`curl … | bash`, `irm … | iex`) vira `kind='remote_script'` com o
+      texto para **copiar**; nunca é executado por nós;
+    * só é executável (`available=True`) quando o argv é fixo e o programa existe no PATH.
+    """
+    plataforma = platform or sys.platform
+    spec = spec_for(agent_id)
+    if spec is None:
+        return {'ok': False, 'id': agent_id, 'kind': 'unknown', 'available': False,
+                'argv': [], 'script': '', 'url': '',
+                'error': f'agente desconhecido: {agent_id}'}
+    comando = next((item for item in spec.install if item.platform == plataforma), None)
+    if comando is None:
+        return {'ok': True, 'id': agent_id, 'kind': 'none', 'available': False,
+                'platform': plataforma, 'url': spec.docs or '', 'argv': [], 'script': '',
+                'reason': 'sem comando oficial para ' + plataforma}
+    if comando.script and not comando.argv:
+        return {'ok': True, 'id': agent_id, 'kind': 'remote_script', 'available': False,
+                'platform': plataforma, 'url': comando.url or spec.docs,
+                'script': comando.script, 'argv': [],
+                'reason': 'instalador oficial é script remoto: copie e execute no seu terminal'}
+    seguro, motivo = _argv_is_safe(comando.argv)
+    if not seguro:
+        return {'ok': True, 'id': agent_id, 'kind': 'refused', 'available': False,
+                'platform': plataforma, 'url': comando.url or spec.docs,
+                'argv': list(comando.argv), 'reason': motivo}
+    presente = which(comando.argv[0])
+    return {'ok': True, 'id': agent_id, 'kind': 'executable',
+            'available': bool(presente), 'platform': plataforma,
+            'url': comando.url or spec.docs, 'argv': list(comando.argv),
+            'requires': comando.argv[0], 'requires_found': bool(presente),
+            'reason': '' if presente else f'{comando.argv[0]} não está no PATH'}
+
+
+def login_plan(agent_id: str, which=shutil.which) -> dict:
+    """Comando oficial de login. Interativo: abrimos a CLI, não conduzimos o login."""
+    spec = spec_for(agent_id)
+    if spec is None:
+        return {'ok': False, 'id': agent_id, 'kind': 'unknown', 'available': False,
+                'argv': [], 'script': '', 'url': '',
+                'error': f'agente desconhecido: {agent_id}'}
+    if not spec.login:
+        return {'ok': True, 'id': agent_id, 'kind': 'none', 'available': False,
+                'argv': [], 'note': spec.login_note or 'esta CLI não tem login próprio',
+                'url': spec.docs or ''}
+    seguro, motivo = _argv_is_safe(spec.login)
+    if not seguro:
+        return {'ok': True, 'id': agent_id, 'kind': 'refused', 'available': False,
+                'argv': list(spec.login), 'note': motivo}
+    presente = which(spec.login[0])
+    return {'ok': True, 'id': agent_id, 'kind': 'interactive',
+            'available': bool(presente), 'argv': list(spec.login),
+            'note': spec.login_note, 'url': spec.docs or '',
+            'requires': spec.login[0], 'requires_found': bool(presente),
+            'reason': '' if presente else f'{spec.login[0]} não está no PATH'}
+
+
 def discover(*, force: bool = False, which=shutil.which,
              probe=_probe_version) -> dict:
     """Return the discovery payload. Never raises for a single broken CLI."""
@@ -715,3 +855,273 @@ def probe_capabilities(agent_id: str, *, force: bool = True,
     with _LOCK:
         _CAPABILITIES[agent_id] = {'at': time.time(), 'payload': payload}
     return payload
+
+# ── Instalação e login oficiais ──────────────────────────────────────────────
+# Cada comando abaixo foi copiado da documentação oficial (URL em `docs`) em
+# 2026-12-01. Regra: sem página oficial, o campo fica VAZIO e a ficha mostra
+# "sem comando oficial" — nada de `npm i -g`, `irm`, `curl` ou `brew` inventado.
+#
+# `install` aceita por chave a plataforma; quando o instalador oficial é script remoto
+# (`curl … | bash`, `irm … | iex`) guardamos o texto em `script` e NÃO executamos o pipe.
+OFICIAL: dict[str, dict] = {
+    'codex': {
+        'docs': 'https://learn.chatgpt.com/docs/codex/cli',
+        'install': {
+            'win32': ('npm install -g @openai/codex',),
+            'darwin': ('npm install -g @openai/codex',),
+            'linux': ('npm install -g @openai/codex',),
+        },
+        'login': ('codex', 'login'),
+    },
+    'claude': {
+        'docs': 'https://code.claude.com/docs/en/setup',
+        'install': {
+            'win32': ('npm install -g @anthropic-ai/claude-code',),
+            'darwin': ('npm install -g @anthropic-ai/claude-code',),
+            'linux': ('npm install -g @anthropic-ai/claude-code',),
+        },
+        'login': ('claude', 'auth', 'login'),
+    },
+    'cursor': {
+        'docs': 'https://cursor.com/docs/cli',
+        # macOS/Linux: instalador oficial via curl|bash → só para copiar.
+        'install': {
+            'darwin': ('curl https://cursor.com/install -fsSL | bash',),
+            'linux': ('curl https://cursor.com/install -fsSL | bash',),
+        },
+        'login': ('cursor-agent', 'login'),
+    },
+    'copilot': {
+        'docs': 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
+        'install': {
+            'win32': ('npm install -g @github/copilot',),
+            'darwin': ('npm install -g @github/copilot',),
+            'linux': ('npm install -g @github/copilot',),
+        },
+        'login': ('gh', 'auth', 'login'),
+        'login_note': 'O Copilot CLI usa a sessão do GitHub: autentique com `gh auth login`.',
+    },
+    'gemini': {
+        'docs': 'https://geminicli.com/docs/get-started/authentication/',
+        'install': {
+            'win32': ('npm install -g @google/gemini-cli',),
+            'darwin': ('npm install -g @google/gemini-cli',),
+            'linux': ('npm install -g @google/gemini-cli',),
+        },
+        'login': ('gemini',),
+        'login_note': 'O login Google acontece no primeiro uso da CLI, no navegador.',
+    },
+    'opencode': {
+        'docs': 'https://opencode.ai/docs',
+        'install': {
+            'win32': ('npm install -g @opencode/cli',),
+            'darwin': ('curl -fsSL https://opencode.ai/install | bash',),
+            'linux': ('curl -fsSL https://opencode.ai/install | bash',),
+        },
+        'login': ('opencode', 'auth', 'login'),
+    },
+    'aider': {
+        'docs': 'https://aider.chat/docs/install.html',
+        'install': {
+            'win32': ('python', '-m', 'pip', 'install', 'aider-install'),
+            'darwin': ('python3', '-m', 'pip', 'install', 'aider-install'),
+            'linux': ('python3', '-m', 'pip', 'install', 'aider-install'),
+        },
+        # Aider autentica por variável de ambiente/chave de provedor: não há login próprio.
+    },
+    'vibe': {
+        'docs': 'https://docs.mistral.ai/vibe/code/cli',
+        'install': {
+            'darwin': ('curl -LsSf https://mistral.ai/vibe/install.sh | bash',),
+            'linux': ('curl -LsSf https://mistral.ai/vibe/install.sh | bash',),
+        },
+        'login': ('vibe',),
+        'login_note': 'O Vibe abre o fluxo de acesso no primeiro uso.',
+    },
+    'amp': {
+        'docs': 'https://ampcode.com/docs/markdown/cli',
+        'install': {
+            'darwin': ('curl -fsSL https://ampcode.com/install.sh | bash',),
+            'linux': ('curl -fsSL https://ampcode.com/install.sh | bash',),
+        },
+        'login': ('amp', 'login'),
+    },
+    'cline': {
+        'docs': 'https://docs.cline.bot/cline-cli/installation',
+        'install': {
+            'win32': ('npm', 'install', '-g', 'cline'),
+            'darwin': ('npm', 'install', '-g', 'cline'),
+            'linux': ('npm', 'install', '-g', 'cline'),
+        },
+        'login': ('cline', 'auth'),
+    },
+    'continue': {
+        'docs': 'https://docs.continue.dev/guides/cli',
+        'install': {
+            'win32': ('npm', 'install', '-g', '@continuedev/cli'),
+            'darwin': ('npm', 'install', '-g', '@continuedev/cli'),
+            'linux': ('npm', 'install', '-g', '@continuedev/cli'),
+        },
+        'login': ('cn', 'login'),
+    },
+    'qwen': {
+        'docs': 'https://qwenlm.github.io/qwen-code-docs/en/users/quickstart/',
+        'install': {
+            'win32': ('npm', 'install', '-g', '@qwen-code/qwen-code@latest'),
+            'darwin': ('npm', 'install', '-g', '@qwen-code/qwen-code@latest'),
+            'linux': ('npm', 'install', '-g', '@qwen-code/qwen-code@latest'),
+        },
+        'login': ('qwen',),
+        'login_note': 'O Qwen Code autentica no primeiro uso (OAuth ou chave).',
+    },
+    'kimi': {
+        'docs': 'https://www.kimi.ai/academy/kimi-code-cheat-sheet',
+        'install': {
+            'win32': ('irm https://code.kimi.com/kimi-code/install.ps1 | iex',),
+            'darwin': ('curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash',),
+            'linux': ('curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash',),
+        },
+        'login': ('kimi',),
+        'login_note': 'O Kimi Code autentica no primeiro uso.',
+    },
+    'grok': {
+        'docs': 'https://docs.x.ai/build/overview',
+        'install': {
+            'win32': ('irm https://x.ai/cli/install.ps1 | iex',),
+            'darwin': ('curl -fsSL https://x.ai/cli/install.sh | bash',),
+            'linux': ('curl -fsSL https://x.ai/cli/install.sh | bash',),
+        },
+    },
+    'crush': {
+        'docs': 'https://github.com/charmbracelet/crush',
+        'install': {
+            'win32': ('winget', 'install', 'charmbracelet.crush'),
+        },
+    },
+    'goose': {
+        'docs': 'https://goose-docs.ai/docs/getting-started/installation',
+        'install': {
+            'darwin': ('brew', 'install', 'block-goose-cli'),
+            'linux': ('brew', 'install', 'block-goose-cli'),
+        },
+    },
+    # ── Novas CLIs com documentação oficial de instalação ───────────────────
+    'auggie': {
+        'docs': 'https://docs.augmentcode.com/cli/setup-auggie/install-auggie-cli',
+        'install': {
+            'win32': ('npm', 'install', '-g', '@augmentcode/auggie'),
+            'darwin': ('npm', 'install', '-g', '@augmentcode/auggie'),
+            'linux': ('npm', 'install', '-g', '@augmentcode/auggie'),
+        },
+    },
+    'droid': {
+        'docs': 'https://docs.factory.ai/droid-cli/quickstart',
+        'install': {
+            'win32': ('irm https://app.factory.ai/cli/windows | iex',),
+            'darwin': ('curl -fsSL https://app.factory.ai/cli | sh',),
+            'linux': ('curl -fsSL https://app.factory.ai/cli | sh',),
+        },
+    },
+    'plandex': {
+        'docs': 'https://docs.plandex.ai/install',
+        'install': {
+            'darwin': ('curl -sL https://plandex.ai/install.sh | bash',),
+            'linux': ('curl -sL https://plandex.ai/install.sh | bash',),
+        },
+    },
+    'openhands': {
+        'docs': 'https://docs.openhands.dev/openhands/usage/cli/installation',
+        'install': {
+            'win32': ('python', '-m', 'pip', 'install', 'openhands-ai'),
+            'darwin': ('python3', '-m', 'pip', 'install', 'openhands-ai'),
+            'linux': ('python3', '-m', 'pip', 'install', 'openhands-ai'),
+        },
+    },
+    'cody': {
+        'docs': 'https://sourcegraph.com/docs/cody/clients/install-cli',
+        'install': {
+            'win32': ('npm', 'install', '-g', '@sourcegraph/cody'),
+            'darwin': ('npm', 'install', '-g', '@sourcegraph/cody'),
+            'linux': ('npm', 'install', '-g', '@sourcegraph/cody'),
+        },
+    },
+    'qodo': {
+        'docs': 'https://www.qodo.ai/products/agentic-toolbox/',
+        'install': {
+            'win32': ('powershell', '-ExecutionPolicy', 'Bypass', '-Command',
+                      'irm https://get.qodo.ai/install.ps1 | iex'),
+            'darwin': ('curl -fsSL https://get.qodo.ai | sh',),
+            'linux': ('curl -fsSL https://get.qodo.ai | sh',),
+        },
+        'login': ('qodo', 'login'),
+    },
+    'devin': {
+        'docs': 'https://cognition.com/blog/devin-for-terminal',
+        'install': {
+            'darwin': ('curl -fsSL https://cli.devin.ai/install.sh | bash',),
+            'linux': ('curl -fsSL https://cli.devin.ai/install.sh | bash',),
+        },
+    },
+}
+
+# Comandos que são, na prática, um script remoto: mostrados para copiar, nunca executados.
+_REMOTE_MARKERS = ('|', 'irm ', 'iex', 'curl ', 'wget ')
+
+# Argv com qualquer destes tokens não pode ser executado por nós.
+_FORBIDDEN_TOKENS = ('|', '&', ';', '>', '<', '`', '$(', '||', '&&')
+_SHELLS = {'sh', 'bash', 'zsh', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe',
+           'pwsh', 'pwsh.exe'}
+
+
+def _is_remote_script(tokens: tuple[str, ...]) -> bool:
+    texto = ' '.join(tokens).strip().lower()
+    return any(marcador.strip() in texto for marcador in _REMOTE_MARKERS)
+
+
+def _argv_is_safe(argv) -> tuple[bool, str]:
+    """Rejeita shell, pipe e qualquer token com metacaractere."""
+    if not isinstance(argv, (tuple, list)) or not argv:
+        return False, 'sem argumentos'
+    for token in argv:
+        if not isinstance(token, str) or not token.strip():
+            return False, 'argumento inválido'
+        if any(proibido in token for proibido in _FORBIDDEN_TOKENS):
+            return False, f'argumento com metacaractere de shell: {token!r}'
+    executavel = argv[0].strip().lower()
+    if executavel in _SHELLS:
+        return False, 'comando passa por shell'
+    return True, ''
+
+
+def _install_from_tokens(plataforma: str, tokens: tuple[str, ...]) -> InstallCommand:
+    """Classifica o comando oficial: argv fixo quando é executável, script quando é pipe."""
+    if _is_remote_script(tokens):
+        return InstallCommand(platform=plataforma, script=' '.join(tokens))
+    # A tabela aceita tanto a linha inteira quanto os tokens já separados.
+    try:
+        tokens = tuple(shlex.split(' '.join(tokens)))
+    except ValueError:
+        return InstallCommand(platform=plataforma, script=' '.join(tokens))
+    seguro, motivo = _argv_is_safe(tokens)
+    if not seguro:
+        # Guarda como script copiável: nunca executável, e sem inventar alternativa.
+        return InstallCommand(platform=plataforma, script=' '.join(tokens))
+    return InstallCommand(platform=plataforma, argv=tuple(tokens))
+
+
+def _with_official(spec: AgentSpec) -> AgentSpec:
+    """Anexa instalação/login oficiais ao spec, sem duplicar dados."""
+    dados = OFICIAL.get(spec.id)
+    if not dados:
+        return spec
+    por_plataforma = []
+    for plataforma, tokens in (dados.get('install') or {}).items():
+        comando = _install_from_tokens(plataforma, tuple(tokens))
+        por_plataforma.append(replace(comando, url=dados.get('docs', spec.docs)))
+    login = tuple(dados.get('login') or ())
+    return replace(spec, install=tuple(por_plataforma), login=login,
+                   login_note=dados.get('login_note', ''),
+                   docs=dados.get('docs', spec.docs))
+
+
+SPECS: tuple[AgentSpec, ...] = tuple(_with_official(spec) for spec in SPECS)

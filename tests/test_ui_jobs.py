@@ -355,11 +355,17 @@ def test_providers_screen_shows_diagnostics():
     assert 'ab-provider-item__diag' in JS
 
 
-def test_agents_screen_lists_only_installed_ones():
-    """A tela mostra o que existe na máquina; não uma lista fixa com ausentes."""
+def test_agents_screen_lists_installed_first_and_keeps_absent_ones_for_install():
+    """Instalados primeiro; a ficha da CLI ausente continua visível porque é nela que
+    aparece o comando oficial de instalar (mudança de 2026-12-01).
+
+    O que a tela NÃO pode fazer continua proibido: inventar lista fixa com ausentes
+    fingindo presença, ou esconder o estado real de cada uma.
+    """
     assert 'agent.installed' in JS
-    assert 'não estão instaladas nesta máquina' in JS
-    assert 'Verificados' in JS
+    assert 'agentInstallBlock(agent)' in JS
+    assert 'Sem instalar' in JS          # contagem honesta de quem não está no PATH
+    assert "filter(agent => agent.installed)" in JS   # instalados vêm primeiro
 
 
 def test_home_lists_only_installed_destinations():

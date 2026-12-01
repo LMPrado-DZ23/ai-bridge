@@ -620,6 +620,58 @@ async function applyExecutionPolicy() {
   return policy;
 }
 
+// Instalação facilitada: mostra o comando oficial e só executa após confirmação.
+// O texto vem do catálogo (não do usuário) e passa por escHtml antes do innerHTML.
+function agentInstallBlock(agent) {
+  const info = agent.install || {};
+  const id = escHtml(agent.id);
+  const url = info.url ? `<a class="ab-link" href="${escHtml(info.url)}" target="_blank" rel="noopener">documentação</a>` : '';
+  if (info.kind === 'none' || !info.kind) {
+    return `<div class="ab-agent-install" data-install-box="${id}">
+      <span class="ab-hint">sem comando oficial${url ? ' · ' + url : ''}</span>
+    </div>`;
+  }
+  if (info.kind === 'remote_script') {
+    return `<div class="ab-agent-install" data-install-box="${id}">
+      <code class="ab-code">${escHtml(info.script || '')}</code>
+      <span class="ab-hint">script remoto: copie e rode no seu terminal${url ? ' · ' + url : ''}</span>
+      <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
+              data-copy="${id}">Copiar comando</button>
+    </div>`;
+  }
+  if (info.kind !== 'executable') {
+    return `<div class="ab-agent-install" data-install-box="${id}">
+      <span class="ab-hint">${escHtml(info.reason || 'comando não executável')}${url ? ' · ' + url : ''}</span>
+    </div>`;
+  }
+  const linha = (info.argv || []).join(' ');
+  const pode = !!info.available;
+  return `<div class="ab-agent-install" data-install-box="${id}">
+    <code class="ab-code">${escHtml(linha)}</code>
+    ${pode ? `<button class="ab-btn ab-btn--sm" type="button" data-install="${id}">Instalar</button>`
+           : `<span class="ab-hint">${escHtml(info.reason || 'programa do instalador ausente')}</span>`}
+    ${url ? `<span class="ab-hint">${url}</span>` : ''}
+  </div>`;
+}
+
+function agentLoginBlock(agent) {
+  const info = agent.login || {};
+  const id = escHtml(agent.id);
+  const nota = info.note ? `<span class="ab-hint">${escHtml(info.note)}</span>` : '';
+  if (info.kind === 'none' || !info.kind) {
+    return `<div class="ab-agent-login" data-login-box="${id}">${nota
+      || '<span class="ab-hint">esta CLI não tem login próprio</span>'}</div>`;
+  }
+  const linha = (info.argv || []).join(' ');
+  return `<div class="ab-agent-login" data-login-box="${id}">
+    <code class="ab-code">${escHtml(linha)}</code>
+    ${info.available
+      ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-login="${id}">Entrar</button>`
+      : `<span class="ab-hint">${escHtml(info.reason || 'CLI ausente no PATH')}</span>`}
+    ${nota}
+  </div>`;
+}
+
 async function renderAgents(force = false) {
   const list = document.getElementById('agents-list');
   const summary = document.getElementById('agents-summary');
@@ -651,21 +703,23 @@ async function renderAgents(force = false) {
 
   const all = res.agents || [];
   const counts = res.counts || {};
-  // A tela mostra o que EXISTE na máquina. A lista curada serve para reconhecer e
-  // nomear; agente não instalado não vira linha.
-  const agents = all.filter(agent => agent.installed);
-  const missing = all.length - agents.length;
+  // Instalados primeiro; as fichas conhecidas e ausentes continuam visíveis porque é
+  // nelas que aparece o comando oficial de instalar.
+  const agents = all.filter(agent => agent.installed)
+    .concat(all.filter(agent => !agent.installed));
+  const instalados = all.filter(agent => agent.installed).length;
+  const ausentes = all.length - instalados;
   if (summary) {
     summary.innerHTML = [
-      ['Encontrados', counts.discovered || agents.length],
-      ['Executáveis', counts.executable || 0],
-      ['Verificados', all.length],
+      ['Encontrados', counts.discovered || instalados],
+      ['Conhecidos', all.length],
+      ['Sem instalar', ausentes],
     ].map(([label, value]) => `<div class="ab-stat"><span>${escHtml(String(value))}</span> <small>${escHtml(label)}</small></div>`).join('');
   }
   const notFound = document.getElementById('agents-not-found');
   if (notFound) {
-    notFound.textContent = missing
-      ? `${missing} CLI(s) conhecidas não estão instaladas nesta máquina e ficam fora da lista.`
+    notFound.textContent = ausentes
+      ? `${ausentes} CLI(s) conhecidas não estão no PATH. Use "Instalar" para ver o comando oficial.`
       : '';
   }
 
@@ -706,15 +760,108 @@ async function renderAgents(force = false) {
         <div class="ab-provider-item__sub" title="${escHtml(agent.path || '')}">${escHtml(agent.path || agent.reason || '')}</div>
         <div class="${noteClass}">${note}</div>
         <div class="ab-agent-claims">${escHtml(agentClaims(agent))}</div>
+        ${agentInstallBlock(agent)}
+        ${agentLoginBlock(agent)}
         <div class="ab-agent-caps" data-caps="${escHtml(agent.id)}" aria-live="polite"></div>
       </div>
       <div class="ab-provider-item__actions">
         <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
-                data-probe="${escHtml(agent.id)}">Verificar</button>
+                data-verify="${escHtml(agent.id)}">Verificar</button>
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button"
+                data-probe="${escHtml(agent.id)}">Capacidades</button>
         <span class="ab-hint">${escHtml(policyHint)}</span>
       </div>
     </div>`;
   }).join('');
+
+  // Verificar = descobrir de novo (o código 0 do instalador não instala nada).
+  list.querySelectorAll('[data-verify]').forEach(btn => {
+    btn.addEventListener('click', () => renderAgents(true));
+  });
+
+  // Copiar o script oficial: o app nunca executa pipe baixado da internet.
+  list.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.copy;
+      const repositorio = agents.find(a => a.id === id) || {};
+      const texto = ((repositorio.install || {}).script) || '';
+      try {
+        await navigator.clipboard.writeText(texto);
+        btn.textContent = 'Copiado';
+      } catch (erro) {
+        btn.textContent = 'Selecione e copie';
+      }
+    });
+  });
+
+  // Instalar: dois passos — o primeiro só confirma, o segundo executa.
+  list.querySelectorAll('[data-install]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.install;
+      const box = list.querySelector(`[data-install-box="${id}"]`);
+      if (btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.textContent = 'Confirmar instalação';
+        btn.classList.add('ab-btn--warn');
+        if (box) {
+          const aviso = document.createElement('span');
+          aviso.className = 'ab-hint ab-hint--warn';
+          aviso.textContent = ' Vai rodar o comando oficial acima.';
+          box.appendChild(aviso);
+        }
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Instalando…';
+      const res2 = await api('run_agent_install', id, true);
+      btn.disabled = false;
+      btn.dataset.armed = '';
+      btn.classList.remove('ab-btn--warn');
+      if (!res2 || res2.ok !== true) {
+        btn.textContent = 'Instalar';
+        if (box) {
+          const falha = document.createElement('span');
+          falha.className = 'ab-hint ab-hint--warn';
+          falha.textContent = ' ' + ((res2 && res2.error) || 'instalador falhou');
+          box.appendChild(falha);
+        }
+        return;
+      }
+      // Instalador terminou NÃO significa instalado: quem decide é a descoberta.
+      btn.textContent = 'Verificar instalação';
+      btn.dataset.armed = '';
+      btn.removeAttribute('data-install');
+      btn.setAttribute('data-verify', id);
+      btn.addEventListener('click', () => renderAgents(true), { once: true });
+    });
+  });
+
+  // Entrar: abre a CLI de login em terminal próprio; nada é capturado aqui.
+  list.querySelectorAll('[data-login]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.login;
+      const box = list.querySelector(`[data-login-box="${id}"]`);
+      if (btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.textContent = 'Confirmar login';
+        btn.classList.add('ab-btn--warn');
+        return;
+      }
+      btn.disabled = true;
+      const res2 = await api('open_agent_login', id, true);
+      btn.disabled = false;
+      btn.dataset.armed = '';
+      btn.classList.remove('ab-btn--warn');
+      btn.textContent = 'Entrar';
+      if (box) {
+        const aviso = document.createElement('span');
+        aviso.className = 'ab-hint';
+        aviso.textContent = (res2 && res2.ok) ? ' Janela de login aberta.'
+          : ' ' + ((res2 && res2.error) || 'não foi possível abrir o login');
+        box.appendChild(aviso);
+      }
+    });
+  });
 
   list.querySelectorAll('[data-probe]').forEach(btn => {
     btn.addEventListener('click', async () => {

@@ -2,6 +2,9 @@
 pywebview JS bridge — all public methods are callable from the frontend.
 """
 import os
+import shutil
+import subprocess
+import sys
 import threading
 from pathlib import Path
 import webbrowser
@@ -19,6 +22,8 @@ from . import oauth
 from . import oauth_login
 from . import eventlog
 
+# Instalação facilitada: o instalador oficial pode demorar (npm/pip).
+INSTALL_TIMEOUT_SECONDS = 600.0
 AUTOSTART_NAME = 'AI Bridge'
 AUTOSTART_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
 
@@ -1667,6 +1672,108 @@ class Bridge:
         return {'ok': True, 'catalog': CATALOG}
 
     # ── Agentes (descoberta read-only) ───────────────────────────────────────
+
+
+    # ── Instalação facilitada das CLIs (R6/R4) ─────────────────────────────
+    # Só comando, URL e estado. Nada de segredo, nada de execução implícita.
+
+    def agent_install_command(self, agent_id: str) -> dict:
+        """Comando oficial de instalação da plataforma atual (para exibir/copiar)."""
+        from . import agent_registry
+
+        try:
+            return agent_registry.install_plan(agent_id)
+        except Exception as exc:      # noqa: BLE001 - a UI precisa mostrar o motivo
+            return {'ok': False, 'id': agent_id, 'error': f'falha ao montar o comando: {exc}'}
+
+    def agent_login_command(self, agent_id: str) -> dict:
+        """Comando oficial de login (interativo). O app abre a CLI, não conduz."""
+        from . import agent_registry
+
+        try:
+            return agent_registry.login_plan(agent_id)
+        except Exception as exc:      # noqa: BLE001
+            return {'ok': False, 'id': agent_id, 'error': f'falha ao montar o login: {exc}'}
+
+    def run_agent_install(self, agent_id: str, confirm: bool = False) -> dict:
+        """Roda o instalador oficial com argv fixo, `shell=False`, sem elevação.
+
+        Nunca marca nada como instalado: quem decide é a descoberta seguinte, que procura
+        o binário de novo. Código 0 do instalador não é prova de instalação.
+        """
+        from . import agent_registry
+
+        if not confirm:
+            return {'ok': False, 'id': agent_id, 'error': 'confirmação explícita necessária',
+                    'executed': False}
+        plano = agent_registry.install_plan(agent_id)
+        if plano.get('kind') != 'executable':
+            return {'ok': False, 'id': agent_id, 'executed': False,
+                    'error': 'este comando não é executável pelo app: '
+                             + (plano.get('reason') or plano.get('kind') or 'sem comando'),
+                    'kind': plano.get('kind'), 'script': plano.get('script', '')}
+        if not plano.get('available'):
+            return {'ok': False, 'id': agent_id, 'executed': False,
+                    'error': plano.get('reason') or 'programa do instalador ausente',
+                    'argv': plano.get('argv')}
+        argv = list(plano['argv'])
+        try:
+            proc = subprocess.run(argv, capture_output=True, text=True, shell=False,
+                                  timeout=INSTALL_TIMEOUT_SECONDS, encoding='utf-8',
+                                  errors='replace')
+        except subprocess.TimeoutExpired:
+            return {'ok': False, 'id': agent_id, 'executed': True, 'exit_code': None,
+                    'error': f'instalador excedeu {INSTALL_TIMEOUT_SECONDS}s',
+                    'installed': False}
+        except OSError as exc:
+            return {'ok': False, 'id': agent_id, 'executed': True, 'exit_code': None,
+                    'error': f'falha ao iniciar o instalador: {exc}', 'installed': False}
+        saida = ((proc.stdout or '') + (proc.stderr or '')).strip()
+        return {'ok': proc.returncode == 0, 'id': agent_id, 'executed': True,
+                'exit_code': proc.returncode, 'output_tail': saida[-800:],
+                # Instalar não instala: o binário pode ter ido para outro PATH.
+                'installed': False,
+                'next': 'clique em Verificar para procurar o binário de novo'}
+
+    def open_agent_login(self, agent_id: str, confirm: bool = False) -> dict:
+        """Abre a CLI de login em um terminal próprio e devolve o controle.
+
+        Interativo por definição: não lemos stdout, não capturamos senha, não gravamos
+        sessão. O login fica com a pessoa e com a CLI.
+        """
+        from . import agent_registry
+
+        if not confirm:
+            return {'ok': False, 'id': agent_id, 'error': 'confirmação explícita necessária',
+                    'opened': False}
+        plano = agent_registry.login_plan(agent_id)
+        if plano.get('kind') != 'interactive':
+            return {'ok': False, 'id': agent_id, 'opened': False,
+                    'error': plano.get('note') or plano.get('reason') or 'sem login oficial',
+                    'argv': []}
+        if not plano.get('available'):
+            return {'ok': False, 'id': agent_id, 'opened': False,
+                    'error': plano.get('reason') or 'CLI ausente no PATH'}
+        argv = list(plano['argv'])
+        try:
+            if sys.platform == 'win32':
+                flags = getattr(subprocess, 'CREATE_NEW_CONSOLE', 0)
+                subprocess.Popen(argv, shell=False, creationflags=flags,
+                                 close_fds=True)
+            else:
+                terminal = next((nome for nome in ('x-terminal-emulator', 'gnome-terminal',
+                                                   'konsole', 'xterm')
+                                 if shutil.which(nome)), '')
+                if not terminal:
+                    return {'ok': False, 'id': agent_id, 'opened': False,
+                            'error': 'nenhum terminal disponível; rode no seu shell',
+                            'argv': argv}
+                subprocess.Popen([terminal, '-e', *argv], shell=False, close_fds=True)
+        except OSError as exc:
+            return {'ok': False, 'id': agent_id, 'opened': False,
+                    'error': f'falha ao abrir o terminal: {exc}', 'argv': argv}
+        return {'ok': True, 'id': agent_id, 'opened': True, 'argv': argv,
+                'note': 'conclua o login na janela aberta; nada é capturado aqui'}
 
     def get_agents(self, force: bool = False) -> dict:
         """Descobre CLIs de agentes instaladas. Nunca executa uma tarefa.

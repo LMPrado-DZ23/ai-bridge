@@ -245,3 +245,54 @@ descoberta automática chamar de "agente" o que é runtime ou editor:
 
 Estado: 19 specs curadas, **10 encontradas** nesta máquina, 0 automáticas — todo
 binário detectado já tinha spec. O mecanismo automático fica para o que vier depois.
+
+
+## Instalação facilitada (2026-12-01)
+
+A tela de Agentes passou a mostrar, por CLI, o **comando oficial de instalar** e o
+**comando oficial de login**, com um botão de verificar que roda a descoberta de novo.
+
+Regras que o produto cumpre:
+
+* comando copiado da documentação oficial, com a URL na ficha; **sem página oficial o campo
+  fica vazio** e a ficha mostra "sem comando oficial" (qoder, windsurf, rea-agents hoje);
+* o app nunca inventa `npm i -g`, `irm`, `curl` ou `brew`;
+* instalador que é **script remoto** (`curl … | bash`, `irm … | iex`) aparece para copiar e
+  **não** é executado;
+* instalar roda com lista de argumentos fixa, `shell=False`, sem elevação e só depois de
+  confirmação explícita em dois passos;
+* **código 0 do instalador não marca a CLI como instalada**: quem decide é a descoberta, que
+  procura o binário de novo (remover o binário do PATH devolve a ficha para "não instalado");
+* `mistral` e `vibe` viraram **um registro** (o binário é o mesmo; havia duas fichas);
+* login é interativo: o app abre a CLI em terminal próprio e não lê stdout, não captura
+  senha e não grava sessão;
+* instalar e entrar **não** ligam a política de execução e não chamam `submit_agent_run`.
+
+Estado por CLI (comando oficial verificado em 2026-12-01):
+
+| CLI | Instalar | Login |
+|---|---|---|
+| codex | `npm install -g @openai/codex` | `codex login` |
+| claude | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
+| cursor | script oficial (macOS/Linux) | `cursor-agent login` |
+| copilot | `npm install -g @github/copilot` | `gh auth login` (depende do gh) |
+| gemini | `npm install -g @google/gemini-cli` | primeiro uso (OAuth no navegador) |
+| opencode | `npm install -g @opencode/cli` / script | `opencode auth login` |
+| aider | `python -m pip install aider-install` | — (autentica por chave) |
+| vibe | script oficial (macOS/Linux) | primeiro uso |
+| amp | script oficial (macOS/Linux) | `amp login` |
+| cline | `npm install -g cline` | `cline auth` |
+| continue | `npm install -g @continuedev/cli` | `cn login` |
+| qwen | `npm install -g @qwen-code/qwen-code@latest` | primeiro uso |
+| kimi | script oficial (PowerShell/shell) | primeiro uso |
+| grok | script oficial (PowerShell/shell) | — |
+| crush | `winget install charmbracelet.crush` (Windows) | — |
+| goose | `brew install block-goose-cli` (macOS/Linux) | — |
+| auggie | `npm install -g @augmentcode/auggie` | — |
+| droid | script oficial (PowerShell/shell) | — |
+| plandex | script oficial (macOS/Linux) | — |
+| openhands | `pip install openhands-ai` | — |
+| cody | `npm install -g @sourcegraph/cody` | — |
+| qodo | script oficial (PowerShell/shell) | `qodo login` |
+| devin | script oficial (macOS/Linux) | — |
+| qoder · windsurf · rea-agents | **sem comando oficial** (nenhuma doc de instalação por CLI localizada) | — |
