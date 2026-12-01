@@ -396,3 +396,13 @@ def test_boot_does_not_yank_the_user_back_to_home():
     assert '_bootInFlight' in JS
     assert '_navDuringBoot' in JS
     assert 'if (!_navDuringBoot) go(\'home\');' in JS
+
+
+def test_settings_exposes_proxy_tokens_without_secret():
+    """R1 na UI: a tela cria/revoga tokens e nunca mostra o hash armazenado."""
+    assert 'renderAuthCard' in JS
+    assert 'auth_create_token' in JS
+    assert 'auth_revoke_token' in JS
+    assert 'não será mostrado de novo' in JS
+    html = (ROOT / 'ai_bridge' / 'ui' / 'index.html').read_text(encoding='utf-8')
+    assert 'id="auth-card"' in html

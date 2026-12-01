@@ -98,7 +98,7 @@ function go(screen, extra) {
   else if (screen === 'target') { _currentTarget = extra; renderTarget(extra); }
   else if (screen === 'providers') renderProviders();
   else if (screen === 'add') { _editingProvider = extra || null; renderAdd(extra); }
-  else if (screen === 'settings') renderSettings();
+  else if (screen === 'settings') { renderSettings(); renderAuthCard(); }
   else if (screen === 'monitor') renderMonitor();
   else if (screen === 'logs') renderLogs();
   else if (screen === 'agents') renderAgents();
@@ -1265,6 +1265,63 @@ async function renderMonitor() {
 
 // ── Configurações ─────────────────────────────────────────────────────────────
 
+// ── R1: tokens de acesso ao proxy ────────────────────────────────────────────
+
+const AUTH_ESTADO = { ativo: 'ativo', revoked: 'revogado', expired: 'expirado' };
+
+async function renderAuthCard() {
+  const resumo = document.getElementById('auth-summary');
+  const list = document.getElementById('auth-tokens');
+  if (!resumo || !list) return;
+  const res = await api('auth_status');
+  if (!res || res.ok !== true) {
+    resumo.textContent = 'Não foi possível ler os tokens: ' + ((res && res.error) || 'erro');
+    return;
+  }
+  const tokens = res.tokens || [];
+  resumo.textContent = res.enforced
+    ? `Autenticação exigida: ${res.counts.active} token(s) ativo(s) em ${res.file}`
+    : 'Nenhum token ativo: o proxy recusa todas as requisições até criar um.';
+  list.innerHTML = tokens.length
+    ? tokens.map(item => `<div class="ab-agent-note">
+        ${escHtml(item.name)} · ${escHtml(AUTH_ESTADO[item.state] || item.state)} ·
+        escopos: ${escHtml((item.scopes || []).join(', '))}
+        ${item.expires_at ? ' · expira ' + new Date(item.expires_at * 1000).toLocaleDateString('pt-BR') : ''}
+        ${item.state === 'active' ? ` <button class="ab-btn ab-btn--ghost ab-btn--sm" type="button" data-auth-revoke="${escHtml(item.name)}">Revogar</button>` : ''}
+      </div>`).join('')
+    : '<div class="ab-hint">Nenhum token criado ainda.</div>';
+  list.querySelectorAll('[data-auth-revoke]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const done = await api('auth_revoke_token', btn.dataset.authRevoke);
+      if (done && done.ok) { toast(`Token ${done.revoked} revogado.`, 'success'); }
+      else { toast((done && done.error) || 'Não foi possível revogar.', 'error'); }
+      await renderAuthCard();
+    });
+  });
+}
+
+function wireAuthCard() {
+  document.getElementById('btn-auth-refresh')?.addEventListener('click', () => renderAuthCard());
+  document.getElementById('btn-auth-create')?.addEventListener('click', async () => {
+    const nome = (document.getElementById('auth-name')?.value || '').trim();
+    const dias = parseInt(document.getElementById('auth-days')?.value || '0', 10) || 0;
+    const saida = document.getElementById('auth-secret');
+    if (!nome) { if (saida) saida.textContent = 'Dê um nome ao token (ex.: claude-code).'; return; }
+    const criado = await api('auth_create_token', nome, null, dias);
+    if (!criado || criado.ok !== true) {
+      if (saida) saida.textContent = (criado && criado.error) || 'Não foi possível criar.';
+      return;
+    }
+    // O segredo aparece uma vez; depois só existe o hash.
+    if (saida) {
+      saida.textContent = `Token ${criado.token.name} criado — copie agora, não será mostrado de novo: ${criado.secret}`;
+    }
+    toast('Token criado. Copie o valor exibido.', 'success');
+    await renderAuthCard();
+  });
+}
+
 async function renderSettings() {
   const res = await api('get_settings');
   if (!res || !res.ok) return;
@@ -1996,6 +2053,7 @@ async function boot() {
     document.documentElement.classList.add('ab-browser');
   }
   wireControls();
+  wireAuthCard();
   _bootInFlight = true;
   try {
     await refresh();

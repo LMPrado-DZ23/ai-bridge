@@ -11,14 +11,17 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 ## R1 — Autenticação do proxy local, compatível com os clientes atuais
 
-- **Estado:** não iniciada.
+- **Estado:** **em andamento** — fatia 1 implementada e medida (ADR-0001). O gate HTTP,
+  o cofre de tokens, a CLI e a tela de Configurações existem; falta homologar a
+  configuração de cada cliente (Claude Code, Claude Desktop, Codex) com o token real.
 - **Aceite:** todo request ao proxy exige credencial que o próprio cliente envia sem
   bypass; Claude Code, Claude Desktop e Codex Desktop funcionam com a configuração
   documentada; loopback sozinho **não** conta como autorização; recusa é 401 com motivo.
-- **Teste:** teste de contrato por cliente (três configurações reais) + teste que
-  requisição sem credencial, de qualquer origem incluindo 127.0.0.1, é recusada.
-- **Dependência:** decisão de desenho do proprietário sobre como o segredo chega ao
-  cliente sem virar arquivo em texto puro.
+- **Teste:** feito no nível HTTP (18 testes: 401 sem credencial/inválida/revogada/
+  expirada, 403 escopo, 429 rate limit, replay, isolamento entre clientes). Falta o
+  teste de contrato por cliente com o token real.
+- **Dependência:** nada bloqueado; a homologação por cliente exige o app rodando com
+  token e um request real de cada cliente (usa credencial existente do proprietário).
 
 ## R2 — Resultado de tarefa opcional e retomada de sessão
 

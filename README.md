@@ -324,6 +324,38 @@ Hugging Face, Cloudflare Wrangler e GitHub Copilot.
 | **Claude Desktop** | gateway 3P | perfil reversível em `%LOCALAPPDATA%\Claude-3p\configLibrary` |
 | **Codex Desktop** | OpenAI Responses | provider local + catálogo JSON unificado, alternável em um clique |
 
+## Acesso ao proxy (R1)
+
+O proxy exige credencial de cliente. Loopback **não** é autorização: qualquer processo
+local — ou uma página no navegador, via DNS rebinding — alcança `127.0.0.1`.
+
+Primeiro start cria um token `default` e grava o valor em `~/.ai-bridge/proxy-token.txt`
+(0600). Para criar tokens por cliente:
+
+```powershell
+ai-bridge auth status                                  # tokens e exigência
+ai-bridge auth create claude-code --scope inference    # mostra o segredo UMA vez
+ai-bridge auth create codex --scope inference --days 30
+ai-bridge auth revoke claude-code
+ai-bridge auth rotate codex
+```
+
+O token entra no cliente como se fosse a chave dele — o proxy aceita os três formatos:
+
+| Cliente | Como enviar |
+|---|---|
+| Claude Code | `ANTHROPIC_API_KEY=<token>` |
+| Codex / clientes OpenAI | `OPENAI_API_KEY=<token>` (vai como `Authorization: Bearer`) |
+| UI, MCP e integrações | cabeçalho `X-Bridge-Token: <token>` |
+
+A tela **Configurações → Acesso ao proxy** lista, cria e revoga tokens; o segredo
+aparece uma única vez e o disco guarda apenas `sha256(salt + token)`.
+
+Rotas abertas: `/health` (sonda) e `/oauth/callback` (usa `state` de uso único).
+Rate limit: 240 req/min por token (`AI_BRIDGE_RATE_LIMIT`), resposta 429 com
+`Retry-After`. Decisão e alternativas descartadas em
+[docs/engineering/ADR-0001-autenticacao-proxy.md](docs/engineering/ADR-0001-autenticacao-proxy.md).
+
 ## Segurança
 
 - Chaves nunca vão para `~/.ai-bridge/config.json`; ficam no keyring, em variável de

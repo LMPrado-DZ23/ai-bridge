@@ -469,6 +469,23 @@
             </div>
           </div>
 
+          <div class="ab-card" id="auth-card">
+            <h2 class="ab-label">Acesso ao proxy (R1)</h2>
+            <p class="ab-hint" id="auth-summary">Lendo tokens…</p>
+            <div id="auth-tokens" class="ab-agent-caps"></div>
+            <div class="ab-grid-2">
+              <label class="ab-field"><span class="ab-label">Nome do token</span>
+                <input id="auth-name" type="text" placeholder="claude-code" /></label>
+              <label class="ab-field"><span class="ab-label">Validade (dias, 0 = sem prazo)</span>
+                <input id="auth-days" type="number" min="0" max="365" value="0" /></label>
+            </div>
+            <div class="ab-row">
+              <button id="btn-auth-create" class="ab-btn ab-btn--primary ab-btn--sm" type="button">Criar token</button>
+              <button id="btn-auth-refresh" class="ab-btn ab-btn--ghost ab-btn--sm" type="button">Atualizar</button>
+            </div>
+            <p class="ab-hint" id="auth-secret" aria-live="polite"></p>
+          </div>
+
           <div class="ab-card">
             <div class="ab-field">
               <label class="ab-check">

@@ -196,3 +196,26 @@ Opções, em ordem:
 Verificado em 2026-11-30: com `TEMP` apontando para uma pasta gravável, os dois binários
 funcionam — `ai-bridge-cli.exe doctor --json` devolveu os agentes descobertos e
 `providers check` devolveu credencial e URL do request.
+
+## 401 `credencial ausente` / `credencial inválida` no proxy (R1)
+
+Desde o R1 o proxy exige token de cliente; loopback não é autorização.
+
+```json
+{"error": {"message": "credencial ausente: envie o token do AI Bridge em ...",
+           "type": "missing"}}
+```
+
+Ordem de verificação:
+
+```powershell
+ai-bridge auth status                 # existe token ativo?
+type $env:USERPROFILE\.ai-bridge\proxy-token.txt   # token do primeiro start
+ai-bridge auth create claude-code --scope inference  # ou crie um novo (mostra uma vez)
+```
+
+Depois ponha o token no cliente: `ANTHROPIC_API_KEY` (Claude Code), `OPENAI_API_KEY`
+(Codex) ou `X-Bridge-Token` (UI/MCP). Se a resposta for `403 insufficient_scope`, o
+token existe mas não tem o escopo da rota (`inference` para `/v1/messages`, `/v1/responses`,
+`/v1/chat/completions`; `models:read` para `/v1/models`). Se for `429`, o rate limit por
+token (240/min) foi atingido — `AI_BRIDGE_RATE_LIMIT` ajusta.

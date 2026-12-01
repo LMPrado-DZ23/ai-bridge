@@ -204,3 +204,21 @@ Quatro colunas independentes; PASS numa não preenche as outras.
 binário”. Medido: Gemini e OpenCode estão instalados e com versão lida; Cursor tem binário
 mas é wrapper de shell recusado. Copilot sai com versão, não com 127. Nenhum deles foi
 chamado de autenticado ou homologado.
+
+
+## R1 — autenticação do proxy (2026-11-30, `92b76cf`)
+
+| Critério de aceite | Estado | Evidência |
+|---|---|---|
+| Requisição sem credencial é recusada | **PASS** | `401 missing` em `/v1/messages` com `WWW-Authenticate: Bearer` |
+| Credencial inválida recusada | **PASS** | `401 invalid` |
+| Credencial revogada recusada | **PASS** | `401 revoked` (revogação por nome ou id) |
+| Credencial expirada recusada | **PASS** | `401 expired` |
+| Permissão insuficiente recusada | **PASS** | `403 insufficient_scope` em `/v1/models` com token só de `inference` |
+| Credencial válida aceita | **PASS** | passou do gate para o upstream |
+| Isolamento entre clientes | **PASS** | revogar A não afeta B; escopo não vaza |
+| Nenhum segredo em log/arquivo | **PASS** | cofre guarda `sha256(salt+token)`; teste lê o arquivo e não acha o segredo |
+| Rate limit | **PASS** | `429` com `Retry-After` |
+| Replay | **PASS** | `X-Bridge-Nonce` repetido → `401 replay` |
+| CSRF / DNS rebinding | **PASS** | `Origin` de navegador → `403`; `Host` não-local → `403` (checagens pré-existentes, agora cobertas junto do token) |
+| Homologação por cliente (Claude Code, Claude Desktop, Codex) | **NOT_RUN** | exige request real de cada cliente com o token |

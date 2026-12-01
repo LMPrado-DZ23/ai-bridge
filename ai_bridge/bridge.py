@@ -1502,6 +1502,52 @@ class Bridge:
             pass
         return {'ok': True, 'path': str(target), 'summary': cx.summary(payload)}
 
+    def auth_status(self) -> dict:
+        """Estado dos tokens de acesso ao proxy (R1). Nunca devolve segredo."""
+        from . import proxy_auth
+
+        try:
+            return proxy_auth.status()
+        except Exception as exc:      # noqa: BLE001 - a UI precisa mostrar o erro
+            return {'ok': False, 'error': f'falha ao ler os tokens: {exc}'}
+
+    def auth_create_token(self, name: str, scopes=None, days: int = 0) -> dict:
+        """Cria um token; o segredo volta UMA vez para o usuário copiar."""
+        import time as _time
+
+        from . import proxy_auth
+
+        expira = None
+        if days:
+            try:
+                dias = int(days)
+            except (TypeError, ValueError):
+                return {'ok': False, 'error': 'validade inválida'}
+            if not 1 <= dias <= 365:
+                return {'ok': False, 'error': 'validade precisa estar entre 1 e 365 dias'}
+            expira = _time.time() + dias * 86400
+        try:
+            criado = proxy_auth.create(name, scopes=scopes or None, expires_at=expira)
+        except ValueError as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, **criado}
+
+    def auth_revoke_token(self, name: str) -> dict:
+        from . import proxy_auth
+
+        if not proxy_auth.revoke(name):
+            return {'ok': False, 'error': f'token não encontrado: {name}'}
+        return {'ok': True, 'revoked': name}
+
+    def auth_rotate_token(self, name: str, scopes=None) -> dict:
+        from . import proxy_auth
+
+        try:
+            criado = proxy_auth.rotate(name, scopes=scopes or None)
+        except ValueError as exc:
+            return {'ok': False, 'error': str(exc)}
+        return {'ok': True, **criado}
+
     def get_mcp_status(self) -> dict:
         """Estado do servidor MCP embutido — não abre transporte nem executa nada."""
         from . import mcp_server
