@@ -8,3 +8,4 @@ keyring>=24.0
 pyyaml>=6.0
 # `tomllib` só existe a partir do 3.11; o adaptador Cloudflare Wrangler lê TOML.
 tomli>=2.0; python_version < "3.11"
+cryptography>=42

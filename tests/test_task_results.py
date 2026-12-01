@@ -143,3 +143,21 @@ def test_status_never_exposes_content(ligado):
     assert estado['enabled'] is True
     assert estado['counts']['total'] == 1
     assert 'segredo do job' not in json.dumps(estado)
+
+
+def test_missing_crypto_refuses_instead_of_storing_plaintext(ligado, monkeypatch):
+    """Sem `cryptography` o resultado NÃO pode cair para texto claro."""
+    import builtins
+
+    real_import = builtins.__import__
+
+    def sem_crypto(nome, *args, **kwargs):
+        if nome.startswith('cryptography'):
+            raise ModuleNotFoundError("No module named 'cryptography'")
+        return real_import(nome, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, '__import__', sem_crypto)
+
+    with pytest.raises(tr.ResultsError, match='criptografia'):
+        ligado.save('job', 'codex', 'nao pode vazar', consent=True)
+    assert ligado.listing() == []

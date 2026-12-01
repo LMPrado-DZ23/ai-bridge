@@ -139,8 +139,20 @@ def _key() -> bytes:
     return novo
 
 
+def _aesgcm():
+    """Importa AES-GCM ou explica a falta — nunca grava em claro por ausência."""
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    except ModuleNotFoundError as exc:      # pragma: no cover - dependência declarada
+        raise ResultsError(
+            'no_crypto',
+            'criptografia indisponível (instale cryptography>=42); '
+            'o resultado NÃO foi gravado em claro') from exc
+    return AESGCM
+
+
 def _encrypt(texto: str) -> bytes:
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    AESGCM = _aesgcm()
 
     if not settings().get('encrypt', True):
         return b'plain:' + texto.encode('utf-8')
@@ -153,7 +165,7 @@ def _decrypt(blob: bytes) -> str:
         return blob[6:].decode('utf-8')
     if not blob.startswith(b'gcm:'):
         raise ResultsError('corrupt', 'conteúdo em formato desconhecido')
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    AESGCM = _aesgcm()
 
     nonce, dados = blob[4:16], blob[16:]
     try:
