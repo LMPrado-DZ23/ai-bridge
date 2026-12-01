@@ -15,31 +15,33 @@ pyinstaller build_cli.spec      # ai-bridge-cli.exe    (console)
 
 | Artefato | Tamanho | SHA-256 |
 |---|---|---|
-| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 1 004 KB | `5cd38f00…a7d3` |
-| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 056 KB | `ffe1b8b3…2eaf` |
-| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `ce071ceb…c13a` |
+| `release/packages/dz23aibridge-1.0.0-py3-none-any.whl` | 985 KB | `c694d3ef…b668` |
+| `release/packages/dz23aibridge-1.0.0.tar.gz` | 1 089 KB | `9b9b8bfb…4ac7` |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | 60,8 MB | `277779c2…8b65` |
 | `release/sbom.cdx.json` (CycloneDX 1.5) | 14 KB | 102 componentes |
 | `release/SHA256SUMS.txt` | — | cobre os 4 arquivos acima |
 
-Rebuild de 2026-11-30 17:25 no commit `d2903ae`, com tudo o que veio depois:
-card "usar login existente", catálogo real de modelos (12 do Codex), modelos do
-Claude lidos do binário, diagnóstico de credencial na tela de Provedores, política
-de execução criável pela UI, `aria-current` em todas as telas e erro de upstream
-sem recodificação. Também inclui **log de crash em arquivo** para o build de janela.
+Rebuild de 2026-11-30 22:40 no commit `82dcdb4`, com os três defeitos desta rodada
+fechados (callback OAuth sempre em loopback, cookie removido junto do provedor,
+`config import --force` substituindo e sem gravar `api_key`) e a correção de UI que
+impede o boot de desfazer a navegação do usuário.
 
 Exercitado no **binário**, não no código:
 
 ```text
-dist\AI-Bridge.exe (janela)      -> sem caixa de erro; /healthz {"ok":true,"pid":36420}
-duas execuções do exe            -> mesma porta 50931, mesmo pid, 2 processos (nenhum órfão)
-portátil extraído do zip         -> /healthz {"ok":true,"pid":26140} e UI renderizando
-ai-bridge-cli.exe doctor         -> exit 0
-ai-bridge-cli.exe agents list    -> exit 0
-ai-bridge-cli.exe jobs list      -> exit 0
-ai-bridge-cli.exe workspaces list-> exit 0
-ai-bridge-cli.exe handoff export -> exit 0 (1 355 bytes de diff, sha256 976478b8)
-ai-bridge-cli.exe mcp serve      -> responde initialize (JSON-RPC) e tools/list com 8 ferramentas
+portátil extraído do zip (SHA 82dcdb4)
+  ai-bridge-cli.exe doctor --json       -> exit 0, agentes descobertos
+  ai-bridge-cli.exe agents list --json  -> exit 0, lista com estado por agente
+  ai-bridge-cli.exe jobs list --json    -> exit 0, {"count":0,"execution_enabled":true}
+  ai-bridge-cli.exe mcp serve           -> responde initialize
+                                           {"serverInfo":{"name":"ai-bridge","version":"1.0.0"}},
+                                           stdout só protocolo; stderr leva o log mcp_stdio_start
+conteúdo do zip: AI-Bridge.exe, ai-bridge-cli.exe, README.md, LICENSE, CHANGELOG.md, COMO-USAR.txt
 ```
+
+O `.exe` de janela **nesta máquina** cai para o modo navegador (pywebview não sobe) e
+grava o motivo em `~/.ai-bridge/crash.log` quando falha antes de abrir. Bandeja e janela
+nativa **não** são declaradas testadas: o processo não passou por elas.
 
 Antes desse rebuild o executável de janela **abria uma caixa "Error"** e morria:
 com `console=False`, `sys.stdout` é `None` e o `print()` do modo navegador estourava.
@@ -52,7 +54,7 @@ Conteúdo do portátil: `AI-Bridge.exe`, `ai-bridge-cli.exe`, `README.md`,
 | Sistema | Artefato | Estado | Evidência |
 |---|---|---|---|
 | **Windows 11 x64** | portátil (zip) | **VALIDADO** | extraído em pasta limpa; `ai-bridge-cli.exe doctor --json` → **exit 0** |
-| Windows x64 | instalador NSIS | **BLOQUEADO** | `makensis` ausente; download portátil do SourceForge devolveu HTML (0,1 MB), não o arquivo |
+| Windows x64 | instalador NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente; nenhum instalador de terceiros foi baixado e o instalador **não** está validado |
 | **Windows x64** | wheel | **VALIDADO** | instalado em venv limpo; upgrade 0.9.0 → 1.0.0 com config preservada |
 | Linux | wheel/sdist | **PARCIAL** | wheel é `py3-none-any`; testes e `ruff` verdes no CI (ubuntu 3.10/3.12); **app desktop não testado** (pywebview/GTK) |
 | macOS | wheel/sdist | **PARCIAL** | idem; testes verdes no CI (macos 3.10/3.12); **app desktop não testado** |

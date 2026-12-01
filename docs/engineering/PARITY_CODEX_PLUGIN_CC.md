@@ -35,18 +35,34 @@ declarado.
 
 ## Matriz por agente
 
-Estado real medido nesta máquina (`agent_registry.discover(force=True)`):
+Estado real medido em 2026-11-30 (HEAD `82dcdb4`) com `agent_registry.discover`. Quatro
+colunas independentes: implementação, instalação, autenticação e homologação ao vivo —
+PASS numa não preenche as outras.
 
-| Agente | Descoberto | Execução | Evidência |
-|---|---|---|---|
-| **Codex** | **sim** (`codex-cli 0.171.0`, via `node-shim`) | **sim** — `delegate` e `review` | `adapters/execution.py: ADAPTERS['codex'] = {delegate, review}` |
-| **Claude Code** | **sim** (`2.1.332`) | **sim** — `delegate` (`-p`) | `ADAPTERS['claude'] = {delegate}` |
-| **Cursor** | **não** (não instalado) | **UNSUPPORTED** (sem adaptador) | descoberta declara `unavailable` |
-| **GitHub Copilot** | **não** — o comando existe mas sai **127** ("CLI was not found") | **UNSUPPORTED** | após C28: `installed=False`, `state=unavailable`, `detail=exit 127` |
-| **Gemini CLI** | **não** (não instalado) | **UNSUPPORTED** | |
-| **OpenCode** | **não** (não instalado) | **UNSUPPORTED** | |
+| Agente | Implementação | Instalação | Autenticação | Homologação ao vivo |
+|---|---|---|---|---|
+| **Codex** | adaptador `delegate` e `review` | **sim** — `codex-cli 0.172.0` (node-shim) | sessão OAuth presente (expira 2026-12-09) | **BLOCKED_BY_EXTERNAL** (ACL de `~/.codex`) |
+| **Claude Code** | adaptador `delegate` | **sim** — `2.1.332` (nativo) | sessão OAuth presente (expira 2026-12-01 00:28) | **BLOCKED_BY_EXTERNAL** |
+| **GitHub Copilot CLI** | adaptador existe | **sim** — `1.0.117` (nativo) | desconhecida (não testada) | **NOT_RUN** |
+| **Gemini CLI** | adaptador existe | **sim** — `0.71.1` | desconhecida | **NOT_RUN** |
+| **OpenCode** | adaptador existe | **sim** — `1.19.6` | desconhecida | **NOT_RUN** |
+| **Cursor** | adaptador existe | **parcial** — `cursor-agent.CMD` presente e recusado: `wrapper_rejected` (shim de shell sem destino executável) | não aplicável | **UNSUPPORTED** para lançar |
+| **Aider · Qwen · REA Agents · Mistral Vibe · Kimi** | descoberta only | **sim** — `0.86.2` · `0.29.1` · `6.10.1` · `3.1.5` · `2.8.1` | desconhecida | **NOT_RUN** |
+| **Qoder · Windsurf · Amp · Cline · Continue · Grok · Crush · Goose** | descoberta only | **não** (comando ausente) | não aplicável | não aplicável |
 
-Contagem após o C28: `{total: 6, discovered: 2, unavailable: 4, executable: 0}`.
+Contagem medida: `{total: 19, discovered: 10, unavailable: 9, executable: 6}` — os 6
+"executáveis" são os que têm adaptador; a política vigente autoriza **2** (`codex`,
+`claude`), e é isso que a tela mostra como "2 Executáveis".
+
+### Confirmado ou corrigido nesta rodada
+
+As linhas **PASS** de comandos e propriedades continuam válidas: `review`, `status`,
+`cancel`, background jobs, MCP, delegação e isolamento de workspace seguem com o mesmo
+código e testes verdes. O que mudou foi só a matriz por agente acima, que estava presa em
+uma medição antiga (Codex 0.171.0, "Cursor/Gemini/OpenCode não instalados", Copilot 127).
+
+Diferenças que permanecem por decisão de produto, não por defeito: sem plugin de slash
+commands, sem hooks `SessionStart`/`Stop` e sem persistir a saída do agente.
 
 **Não confundir** — declarado explicitamente:
 

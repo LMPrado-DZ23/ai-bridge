@@ -528,3 +528,52 @@ Não foi possível gravar os eventos: PermissionError: [WinError 5] Acesso negad
 
 Limite: no app do usuário o diretório é gravável, então o alerta não aparece — o valor
 está no caso de disco cheio, antivírus ou permissão alterada.
+
+## Rodada 41 — defeitos fechados, UI exercitada e portátil verificado (2026-11-30)
+
+### Três defeitos reproduzidos e corrigidos
+
+| Defeito | Reprodução | Correção |
+|---|---|---|
+| Callback OAuth fora de loopback no ramo `:0/` | `begin(provider, 'http://10.0.0.5:0/oauth/callback')` abria o servidor no host da URL | `_require_loopback()` usado nos dois caminhos, antes do bind; agora levanta `ValueError` |
+| Cookie órfão no keyring | `remove_provider('meu')` apagava só `meu`, deixava `cookie::meu` | apaga chave e cookie; teste garante que outro provedor não é tocado |
+| `config import --force` duplicando | dois registros `codex` no `config.json` | substitui no lugar, informa `replaced`, passa `base_url` por `oauth.safe_base_url` e **não** grava `api_key` vinda do arquivo |
+
+### UI no modo navegador (pywebview não sobe neste host)
+
+10 superfícies abertas por clique: visão geral, provedores, agentes, tarefas, revisões,
+workflows, MCP, monitoramento, logs e configurações. **0 erros de console.**
+
+Caminhos exercitados de verdade:
+
+| Tela | Erro | Caminho feliz |
+|---|---|---|
+| Workflows | JSON inválido → `Erro: Expecting property name…` | DAG de 2 tarefas → `## Workflow — ok · tarefas: 2 · ondas: 2` |
+| Revisões | texto inválido → `Erro: Expecting value…` | 1 finding → `## Revisão — 1 achado(s)` com verificação de linha |
+| Agentes | — | 10 encontrados · 2 executáveis · 19 verificados |
+
+**Defeito de UI achado e corrigido:** clicar numa tela durante o boot era desfeito pelo
+`go('home')` do fim do `boot()`. Com boot artificialmente lento (refresh de 2,5 s), o
+clique em Agentes aos 400 ms agora marca `_navDuringBoot` e a tela **permanece** em
+Agentes ao fim do boot.
+
+### Portátil extraído (não o código-fonte)
+
+```text
+doctor --json        -> exit 0
+agents list --json   -> exit 0
+jobs list --json     -> exit 0, {"count":0,"execution_enabled":true}
+mcp serve            -> initialize respondido: {"name":"ai-bridge","version":"1.0.0"}
+                        stdout só protocolo; stderr leva {"event":"mcp_stdio_start"}
+```
+
+### O que segue NOT_RUN ou BLOCKED_BY_EXTERNAL
+
+| Item | Estado | Comando que faltou |
+|---|---|---|
+| Execução ao vivo de agente | BLOCKED_BY_EXTERNAL | `~/.codex` não gravável neste host |
+| Instalador NSIS | BLOCKED_BY_EXTERNAL | `makensis` ausente |
+| Publicação | BLOCKED_BY_EXTERNAL | autorização do proprietário |
+| Janela nativa / bandeja | NOT_RUN | pywebview não inicia aqui |
+| App desktop em Linux/macOS | NOT_RUN | CI roda pytest; o app não foi aberto |
+| Chamada real de inferência | NOT_RUN | consome cota do proprietário |

@@ -5,7 +5,9 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Atualizado em 2026-11-29, HEAD `1794a7a` (branch `feat/agent-orchestration`, PR #2).
+Atualizado em 2026-11-30, HEAD `82dcdb4` (branch `feat/agent-orchestration`, PR #2).
+Cada linha de gate abaixo cita o comando e a saída observados **nesta** sessão; o que não
+foi executado aqui está `NOT_RUN` ou `BLOCKED_BY_EXTERNAL`, nunca `PASS`.
 
 ---
 
@@ -160,37 +162,41 @@ Nada disso é código pendente no escopo autorizado; são pré-requisitos extern
 fases de um ciclo que o próprio V4 reserva para nova invocação.
 
 
-## Fase final — matriz de gates (2026-11-30)
+## Fase final — matriz de gates (2026-11-30, HEAD `82dcdb4`)
 
-| Gate | Estado | Evidência |
+Evidência desta sessão: `pytest tests -q -rs` → **1098 passed, 2 skipped** (skips POSIX
+já justificados em `SKIPPED_TESTS.md`); CI do commit `b3354f8` verde.
+
+| Gate | Estado | Evidência observada nesta sessão |
 |---|---|---|
-| G1 regressão | **PASS** | `999 passed, 2 skipped`; 8/8 jobs de CI em 3 sistemas × 2 versões |
-| G2 segurança | **PASS** | 28 achados corrigidos em 26 rodadas (2 altos); superfícies verificadas sem achado listadas em `SECURITY_AUDIT.md` |
-| G3 execução gateada | **PASS** | política fail-closed com 3 testes de regressão; execução desligada por padrão |
-| G4 MCP | **PASS** | servidor stdio, 8 ferramentas, interop com SDK real, painel na UI |
-| G5 orquestração | **PASS** | handoff, revisão, consenso, DAG e workspaces com testes; nenhum auto-merge |
-| G6 UX | **PASS (DOM)** / **BLOCKED_BY_EXTERNAL** (janela nativa) | 10 telas + 2 sub-telas navegadas no Chromium; 0 erros de console; `aria-current` único; sem overflow |
-| G7 distribuição | **PASS parcial** | wheel/sdist/portátil/SBOM/checksums construídos e validados; **instalador NSIS BLOQUEADO** |
-| G8 documentação | **PASS** | baseline, arquitetura, auditoria, paridade, RC, skips, troubleshooting |
-| G9 GitHub | **PASS** | 85 commits, PR #2 atualizado, CI verde em todos os pushes |
-| G10 publicação | **BLOCKED_BY_EXTERNAL** | PyPI 404 confirmado; exige autorização do proprietário |
-| G11 homologação ao vivo | **NOT_RUN** | agente real não executado neste host (ACL de `%TEMP%`/home) |
+| **G1 regressão** | **PASS** | `pytest tests -q -rs` → 1098 passed, 2 skipped. 8 testes de regressão novos fechando os três defeitos abertos |
+| **G2 segurança** | **PASS** | três defeitos de segurança/sigilo fechados com teste: callback OAuth fora de loopback no ramo de porta 0 (era aceito), cookie órfão no keyring após remover provedor, `api_key` de arquivo importado sendo gravada em `config.json` |
+| **G3 execução gateada** | **PASS** mecânica · **BLOCKED_BY_EXTERNAL** homologação | política fail-closed e `runtime.submit` com `approved=True` continuam cobertos; execução ao vivo falha com `permission` (ACL de `~/.codex` neste host) |
+| **G4 MCP** | **PASS** | `test_mcp_server.py` (interop com ClientSession do SDK) na suíte verde; painel MCP respondeu com SDK 2.3.0 e transporte stdio |
+| **G5 orquestração** | **PASS** | handoff, revisão, consenso, DAG e workspaces verdes; na UI, Workflows validou DAG (2 ondas) e Revisões analisou findings, ambos pelo clique |
+| **G6 UX** | **PASS (DOM)** · **BLOCKED_BY_EXTERNAL** (janela nativa) | 10 superfícies navegadas no Chromium em modo navegador; 0 erros de console; caminho de erro de Workflows e Revisões conferido; caminho feliz idem. pywebview não sobe neste host |
+| **G7 distribuição** | **PASS** pacote · **BLOCKED_BY_EXTERNAL** instalador | portátil/wheel/sdist/SBOM/checksums reconstruídos no `82dcdb4`; `makensis` ausente → instalador não construído |
+| **G8 documentação** | **PASS** | V4-CONFORMANCE, PARITY, RELEASE_CANDIDATE, HOMOLOGATION, SKIPPED_TESTS e TROUBLESHOOTING atualizados para este HEAD |
+| **G9 GitHub** | **PASS** | commits na `feat/agent-orchestration`, PR #2 atualizado por push, CI consultado (não presumido) |
+| **G10 publicação** | **BLOCKED_BY_EXTERNAL** | PyPI 404; exige autorização do proprietário |
+| **G11 homologação ao vivo** | **NOT_RUN** | nenhum agente executado até o fim neste host (ACL de home/`%TEMP%`); nenhuma chamada real de inferência foi feita |
 
-### Paridade com `codex-plugin-cc`
+### Por agente — medido com `agent_registry.discover` neste host
 
-| Item | Estado |
-|---|---|
-| review · status · cancel · background jobs · MCP · delegação · isolamento de workspace | **PASS** |
-| adversarial review · rescue · transfer · result · setup · session lifecycle · comandos | **PARCIAL** (mecanismo equivalente, escopo diferente) |
-| hooks de host · slash commands · marketplace | **AUSENTE** (fora do escopo: app, não plugin de host) |
+Quatro colunas independentes; PASS numa não preenche as outras.
 
-Detalhe com evidência por linha: `docs/engineering/PARITY_CODEX_PLUGIN_CC.md`.
+| Agente | Implementação | Instalação | Autenticação | Homologação ao vivo |
+|---|---|---|---|---|
+| Codex | adaptador (`delegate`, `review`) | **sim** — `codex-cli 0.172.0` (node-shim) | sessão OAuth presente (expira 2026-12-09) | **BLOCKED_BY_EXTERNAL** (ACL de `~/.codex`) |
+| Claude Code | adaptador (`delegate`) | **sim** — `2.1.332` (nativo) | sessão OAuth presente (expira 2026-12-01 00:28) | **BLOCKED_BY_EXTERNAL** |
+| GitHub Copilot CLI | adaptador existe | **sim** — `GitHub Copilot CLI 1.0.117` | **desconhecida** (não testada) | **NOT_RUN** |
+| Gemini CLI | adaptador existe | **sim** — `0.71.1` | **desconhecida** | **NOT_RUN** |
+| OpenCode | adaptador existe | **sim** — `1.19.6` | **desconhecida** | **NOT_RUN** |
+| Cursor CLI | adaptador existe | **parcial** — `cursor-agent.CMD` presente, mas `wrapper_rejected` (shim de shell sem destino executável) | não aplicável | **UNSUPPORTED** para lançar (wrapper recusado) |
+| Aider · Qwen · REA Agents · Mistral Vibe · Kimi | descoberta only | **sim** — `0.86.2` · `0.29.1` · `6.10.1` · `3.1.5` · `2.8.1` | desconhecida | **NOT_RUN** |
+| Qoder · Windsurf · Amp · Cline · Continue · Grok · Crush · Goose | descoberta only | **não** (comando ausente) | não aplicável | não aplicável |
 
-### Por agente
-
-| Agente | Descoberta | Execução | Homologação ao vivo |
-|---|---|---|---|
-| Codex | **sim** (`codex-cli 0.171.0`, node-shim) | **sim** (`delegate`, `review`) | **não executada** |
-| Claude Code | **sim** (`2.1.332`) | **sim** (`delegate`) | **não executada** |
-| Cursor · Gemini · OpenCode | **não instalados** | sem adaptador | não aplicável |
-| GitHub Copilot | **não** — comando sai 127 (C28) | sem adaptador | não aplicável |
+**Divergência registrada:** a orientação recebida supunha Cursor, Gemini e OpenCode “sem
+binário”. Medido: Gemini e OpenCode estão instalados e com versão lida; Cursor tem binário
+mas é wrapper de shell recusado. Copilot sai com versão, não com 127. Nenhum deles foi
+chamado de autenticado ou homologado.
