@@ -131,6 +131,28 @@ def _run_cli(cli: Path, args: list[str], env: dict | None = None,
     return proc.returncode, (proc.stdout or '') + (proc.stderr or '')
 
 
+def run_tests(raiz: Path, timeout: int = 1800) -> dict:
+    """Roda a suíte local e devolve os números reais — sem interpretar saída por conta."""
+    alvo = raiz / 'tests'
+    if not alvo.is_dir():
+        return {'ok': False, 'reason': 'pasta tests/ ausente'}
+    try:
+        proc = subprocess.run([sys.executable, '-m', 'pytest', 'tests', '-q'],
+                              cwd=str(raiz), capture_output=True, text=True,
+                              timeout=timeout, encoding='utf-8', errors='replace')
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {'ok': False, 'reason': f'{type(exc).__name__}: {exc}'}
+    saida = (proc.stdout or '') + (proc.stderr or '')
+    resumo = saida.strip().splitlines()[-1] if saida.strip() else ''
+    contagem = {'passed': 0, 'skipped': 0, 'failed': 0}
+    for chave in contagem:
+        achado = re.search(rf'(\d+)\s+{chave}', resumo)
+        if achado:
+            contagem[chave] = int(achado.group(1))
+    return {'ok': proc.returncode == 0 and contagem['failed'] == 0,
+            'exit_code': proc.returncode, 'summary': resumo, **contagem}
+
+
 def portable_smoke(raiz: Path, runner=None) -> dict:
     """Extrai o zip portátil e executa o CLI de dentro dele.
 
@@ -303,7 +325,8 @@ def publication_state(raiz: Path, head: str) -> dict:
             'reason': '; '.join(detalhe) or 'nenhum release e nenhuma tag latest'}
 
 
-def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
+def build(raiz: Path | None = None, *, ci_mode: bool = False,
+          with_tests: bool = False) -> dict:
     raiz = Path(raiz or Path.cwd())
     git = git_state(raiz)
     docs = docs_cite_head(raiz, git['head'])
@@ -313,6 +336,7 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
     conteudo = wheel_contents(raiz) if not ci_mode else {'ok': False, 'reason': 'modo CI'}
     portatil = (portable_smoke(raiz) if not ci_mode
                 else {'ok': False, 'state': 'NOT_RUN', 'reason': 'modo CI'})
+    testes = run_tests(raiz) if (with_tests and not ci_mode) else {}
     estado_ci = ci_status(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN'}
     pub = publication_state(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN',
                                                                    'reason': ''}
@@ -359,8 +383,11 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False) -> dict:
         ]
     itens += [
         # Itens que o repositório não pode provar sozinho:
-        {'id': 'pytest_local', 'state': 'NOT_RUN',
-         'detail': 'rodar: python -m pytest tests -q -rs'},
+        {'id': 'pytest_local',
+         'state': ('PASS' if testes.get('ok') else ('FAIL' if testes else 'NOT_RUN')),
+         'detail': (f"{testes.get('passed', 0)} passed, {testes.get('skipped', 0)} skipped, "
+                    f"{testes.get('failed', 0)} failed"
+                    if testes else 'rodar com --with-tests')},
         {'id': 'native_window', 'state': 'NOT_RUN',
          'detail': 'abrir a janela nativa (requer .NET Desktop Runtime + WebView2)'},
         {'id': 'installer_nsis', 'state': 'BLOCKED_BY_EXTERNAL',
@@ -397,7 +424,7 @@ def as_lines(payload: dict) -> list[str]:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    payload = build(ci_mode='--ci' in argv)
+    payload = build(ci_mode='--ci' in argv, with_tests='--with-tests' in argv)
     if '--json' in argv:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:

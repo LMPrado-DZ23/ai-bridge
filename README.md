@@ -437,8 +437,10 @@ Causa raiz medida e detalhada em `docs/engineering/TROUBLESHOOTING.md`. Abrir no
 .\\.venv\\Scripts\\python.exe scripts\\release_check.py
 ```
 
-Verifica branch, árvore limpa, tag no HEAD, hashes contra `SHA256SUMS.txt`, SBOM, docs
-citando o build, CI do HEAD e ausência de publicação desta sessão. Imprime
+Verifica branch, árvore limpa, tag no HEAD, hashes contra `SHA256SUMS.txt`, SBOM, **conteúdo
+do wheel**, **execução do CLI dentro do zip portátil**, docs citando o build, CI do HEAD e
+ausência de publicação desta sessão. Com `--with-tests` roda também a suíte e registra a
+contagem real. Imprime
 `pronto para publicar: não` enquanto houver `NOT_RUN`/`BLOCKED_BY_EXTERNAL`. Nada publica.
 
 ## Segurança

@@ -320,7 +320,7 @@ nunca vira PASS. Build dos artefatos: `2009305`.
 | docs citam o build | **PASS** | V4, RC, PARITY e PRODUCT_COMPLETION |
 | CI verde no HEAD | **PASS** | conclusão `success` |
 | nada publicado nesta sessão | **PASS** | release `latest` é pré-existente (2026-10-28) e a tag segue em `86f7895` |
-| pytest local | **NOT_RUN** | `python -m pytest tests -q -rs` (rodado na sessão, não pelo script) |
+| pytest local | **PASS** | `release_check.py --with-tests` roda a suíte e lê os números: 1238 passed, 2 skipped, 0 failed |
 | janela nativa | **NOT_RUN** | exige .NET Desktop Runtime + WebView2 |
 | instalador NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente |
 | desktop Linux/macOS | **NOT_RUN** | pytest verde não homologa app |

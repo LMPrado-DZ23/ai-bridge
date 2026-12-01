@@ -272,3 +272,62 @@ def test_portable_smoke_reports_missing_cli(tmp_path, monkeypatch):
     resultado = rc.portable_smoke(tmp_path)
     assert resultado['state'] == 'FAIL'
     assert 'cli ausente' in resultado['reason']
+
+
+def test_run_tests_parses_counts(monkeypatch, tmp_path):
+    (tmp_path / 'tests').mkdir()
+
+    class Proc:
+        returncode = 0
+        stdout = '....................\n1234 passed, 2 skipped in 300.12s\n'
+        stderr = ''
+
+    monkeypatch.setattr(rc.subprocess, 'run', lambda *a, **k: Proc())
+    resultado = rc.run_tests(tmp_path)
+    assert resultado['ok'] is True
+    assert resultado['passed'] == 1234
+    assert resultado['skipped'] == 2
+    assert resultado['failed'] == 0
+
+
+def test_run_tests_detects_failure(monkeypatch, tmp_path):
+    (tmp_path / 'tests').mkdir()
+
+    class Proc:
+        returncode = 1
+        stdout = '2 failed, 1200 passed in 10s\n'
+        stderr = ''
+
+    monkeypatch.setattr(rc.subprocess, 'run', lambda *a, **k: Proc())
+    resultado = rc.run_tests(tmp_path)
+    assert resultado['ok'] is False
+    assert resultado['failed'] == 2
+
+
+def test_run_tests_without_folder(tmp_path):
+    assert rc.run_tests(tmp_path)['ok'] is False
+
+
+def test_pytest_item_only_runs_with_the_flag(monkeypatch, raiz):
+    monkeypatch.setattr(rc, 'git_state', lambda r: {'branch': 'feat/agent-orchestration',
+                                                    'head': 'abc1234', 'dirty': False,
+                                                    'tags_at_head': []})
+    monkeypatch.setattr(rc, 'docs_cite_head', lambda r, h: {'ok': True, 'missing': []})
+    monkeypatch.setattr(rc, 'artifacts', lambda r: {'ok': True, 'files': {'a': {}},
+                                                    'sums_file': '', 'missing': []})
+    monkeypatch.setattr(rc, 'sbom', lambda r: {'ok': True, 'components': 1})
+    monkeypatch.setattr(rc, 'wheel_contents', lambda r: {'ok': True, 'files': 1})
+    monkeypatch.setattr(rc, 'portable_smoke', lambda r: {'state': 'PASS', 'checks': [1]})
+    monkeypatch.setattr(rc, 'ci_status', lambda r, h: {'state': 'PASS', 'conclusion': 'success'})
+    monkeypatch.setattr(rc, 'publication_state',
+                        lambda r, h: {'state': 'PASS', 'reason': 'nada'})
+    chamadas = []
+    monkeypatch.setattr(rc, 'run_tests', lambda r: chamadas.append(1) or {
+        'ok': True, 'passed': 10, 'skipped': 1, 'failed': 0})
+
+    sem_flag = {item['id']: item['state'] for item in rc.build(raiz)['items']}
+    assert sem_flag['pytest_local'] == 'NOT_RUN'
+
+    com_flag = {item['id']: item['state'] for item in rc.build(raiz, with_tests=True)['items']}
+    assert com_flag['pytest_local'] == 'PASS'
+    assert chamadas == [1]

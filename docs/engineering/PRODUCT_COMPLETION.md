@@ -103,7 +103,7 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 - **Estado:** **checklist pronto, publicação pendente** — `scripts/release_check.py` mede
   branch, árvore, tags, hashes, SBOM, docs, CI e ausência de publicação; imprime
   `pronto para publicar: não` enquanto houver NOT_RUN/BLOCKED_BY_EXTERNAL. No CI, o modo
-  `--ci` roda como passo bloqueante e cobre tag no HEAD + documentos citando o build; no modo completo ele também extrai o zip portátil e executa o CLI de dentro dele. A
+  `--ci` roda como passo bloqueante e cobre tag no HEAD + documentos citando o build; no modo completo ele também extrai o zip portátil, executa o CLI de dentro dele e, com `--with-tests`, roda a suíte e registra a contagem real (0 failed ou reprova). A
   autorização de publicação é do proprietário e não foi pedida.
 - **Aceite:** autorização explícita do proprietário e R1–R6 aceitos, ou bloqueio externo
   escrito para cada um que não estiver; tag e publicação só então.
