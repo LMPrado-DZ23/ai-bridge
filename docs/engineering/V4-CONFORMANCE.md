@@ -219,7 +219,7 @@ chamado de autenticado ou homologado.
 | Permissão insuficiente recusada | **PASS** | `403 insufficient_scope` em `/v1/models` com token só de `inference` |
 | Credencial válida aceita | **PASS** | passou do gate para o upstream |
 | Isolamento entre clientes | **PASS** | revogar A não afeta B; escopo não vaza |
-| Nenhum segredo em log/arquivo | **PASS** | cofre guarda `sha256(salt+token)`; teste lê o arquivo e não acha o segredo |
+| Nenhum segredo em log/arquivo | **PASS** | cofre guarda `sha256(salt+token)`; segredos de cliente e chave de resultados ficam restritos ao dono por ACL (`fs_security`, verificado), e são apagados se a restrição falhar |
 | Rate limit | **PASS** | `429` com `Retry-After` |
 | Replay | **PASS** | `X-Bridge-Nonce` repetido → `401 replay` |
 | CSRF / DNS rebinding | **PASS** | `Origin` de navegador → `403`; `Host` não-local → `403` (checagens pré-existentes, agora cobertas junto do token) |
