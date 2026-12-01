@@ -73,7 +73,7 @@ Outros clientes ─────────────(OpenAI Chat)────
 <th>Estado</th>
 </tr></thead><tbody>
 <tr><td><strong>Release <code>latest</code></strong></td><td>build de <strong>2026-11-06</strong>, anterior a este ciclo (sem as telas e comandos abaixo)</td></tr>
-<tr><td><strong>Esta branch</strong> (<code>feat/agent-orchestration</code>)</td><td>snapshot de 2026-11-30: 139 commits sobre <code>main</code>, 1087 testes, dois binários, <strong>não publicado</strong></td></tr>
+<tr><td><strong>Esta branch</strong> (<code>feat/agent-orchestration</code>)</td><td>snapshot de 2026-11-30: 139 commits sobre <code>main</code>, 1089 testes, dois binários, <strong>não publicado</strong></td></tr>
 <tr><td><strong>PyPI</strong></td><td>nada publicado (<code>dz23aibridge</code> responde 404)</td></tr>
 <tr><td><strong>Instalador NSIS</strong></td><td>script pronto, não construído (falta <code>makensis</code>)</td></tr>
 </tbody></table>
@@ -83,7 +83,7 @@ Outros clientes ─────────────(OpenAI Chat)────
 <th>Item</th>
 <th>Valor medido</th>
 </tr></thead><tbody>
-<tr><td>Testes</td><td><strong>1087 passed, 2 skipped</strong> (offline, sem rede e sem credenciais reais)</td></tr>
+<tr><td>Testes</td><td><strong>1089 passed, 2 skipped</strong> (offline, sem rede e sem credenciais reais)</td></tr>
 <tr><td>CI</td><td>8 jobs verdes (3 SOs × 2 versões de Python)</td></tr>
 <tr><td>Commits nesta branch</td><td><strong>139</strong> sobre <code>main</code></td></tr>
 <tr><td>Agentes</td><td><strong>10 encontrados</strong> de 19 no catálogo</td></tr>
@@ -187,7 +187,7 @@ python -m venv .venv
 # source .venv/bin/activate &amp;&amp; pip install -r requirements.txt   # macOS/Linux
 .venv\Scripts\python entry.py</code></pre>
 <p>Testes:</p>
-<pre><code>python -m pytest tests -q     # 1087 passed, 2 skipped (snapshot 2026-11-30, commit c309397)</code></pre>
+<pre><code>python -m pytest tests -q     # 1089 passed, 2 skipped (snapshot 2026-11-30; o CI mostra a contagem viva)</code></pre>
 <h2>Fallback entre provedores (opt-in)</h2>
 <p>Por padrão o proxy tenta <strong>um</strong> provedor. Para permitir fallback em falha transitória (5xx/429/timeout):</p>
 <pre><code>{ &quot;routing&quot;: { &quot;allow_fallback&quot;: true, &quot;max_attempts&quot;: 2 } }</code></pre>
@@ -270,7 +270,7 @@ ai-bridge workspaces add . --label &quot;Projeto&quot;</code></pre>
 ├── config.py         # provedores, keyring, env_key
 ├── eventlog.py       # log de requisições com falha visível
 └── ui/               # index.html, app.css, app.js
-tests/                # 1087 testes offline (+2 skips de plataforma)
+tests/                # 1089 testes offline em 2026-11-30 (+2 skips de plataforma)
 docs/images/          # capturas de 2026-11-30</code></pre>
 <h2>Licença</h2>
 <p>MIT</p>

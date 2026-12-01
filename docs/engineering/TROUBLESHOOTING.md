@@ -164,3 +164,35 @@ abre nesta máquina por incompatibilidade de runtime com o backend usado — nã
 configuração que falte. Alternativas viáveis no futuro: pywebview com backend que
 suporte .NET moderno, ou distribuição Qt com QtWebEngine. Até lá, o **modo
 navegador é o caminho suportado** e é 100% funcional (mesma UI, mesma API).
+
+## "Could not create temporary directory!" ao abrir o .exe
+
+Sintoma, ao rodar `AI-Bridge.exe` ou `ai-bridge-cli.exe`:
+
+```
+[PYI-xxxxx:ERROR] Could not create temporary directory!
+```
+
+O executável é *onefile*: o PyInstaller extrai o conteúdo para `%TEMP%` antes de rodar.
+Se essa pasta não existir, estiver cheia ou o usuário não puder escrever nela, o app morre
+antes de qualquer coisa — inclusive antes do log de crash.
+
+Como confirmar e resolver:
+
+```powershell
+$env:TEMP                        # deve ser uma pasta existente e gravável
+Test-Path $env:TEMP
+Test-Path (Join-Path $env:TEMP 'teste.txt')   # se der erro, é permissão
+```
+
+Opções, em ordem:
+
+1. liberar escrita em `%TEMP%` (o normal é `C:\Users\<você>\AppData\Local\Temp`);
+2. limpar temporários antigos se o disco estiver cheio;
+3. rodar apontando para outra pasta gravável:
+   `set TEMP=D:\temp && set TMP=D:\temp && AI-Bridge.exe`;
+4. usar o pacote portátil extraído do ZIP (mesmo comportamento) ou rodar do código-fonte.
+
+Verificado em 2026-11-30: com `TEMP` apontando para uma pasta gravável, os dois binários
+funcionam — `ai-bridge-cli.exe doctor --json` devolveu os agentes descobertos e
+`providers check` devolveu credencial e URL do request.

@@ -85,7 +85,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`feat/agent-orchestration`) | snapshot de 2026-11-30: 139 commits sobre `main`, 1087 testes, dois binários, **não publicado** |
+| **Esta branch** (`feat/agent-orchestration`) | snapshot de 2026-11-30: 139 commits sobre `main`, 1089 testes, dois binários, **não publicado** |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | script pronto, não construído (falta `makensis`) |
 
@@ -93,7 +93,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | **1087 passed, 2 skipped** (offline, sem rede e sem credenciais reais) |
+| Testes | **1089 passed, 2 skipped** (offline, sem rede e sem credenciais reais) |
 | CI | 8 jobs verdes (3 SOs × 2 versões de Python) |
 | Commits nesta branch | **139** sobre `main` |
 | Agentes | **10 encontrados** de 19 no catálogo |
@@ -238,7 +238,7 @@ python -m venv .venv
 Testes:
 
 ```bash
-python -m pytest tests -q     # 1087 passed, 2 skipped (snapshot 2026-11-30, commit c309397)
+python -m pytest tests -q     # 1089 passed, 2 skipped (snapshot 2026-11-30; o CI mostra a contagem viva)
 ```
 
 ## Fallback entre provedores (opt-in)
@@ -370,7 +370,7 @@ ai_bridge/
 ├── config.py         # provedores, keyring, env_key
 ├── eventlog.py       # log de requisições com falha visível
 └── ui/               # index.html, app.css, app.js
-tests/                # 1087 testes offline (+2 skips de plataforma)
+tests/                # 1089 testes offline em 2026-11-30 (+2 skips de plataforma)
 docs/images/          # capturas de 2026-11-30
 ```
 
