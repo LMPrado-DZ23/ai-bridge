@@ -389,3 +389,10 @@ def test_monitor_does_not_fake_a_zero_latency():
     """Sem requisição não existe '0 ms': zero sugere medição que não houve."""
     assert 'Nenhuma requisição medida ainda' in JS
     assert "houve ? `${res.avg_ms ?? 0} ms` : '—'" in JS
+
+
+def test_boot_does_not_yank_the_user_back_to_home():
+    """Clicar numa tela durante o boot não pode ser desfeito pelo go('home') final."""
+    assert '_bootInFlight' in JS
+    assert '_navDuringBoot' in JS
+    assert 'if (!_navDuringBoot) go(\'home\');' in JS

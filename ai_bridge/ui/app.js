@@ -86,6 +86,7 @@ function toast(msg, type = 'info') {
 // ── Navigation ────────────────────────────────────────────────────────────────
 
 function go(screen, extra) {
+  if (_bootInFlight) _navDuringBoot = true;
   document.querySelectorAll('.ab-screen').forEach(s => s.hidden = true);
   const el = document.querySelector(`[data-screen="${screen}"]`);
   if (!el) return;
@@ -1981,6 +1982,11 @@ function wireControls() {
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
 let _booted = false;
+// Durante o boot o refresh inicial pode demorar (estado + sessões). Se o usuário
+// clicar em outra tela nesse intervalo, o `go('home')` do fim do boot o jogava de
+// volta — o clique parecia não ter funcionado.
+let _bootInFlight = false;
+let _navDuringBoot = false;
 
 async function boot() {
   if (_booted) return;
@@ -1990,8 +1996,13 @@ async function boot() {
     document.documentElement.classList.add('ab-browser');
   }
   wireControls();
-  await refresh();
-  go('home');
+  _bootInFlight = true;
+  try {
+    await refresh();
+  } finally {
+    _bootInFlight = false;
+  }
+  if (!_navDuringBoot) go('home');
   startAutoRefresh();
 }
 
