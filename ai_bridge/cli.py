@@ -660,16 +660,52 @@ def cmd_config_import(args) -> int:
         shutil.copy2(config.CONFIG_FILE, backup)
 
     existing = {item.get('name') for item in (current.get('providers') or [])}
-    kept, added, skipped = list(current.get('providers') or []), [], []
+    kept, added, replaced, skipped = list(current.get('providers') or []), [], [], []
+
+    from . import oauth as _oauth
+
+    def _sanitize(item: dict) -> dict:
+        """Só os campos que pertencem ao config.json — nunca a api_key.
+
+        O arquivo importado pode vir de outra máquina com `api_key` dentro; gravar
+        isso em `config.json` colocaria o segredo em texto puro, fora do keyring.
+        """
+        clean = {
+            'name': str(item['name']).strip(),
+            'base_url': _oauth.safe_base_url(item['base_url']),
+            'models': item.get('models') or [],
+        }
+        auth = item.get('auth')
+        if isinstance(auth, dict) and auth:
+            clean['auth'] = {k: v for k, v in auth.items()
+                             if k in ('kind', 'source', 'client_id', 'token_url',
+                                      'redirect_uri')}
+        for key in ('protocol', 'env_key'):
+            if item.get(key):
+                clean[key] = item[key]
+        return clean
+
     for item in providers:
         if not isinstance(item, dict) or not item.get('name') or not item.get('base_url'):
             skipped.append(str(item)[:40])
             continue
-        if item['name'] in existing and not args.force:
-            skipped.append(item['name'])
+        try:
+            clean = _sanitize(item)
+        except Exception as exc:  # noqa: BLE001 - destino inválido não derruba a importação
+            skipped.append(f"{item['name']}: {exc}")
             continue
-        kept.append(item)
-        added.append(item['name'])
+        name = clean['name']
+        if name in existing:
+            if not args.force:
+                skipped.append(name)
+                continue
+            # --force substitui no lugar: antes ele acrescentava outro registro com
+            # o mesmo nome e a configuração ficava com dois provedores iguais.
+            kept = [p for p in kept if p.get('name') != name]
+            replaced.append(name)
+        kept.append(clean)
+        if name not in replaced:
+            added.append(name)
 
     current['providers'] = kept
     if incoming.get('settings') and isinstance(incoming['settings'], dict):
@@ -687,10 +723,12 @@ def cmd_config_import(args) -> int:
                'arquivo: ' + str(config._config_file())])
         return EXIT_BLOCKED
 
-    payload = {'ok': True, 'added': added, 'skipped': skipped, 'backup': backup,
-               'total': len(kept)}
-    lines = [f"importados: {', '.join(added) or 'nenhum'}",
-             f"ignorados: {', '.join(skipped) or 'nenhum'}"]
+    payload = {'ok': True, 'added': added, 'replaced': replaced, 'skipped': skipped,
+               'backup': backup, 'total': len(kept)}
+    lines = [f"importados: {', '.join(added) or 'nenhum'}"]
+    if replaced:
+        lines.append(f"substituídos: {', '.join(replaced)}")
+    lines.append(f"ignorados: {', '.join(skipped) or 'nenhum'}")
     if backup:
         lines.append('backup: ' + backup)
     lines.append('chaves de API continuam no keyring: recadastre as que faltarem')

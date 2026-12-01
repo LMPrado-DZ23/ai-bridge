@@ -105,13 +105,22 @@ def _make_handler(callback_path: str):
 LOOPBACK_HOSTS = ('127.0.0.1', '::1', 'localhost')
 
 
-def _start_callback_server(redirect_uri: str, state: str) -> Optional[http.server.HTTPServer]:
+def _require_loopback(redirect_uri: str) -> str:
+    """Devolve o host do callback, recusando qualquer coisa fora de loopback.
+
+    Vale para os dois caminhos (porta fixa e porta 0): receber código de autorização
+    escutando fora de loopback exporia o login à rede local.
+    """
     parsed = urllib.parse.urlsplit(redirect_uri)
     host = parsed.hostname or '127.0.0.1'
     if host not in LOOPBACK_HOSTS:
-        # Receber código de autorização escutando fora de loopback exporia o
-        # login à rede local; a URL de retorno tem de ser local.
         raise ValueError(f'redirect_uri precisa ser loopback, recebi {host!r}')
+    return host
+
+
+def _start_callback_server(redirect_uri: str, state: str) -> Optional[http.server.HTTPServer]:
+    parsed = urllib.parse.urlsplit(redirect_uri)
+    host = _require_loopback(redirect_uri)
     port = parsed.port or (443 if parsed.scheme == 'https' else 80)
     path = parsed.path or '/'
     handler = _make_handler(path)
@@ -140,11 +149,14 @@ def begin(provider: dict, redirect_uri: str = '') -> dict:
         redirect = 'http://127.0.0.1:0/oauth/callback'  # substituído abaixo
 
     if ':0/' in redirect:
-        # Porta livre escolhida pelo SO, depois de subir o servidor.
+        # Porta livre escolhida pelo SO, depois de subir o servidor. O host passa
+        # pela mesma checagem de loopback do caminho de porta fixa — sem isso, uma
+        # URL com host de rede abriria o callback fora de 127.0.0.1.
         parsed = urllib.parse.urlsplit(redirect)
-        temp = http.server.HTTPServer((parsed.hostname or '127.0.0.1', 0), _make_handler(parsed.path or '/'))
+        host = _require_loopback(redirect)
+        temp = http.server.HTTPServer((host, 0), _make_handler(parsed.path or '/'))
         port = temp.server_address[1]
-        redirect = f'http://{parsed.hostname or "127.0.0.1"}:{port}{parsed.path or "/"}'
+        redirect = f'http://{host}:{port}{parsed.path or "/"}'
         _prune()
         _PENDING[state] = PendingLogin(
             provider_name=str(provider.get('name', '')), source=source.name,

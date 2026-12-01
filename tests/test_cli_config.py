@@ -147,3 +147,54 @@ def test_export_permission_error_is_clean(monkeypatch, tmp_path, capsys):
                                                  'settings': {}})
     target = tmp_path / 'sem' / 'permissao' / 'out.json'
     assert cli.main(['config', 'export', '--out', str(target)]) == cli.EXIT_BLOCKED
+
+
+def test_import_force_replaces_instead_of_duplicating(sandbox, capsys, tmp_path):
+    """--force tem de substituir o registro, não acrescentar outro com o mesmo nome."""
+    root, target = sandbox
+    config.save({'providers': [{'name': 'codex', 'base_url': 'https://antigo.example/v1',
+                                'models': []}], 'settings': {}})
+    incoming = tmp_path / 'in.json'
+    incoming.write_text(json.dumps({'providers': [
+        {'name': 'codex', 'base_url': 'https://novo.example/v1', 'models': [{'id': 'm'}]},
+    ]}), encoding='utf-8')
+
+    assert cli.main(['config', 'import', str(incoming), '--force', '--json']) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    providers = config.load()['providers']
+    assert [p['name'] for p in providers] == ['codex']
+    assert providers[0]['base_url'] == 'https://novo.example/v1'
+    assert payload['replaced'] == ['codex']
+
+
+def test_import_never_writes_api_key_into_config(sandbox, capsys, tmp_path):
+    """O arquivo importado pode trazer api_key; ela não pode ir para o config.json."""
+    root, target = sandbox
+    config.save({'providers': [], 'settings': {}})
+    incoming = tmp_path / 'in.json'
+    incoming.write_text(json.dumps({'providers': [
+        {'name': 'x', 'base_url': 'https://x.example/v1', 'api_key': 'sk-nao-pode-ficar',
+         'models': []},
+    ]}), encoding='utf-8')
+
+    assert cli.main(['config', 'import', str(incoming), '--json']) == cli.EXIT_OK
+    capsys.readouterr()
+    raw = (root / 'config.json').read_text(encoding='utf-8')
+    assert 'sk-nao-pode-ficar' not in raw
+    assert 'api_key' not in raw
+
+
+def test_import_rejects_non_http_destination(sandbox, capsys, tmp_path):
+    """base_url passa por oauth.safe_base_url: ftp:// e afins são recusados."""
+    root, target = sandbox
+    config.save({'providers': [], 'settings': {}})
+    incoming = tmp_path / 'in.json'
+    incoming.write_text(json.dumps({'providers': [
+        {'name': 'ruim', 'base_url': 'ftp://nao-http.example', 'models': []},
+        {'name': 'bom', 'base_url': 'https://bom.example/v1', 'models': []},
+    ]}), encoding='utf-8')
+
+    assert cli.main(['config', 'import', str(incoming), '--json']) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert [p['name'] for p in config.load()['providers']] == ['bom']
+    assert payload['skipped'] and 'ruim' in payload['skipped'][0]

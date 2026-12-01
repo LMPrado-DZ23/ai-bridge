@@ -106,3 +106,32 @@ def test_settings_merge_ignores_unknown_keys(isolated):
     settings = config.get_settings()
     assert 'unknown' not in settings
     assert settings['start_with_windows'] is True
+
+
+def test_remove_provider_deletes_both_api_key_and_cookie(isolated, monkeypatch):
+    """Apagar o provedor tem de apagar a chave E o cookie do keyring.
+
+    Antes só `_delete_key(name)` era chamado: o cookie em `cookie::<nome>`
+    continuava guardado depois que o provedor sumia da tela.
+    """
+    deleted = []
+    monkeypatch.setattr(config, '_delete_key', lambda key: deleted.append(key))
+    config.save({'providers': [{'name': 'meu', 'models': []}], 'settings': {}})
+
+    config.remove_provider('meu')
+
+    assert 'meu' in deleted
+    assert config._cookie_key('meu') in deleted
+    assert config.load()['providers'] == []
+
+
+def test_remove_provider_only_touches_the_named_provider(isolated, monkeypatch):
+    deleted = []
+    monkeypatch.setattr(config, '_delete_key', lambda key: deleted.append(key))
+    config.save({'providers': [{'name': 'a', 'models': []},
+                               {'name': 'b', 'models': []}], 'settings': {}})
+
+    config.remove_provider('a')
+
+    assert deleted == ['a', 'cookie::a']
+    assert [p['name'] for p in config.load()['providers']] == ['b']

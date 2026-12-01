@@ -230,3 +230,43 @@ def test_valid_cached_token_does_not_hit_the_network(monkeypatch):
                 'auth': {'kind': 'oauth', 'source': 'fake'}}
     assert oauth._load_or_refresh(provider).access_token == 'bom'
     assert source.refresh_calls == 0
+
+
+# ─── porta 0 também tem de recusar host fora de loopback ───────────────────
+
+def _fake_login_deps(monkeypatch):
+    class Source:
+        name = 'codex'
+        callback_url = 'http://127.0.0.1:0/oauth/callback'
+
+    monkeypatch.setattr(oauth, 'get_source', lambda name: Source())
+    monkeypatch.setattr(oauth, 'new_pkce_pair', lambda: ('verifier', 'challenge'))
+    monkeypatch.setattr(oauth, 'authorize_url',
+                        lambda *a, **k: 'https://exemplo/authorize')
+
+
+def test_begin_with_port_zero_refuses_lan_host(monkeypatch):
+    """O ramo ':0/' escolhia a porta mas ligava no hostname da URL sem checar."""
+    _fake_login_deps(monkeypatch)
+    provider = {'name': 'codex', 'auth': {'source': 'codex'}}
+    with pytest.raises(ValueError, match='loopback'):
+        oauth_login.begin(provider, 'http://10.0.0.5:0/oauth/callback')
+
+
+def test_begin_with_port_zero_refuses_public_ip(monkeypatch):
+    _fake_login_deps(monkeypatch)
+    provider = {'name': 'codex', 'auth': {'source': 'codex'}}
+    with pytest.raises(ValueError, match='loopback'):
+        oauth_login.begin(provider, 'http://8.8.8.8:0/oauth/callback')
+
+
+def test_begin_with_port_zero_accepts_loopback_and_binds_ephemeral(monkeypatch):
+    _fake_login_deps(monkeypatch)
+    provider = {'name': 'codex', 'auth': {'source': 'codex'}}
+    begun = oauth_login.begin(provider, 'http://127.0.0.1:0/oauth/callback')
+    try:
+        assert begun['redirect_uri'].startswith('http://127.0.0.1:')
+        port = int(begun['redirect_uri'].split(':')[2].split('/')[0])
+        assert port > 0
+    finally:
+        oauth_login.cancel(begun['state'])

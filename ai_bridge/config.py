@@ -328,7 +328,13 @@ def add_provider(name: str, base_url: str, api_key: str, models: list,
 
 
 def remove_provider(name: str):
+    """Remove o provedor e **todas** as credenciais dele no keyring.
+
+    Apagar só a chave deixava o cookie de sessão (`cookie::<nome>`) órfão: o
+    provedor sumia da tela e a credencial continuava guardada.
+    """
     _delete_key(name)
+    _delete_key(_cookie_key(name))
     data = load()
     data['providers'] = [p for p in data.get('providers', []) if p['name'] != name]
     save(data)
