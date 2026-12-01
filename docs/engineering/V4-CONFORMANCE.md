@@ -287,8 +287,9 @@ chamado de autenticado ou homologado.
 |---|---|---|
 | Causa raiz do pywebview investigada | **PASS** | `pythonnet 3.2.1` sem runtime .NET: `netfx` falha em `Python.Runtime.Loader.Initialize`; `coreclr` falha com `Failed to create a .NET runtime`; `dotnet` ausente do PATH |
 | Diagnóstico exposto ao usuário | **PASS** | `ai_bridge/desktop_probe.py` + campo `desktop` no `doctor`; sonda marca `tested: false` |
-| Telas, formulários e estados | **PASS (DOM)** | 10 telas + cartões de acesso (R1) e resultados (R2); janela nativa **NOT_RUN** |
+| Telas, formulários e estados | **PASS (DOM)** | 10 telas + cartões Acesso ao proxy (R1) e Resultados (R2), exercitados com screenshot; janela nativa **NOT_RUN** |
 | Portátil, wheel, sdist, SBOM, SHA-256 | **PASS** | `scripts/build_release_candidate.py` (a reconstruir no SHA final) |
 | Instalador Windows NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente; nenhum instalador de terceiros baixado |
-| Atualização, desinstalação, rollback | **NOT_RUN** | roteiro em `RELEASE_CANDIDATE.md`; execução em pasta descartável pendente |
+| Atualização e desinstalação em ambiente descartável | **PASS** | venv novo: reinstall preserva `config.json` (sha256 idêntico) e uninstall remove o pacote preservando o config |
+| Rollback para versão anterior | **NOT_RUN** | só existe o wheel 1.0.0; sem artefato anterior não há rollback a medir |
 | Desktop Linux e macOS | **NOT_RUN** | CI roda pytest; o app não foi aberto nesses sistemas |

@@ -417,3 +417,8 @@ def test_jobs_screen_exposes_optional_results_without_autoloading():
     assert 'id="results-card"' in html
     assert 'id="results-enabled"' in html
     assert 'Desligado: nada é gravado' in JS
+
+
+def test_results_card_is_rendered_by_the_router_not_only_by_renderjobs():
+    """Regressão: renderJobs retorna cedo com a fila vazia e o cartão ficava vazio."""
+    assert "screen === 'jobs') { renderJobs(); renderResultsCard(); }" in JS

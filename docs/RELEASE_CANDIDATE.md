@@ -140,3 +140,27 @@ doctor exit=0
 | Sem runner Linux/macOS | app desktop não executado nesses SOs | rodar em host real (a CI cobre só o pacote) |
 | Publicação | nada no PyPI (404 confirmado) | autorização explícita do proprietário |
 | Homologação ao vivo de agente | execução não exercitada com agente real neste host | ambiente com `%TEMP%`/home graváveis |
+
+
+## Atualização, desinstalação e preservação de configuração (medido 2026-12-01)
+
+Feito em **venv descartável** (`pip install --no-index --no-deps`), sem tocar na instalação
+do proprietário:
+
+```text
+1. venv novo + wheel 1.0.0 instalado            -> versão 1.0.0
+2. config.json criado (1 provedor + results on) -> sha256 5AA91D1C7D81C95D
+3. pip install --force-reinstall (atualização)  -> versão 1.0.0
+4. config depois da atualização                 -> sha256 5AA91D1C7D81C95D  (preservado)
+5. pip uninstall -y dz23aibridge                -> Successfully uninstalled
+6. config depois da desinstalação               -> sha256 5AA91D1C7D81C95D  (preservado)
+7. versão fora do repositório                   -> PackageNotFoundError (removido)
+```
+
+**Uma armadilha registrada:** rodar `importlib.metadata.version` de dentro do repositório
+dá falso positivo, porque o `dz23aibridge.egg-info` do diretório entra no `sys.path` — a
+verificação tem de ser feita fora da árvore do repositório.
+
+`Atualização entre versões diferentes` (0.9.0 → 1.0.0) **não** foi medida: só existe o
+wheel 1.0.0 neste build. Rollback por versão anterior fica `NOT_RUN` até haver artefato
+anterior no canal.

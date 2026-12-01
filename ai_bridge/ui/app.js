@@ -102,7 +102,7 @@ function go(screen, extra) {
   else if (screen === 'monitor') renderMonitor();
   else if (screen === 'logs') renderLogs();
   else if (screen === 'agents') renderAgents();
-  else if (screen === 'jobs') renderJobs();
+  else if (screen === 'jobs') { renderJobs(); renderResultsCard(); }
   else if (screen === 'reviews') renderReviews();
   else if (screen === 'workflows') renderWorkflows();
   else if (screen === 'mcp') renderMcp();
@@ -993,7 +993,6 @@ async function renderJobs() {
       renderJobs();
     });
   });
-  await renderResultsCard();
 }
 
 async function renderRunPreview() {
