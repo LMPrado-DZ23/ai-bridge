@@ -1,6 +1,6 @@
 # Product Completion — R1 a R7
 
-Roadmap escrito em 2026-11-30; **estado abaixo remedido no HEAD `0fba1d7`**. O texto original
+Roadmap escrito em 2026-11-30; **estado abaixo remedido no HEAD `e13f847`**. O texto original
 dizia "nada implementado nesta sessão", o que deixou de ser verdade quando R1–R6 começaram a
 ser entregues: leia o estado de cada fase, não este parágrafo de abertura. Cada fase traz
 estado, aceite, teste e dependência.
@@ -130,4 +130,4 @@ embutido (ele é R3, separado). Essas linhas ficam **NOT_IN_SCOPE** — não sã
 `UNSUPPORTED` nem rejeição de produto.
 
 
-Artefatos deste ciclo construídos no commit `0fba1d7`; o commit que contém este parágrafo é posterior e só altera documentação.
+Artefatos deste ciclo construídos no commit `e13f847`; o commit que contém este parágrafo é posterior e só altera documentação.
