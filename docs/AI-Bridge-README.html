@@ -40,6 +40,8 @@ ul { margin: 0 0 8pt 18pt; }
 <blockquote>Proxy local que conecta Claude Code, Claude Desktop e Codex Desktop a <strong>qualquer provedor de IA</strong> — por API key, variável de ambiente ou <strong>OAuth reaproveitando o login da CLI</strong>.</blockquote>
 <p><a href="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml"><img src="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a> <a href="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml"><img src="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg" alt="Build" /></a></p>
 <figure><img src="images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card &#x27;usar um login que já existe&#x27;" /><figcaption>AI Bridge — tela inicial com destinos e o card &#x27;usar um login que já existe&#x27;</figcaption></figure>
+<p class="meta"><strong>Versão para revisão em PDF:</strong> [docs/AI-Bridge-README-2026-11-30.pdf](docs/AI-Bridge-README-2026-11-3</p>
+<p>(12 páginas, imagens embutidas; gerada de <code>README.md</code> por <code>scripts/readme_to_pdf.py</code>).&lt;/sub&gt;</p>
 <p class="meta">Telas capturadas em <strong>2026-11-30</strong>, commit <code>c309397</code>, da UI real servida pe</p>
 <p>(mesmo HTML/CSS/JS do executável, renderizado em Chromium). A janela nativa depende de WebView2/pythonnet e não abre neste ambiente; o app cai para o modo navegador — ver <a href="docs/engineering/HOMOLOGATION.md">docs/engineering/HOMOLOGATION.md</a>.&lt;/sub&gt;</p>
 <hr />
@@ -50,8 +52,7 @@ Codex Desktop ───────────────(OpenAI Responses)─
 Outros clientes ─────────────(OpenAI Chat)───────────┘    127.0.0.1</code></pre>
 <h2>Telas de hoje</h2>
 <h3>Destinos — só aparece o que existe na máquina</h3>
-<figure><img src="images/01-home-destinos.png" alt="Destinos instalados e card de login existente" /><figcaption>Destinos instalados e card de login existente</figcaption></figure>
-<p>O card <strong>“Usar um login que já existe”</strong> cria um provedor sem pedir chave, aproveitando a sessão que a CLI já gravou. Destino não instalado não vira card: fica numa linha de contexto.</p>
+<p>Na captura de capa: os três destinos instalados nesta máquina e o card <strong>“Usar um login que já existe”</strong>, que cria um provedor sem pedir chave aproveitando a sessão que a CLI já gravou. Destino não instalado não vira card — fica numa linha de contexto.</p>
 <h3>Agentes — descoberta automática</h3>
 <figure><img src="images/02-agentes.png" alt="Tela Agentes: 10 encontrados de 19 verificados" /><figcaption>Tela Agentes: 10 encontrados de 19 verificados</figcaption></figure>
 <p><strong>10 encontrados</strong> nesta máquina, de 19 verificados. A varredura olha PATH, npm global, pnpm, <code>Programs</code>, <code>WindowsApps</code>, <code>~/.local/bin</code>, cargo, bun, deno <strong>e</strong> <code>~/.&lt;app&gt;/bin</code> (é onde o Kimi Code se instala). Nomes que são auxiliares de outro programa (<code>codex-command-runner</code>, <code>vibe-app-server</code>) ou runtime de modelo (<code>ollama</code>, <code>lmstudio</code>) não entram como agente.</p>

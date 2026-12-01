@@ -34,13 +34,9 @@ Outros clientes ─────────────(OpenAI Chat)────
 
 ### Destinos — só aparece o que existe na máquina
 
-<p align="center">
-  <img src="docs/images/01-home-destinos.png" alt="Destinos instalados e card de login existente" width="880" />
-</p>
-
-O card **“Usar um login que já existe”** cria um provedor sem pedir chave, aproveitando a
-sessão que a CLI já gravou. Destino não instalado não vira card: fica numa linha de
-contexto.
+Na captura de capa: os três destinos instalados nesta máquina e o card **“Usar um login
+que já existe”**, que cria um provedor sem pedir chave aproveitando a sessão que a CLI já
+gravou. Destino não instalado não vira card — fica numa linha de contexto.
 
 ### Agentes — descoberta automática
 
