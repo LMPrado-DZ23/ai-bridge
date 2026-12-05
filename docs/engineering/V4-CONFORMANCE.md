@@ -17,7 +17,7 @@ deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD
 | Suite local | **PASS** | `pytest tests -q` → **1353 passed, 2 skipped**; cobertura integral de linhas 84,1% e módulos críticos nos limiares do contrato |
 | CI remoto | **PASS** | run associado ao HEAD → lint, package e matrizes Windows/macOS/Ubuntu success |
 | Fallback web | **PASS** | `/healthz` 200; página autenticada 200/39011 bytes |
-| Auditoria independente | **NOT_RUN** | parecer independente do HEAD final registrado no pacote privado; aprovação formal do gate ainda separada |
+| Auditoria independente | **PASS** | revisor distinto confirmou o HEAD `dec0b07` e o CI; parecer em `evidence/G10/independent-audit-dec0b07.md` |
 | Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, NSIS, resiliência quantitativa e parte documental ainda pendentes |
 | Cursor CLI | **PASS parcial** | launcher versionado resolvido sem shell; autenticação/live continuam não homologados |
 | Qoder CLI | **PASS parcial** | `~/.qoder/bin/qodercli/qodercli.exe` descoberto fora do `PATH`, versão `1.1.106`; autenticação/live continuam não homologados |
@@ -45,7 +45,7 @@ foi executado aqui está `NOT_RUN` ou `BLOCKED_BY_EXTERNAL`, nunca `PASS`.
 | **G4 MCP** | **PASS** | interop com `ClientSession` do SDK oficial por stdio; 11 ferramentas `bridge_*`, incluindo chamada real de `bridge_results_list`/`get`/`delete`; stdout só protocolo |
 | **G5 adaptadores** | **PASS parcial** | Codex e Claude Code com versão, `--help` e flags observados; Cursor/Gemini/OpenCode `unavailable`; Copilot descoberto mas offline. Demais P0 sem CLI instalada → **BLOCKED_BY_EXTERNAL** |
 | **G6 UX** | **PASS** DOM / **BLOCKED_BY_EXTERNAL** janela nativa | telas Agentes e Tarefas verificadas em DOM real (incluindo auto-refresh com relógio); pywebview não inicia neste host (`TROUBLESHOOTING.md`) |
-| **G7 distribuição** | **PASS** pacote · **NOT_RUN** instalador | wheel instalado em venv limpo e **usado**; CI instala e roda a CLI; `AI-Bridge.exe` 29,7 MB com módulos novos; NSIS ausente (`build_installer.py` exit 4) |
+| **G7 distribuição** | **PASS** testes · **BLOCKED** homologação de instalação | artefatos PyInstaller/NSIS reconstruídos e smoke portable PASS; instalação limpa/upgrade/assinatura ainda não homologados |
 | **G8 documentação** | **PASS** | README (PT + EN), CONTRIBUTING, SECURITY, CHANGELOG, `docs/engineering/*` (baseline, arquitetura, roadmap, auditoria, matriz, progresso, política, homologação, revisão), limites honestos |
 | **G9 GitHub** | **PASS** | 42 commits publicados, PR #2 draft atualizado, CI verificado a cada push (runs consultados, não presumidos) |
 | **G10 manutenção** | **PASS** | contratos versionados (`adapter/v1`, `capabilities/v1`, `run/v1`, `policy/v1`, `agents/v1`, `jobs/v1`, `mcp/v1`), migração de schema do store, rollback documentado (revogar política, desinstalar gateway) |
