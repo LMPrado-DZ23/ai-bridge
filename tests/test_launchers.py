@@ -237,6 +237,7 @@ def test_resolve_cli_finds_path_and_local_codex_candidate(monkeypatch, tmp_path)
     monkeypatch.setattr(launchers.shutil, 'which', lambda command: r'C:\bin' + '\\' + command + '.exe')
     assert launchers._resolve_cli('codex').endswith('codex.exe')
     monkeypatch.setattr(launchers.shutil, 'which', lambda command: None)
+    monkeypatch.setattr(launchers.sys, 'platform', 'win32')
     candidate = tmp_path / 'codex.exe'
     candidate.write_text('fixture', encoding='utf-8')
     monkeypatch.setattr(launchers.os, 'environ', {'LOCALAPPDATA': str(tmp_path)})
