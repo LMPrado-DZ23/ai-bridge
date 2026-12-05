@@ -78,7 +78,8 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-05, commit `eb927cc9a311c2d3c942c60e1f49c4044b43d3c6`)
+## Estado desta versão (2026-12-05, HEAD verificável por `git rev-parse HEAD`)
+<!-- current-head: branch-tip; current-ci: workflow -->
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
 

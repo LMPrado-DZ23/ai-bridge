@@ -6,7 +6,7 @@ Nenhuma célula é SUPPORTED sem teste executado.
 > Escopo desta sessão: ciclo **A/UX0**. Execução de agente está desligada por
 > política; a matriz registra o que existe hoje e o que depende de F2–F5.
 
-> **Verificação corrente (2026-12-05, HEAD `3a5fde4`):** no Windows local, o
+> **Verificação corrente (2026-12-05, HEAD da branch verificável por `git rev-parse HEAD`):** no Windows local, o
 > `cursor-agent.cmd` autenticado pelo operador foi resolvido com segurança para
 > o `node.exe`/`index.js` versionado, sem executar `.cmd` ou PowerShell. O catálogo
 > reporta `cursor=discovered`, versão `2026.11.22-e9042b2`, via `node-shim`.
@@ -17,6 +17,8 @@ Nenhuma célula é SUPPORTED sem teste executado.
 > `~/.qoder/bin/qodercli/qodercli.exe`, e o catálogo reporta
 > `qoder=discovered`, versão `1.1.106`, via `native`. Isso confirma instalação e
 > versão, não autenticação nem execução live.
+>
+> `current-head: branch-tip; current-ci: workflow`
 
 ## 1. Paridade funcional — codex-plugin-cc → AI Bridge
 
