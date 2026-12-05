@@ -39,6 +39,10 @@ _TARGET_RE = re.compile(
     re.IGNORECASE,
 )
 _VAR_PREFIXES = ('%dp0%', '%~dp0', '$basedir', '${basedir}')
+_VERSIONED_CURSOR_DIR = re.compile(
+    r'^\d{4}\.\d{1,2}\.\d{1,2}(?:-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$',
+    re.IGNORECASE,
+)
 
 
 def is_shim(path: str | os.PathLike) -> bool:
@@ -84,6 +88,50 @@ def _inside(root: Path, candidate: Path) -> bool:
         return False
 
 
+def _resolve_cursor_versioned_launcher(target: Path, *, which=shutil.which) -> Resolution | None:
+    """Resolve Cursor's signed, versioned PowerShell launcher without running it.
+
+    The Windows Cursor package ships ``cursor-agent.cmd`` → ``cursor-agent.ps1``;
+    the PowerShell file computes ``versions/<build>/node.exe`` and ``index.js`` at
+    runtime, so the generic static shim parser cannot see its destination.  We
+    reproduce only that safe path selection: fixed sibling directory, strict build
+    name, regular files, and canonical containment under the installation root.
+    """
+    name = target.name.lower()
+    if name not in {'cursor-agent.cmd', 'cursor-agent.ps1'}:
+        return None
+    ps1 = target.with_suffix('.ps1')
+    if not ps1.is_file():
+        return None
+    text = _read_shim(ps1).lower()
+    if '$scriptpath' not in text or '\\versions' not in text or 'index.js' not in text:
+        return None
+    root = target.parent
+    versions = root / 'versions'
+    if not versions.is_dir() or not _inside(root, versions):
+        return None
+    candidates = sorted(
+        (item for item in versions.iterdir()
+         if item.is_dir() and _VERSIONED_CURSOR_DIR.fullmatch(item.name)),
+        key=lambda item: item.name,
+        reverse=True,
+    )
+    for version in candidates:
+        node = version / 'node.exe'
+        script = version / 'index.js'
+        if not (node.is_file() and script.is_file()):
+            continue
+        if not (_inside(root, node) and _inside(root, script)):
+            continue
+        return Resolution(
+            LaunchPlan(executable=str(node.resolve()),
+                       extra_args=(str(script.resolve()),),
+                       via=VIA_NODE,
+                       script=str(script.resolve()),
+                       warnings=('Cursor versioned launcher resolved without shell',)),
+            VIA_NODE,
+        )
+    return Resolution(None, 'rejected', 'launcher Cursor versionado sem node/index válidos')
 def resolve_launch(path: str | os.PathLike, *, which=shutil.which) -> Resolution:
     """Return a LaunchPlan for a native binary or a Windows shim.
 
@@ -93,6 +141,10 @@ def resolve_launch(path: str | os.PathLike, *, which=shutil.which) -> Resolution
     target = Path(path)
     if not target.is_file():
         return Resolution(None, 'rejected', 'executável não encontrado')
+
+    cursor_resolution = _resolve_cursor_versioned_launcher(target, which=which)
+    if cursor_resolution is not None:
+        return cursor_resolution
 
     if not is_shim(target):
         return Resolution(LaunchPlan(executable=str(target), via=VIA_NATIVE), VIA_NATIVE)

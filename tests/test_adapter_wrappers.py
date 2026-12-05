@@ -195,3 +195,26 @@ def test_warning_before_the_version_line_is_skipped(tmp_path):
         ("-c", "import sys; print('WARNING: stale arg0'); print('tool 2.3.4')"))
     assert result["status"] == "ok"
     assert result["version"] == "tool 2.3.4"
+
+
+def test_cursor_versioned_launcher_resolves_without_shell(tmp_path):
+    """Cursor's cmd->ps1 wrapper can be resolved to its bundled node/index pair."""
+    root = tmp_path / 'cursor-agent'
+    version = root / 'versions' / '2026.11.22-e9042b2'
+    version.mkdir(parents=True)
+    (root / 'cursor-agent.cmd').write_text(
+        '@echo off\npowershell -File "%~dp0cursor-agent.ps1" %*\n',
+        encoding='utf-8')
+    (root / 'cursor-agent.ps1').write_text(
+        '$scriptPath = Split-Path -parent $MyInvocation.MyCommand.Definition\n'
+        '$versionDir = Get-ChildItem -Path "$scriptPath\\versions"\n'
+        '& "$scriptPath\\versions\\$versionDir\\node.exe" '
+        '"$scriptPath\\versions\\$versionDir\\index.js" $args\n',
+        encoding='utf-8')
+    (version / 'node.exe').write_text('node', encoding='utf-8')
+    (version / 'index.js').write_text('console.log("cursor 1.0.0")', encoding='utf-8')
+    resolution = resolve_direct(root / 'cursor-agent.cmd', which=_which({'node': '/usr/bin/node'}))
+    assert resolution.launchable is True
+    assert resolution.state == contract.VIA_NODE
+    assert resolution.plan.script.endswith('index.js')
+    assert resolution.plan.executable.endswith('node.exe')
