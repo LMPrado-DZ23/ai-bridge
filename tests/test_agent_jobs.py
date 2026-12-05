@@ -68,3 +68,26 @@ def test_same_idempotency_key_returns_the_same_job_even_under_race(tmp_path, mon
     monkeypatch.setattr(store, 'connect',
                         lambda: ConexaoQueFalhaNoInsert(original()))
     assert store.create('claude', idempotency_key='chave-2') == criado
+
+
+def test_claim_lock_serializes_same_process_workers_without_changing_state(tmp_path):
+    """Workers locais não devem disputar BEGIN IMMEDIATE em paralelo."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = JobStore(tmp_path / 'jobs.db')
+    jobs = [store.create('codex', idempotency_key=f'claim-{i}') for i in range(12)]
+
+    def claim_all():
+        claimed = []
+        while True:
+            job = store.claim_next(lease_seconds=30)
+            if job is None:
+                return claimed
+            claimed.append(job)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        claimed = [job for future in [pool.submit(claim_all) for _ in range(4)]
+                   for job in future.result()]
+
+    assert set(claimed) == set(jobs)
+    assert len(claimed) == len(jobs)

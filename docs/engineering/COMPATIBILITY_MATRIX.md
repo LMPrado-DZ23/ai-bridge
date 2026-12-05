@@ -12,6 +12,11 @@ Nenhuma célula é SUPPORTED sem teste executado.
 > reporta `cursor=discovered`, versão `2026.11.22-e9042b2`, via `node-shim`.
 > Autenticação continua `UNKNOWN`: o Cursor não expõe subcomando oficial de status;
 > o login informado pelo operador não é convertido em homologação live.
+>
+> O Qoder CLI também foi encontrado fora do `PATH`, em
+> `~/.qoder/bin/qodercli/qodercli.exe`, e o catálogo reporta
+> `qoder=discovered`, versão `1.1.106`, via `native`. Isso confirma instalação e
+> versão, não autenticação nem execução live.
 
 ## 1. Paridade funcional — codex-plugin-cc → AI Bridge
 

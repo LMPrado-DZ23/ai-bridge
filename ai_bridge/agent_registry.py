@@ -169,7 +169,8 @@ SPECS: tuple[AgentSpec, ...] = (
         id='qoder',
         label='Qoder',
         description='Agente de código com CLI de terminal.',
-        binaries=('qoder',),
+        binaries=('qoder', 'qodercli'),
+        path_hint='~/.qoder/bin/qodercli/qodercli.exe',
         docs='https://qoder.com',
     ),
     AgentSpec(
@@ -605,8 +606,9 @@ def _describe(spec: AgentSpec, *, which=shutil.which, probe=_probe_version,
     # Caminho já resolvido pela varredura tem precedência: Kimi Code instala em
     # ~/.kimi-code/bin, fora do PATH.
     hinted = getattr(spec, 'path_hint', '') or ''
-    if hinted and Path(hinted).is_file():
-        path = hinted
+    hinted_path = Path(hinted).expanduser() if hinted else None
+    if hinted_path and hinted_path.is_file():
+        path = str(hinted_path)
     if path is None:
         for binary in spec.binaries:
             found = which(binary)
@@ -759,16 +761,25 @@ def discover(*, force: bool = False, which=shutil.which,
     # Sondar 12 CLIs em sequência custava 27 s (aider e gemini respondem em 7-8 s).
     # Em paralelo o tempo cai para o da CLI mais lenta, e a ordem é preservada.
     specs = effective_specs()
+    # ``which`` is injectable for deterministic callers/tests. In that mode,
+    # do not leak real user-level hints (for example ~/.qoder) into the fake
+    # PATH being modeled; the production default still uses native hints.
+    if which is not shutil.which:
+        specs = [replace(spec, path_hint='') for spec in specs]
+
+    def describe(spec):
+        return _describe(spec, which=which, probe=probe, force=force)
+
     if len(specs) > 1:
         from concurrent.futures import ThreadPoolExecutor
 
         with ThreadPoolExecutor(max_workers=min(8, len(specs)),
                                 thread_name_prefix='ai-bridge-probe') as pool:
             agents = list(pool.map(
-                lambda spec: _describe(spec, which=which, probe=probe, force=force),
+                describe,
                 specs))
     else:
-        agents = [_describe(spec, which=which, probe=probe, force=force) for spec in specs]
+        agents = [describe(spec) for spec in specs]
     counts = {
         'total': len(agents),
         'discovered': sum(1 for a in agents if a['state'] == 'discovered'),

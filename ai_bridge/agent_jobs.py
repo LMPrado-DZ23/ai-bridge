@@ -10,6 +10,7 @@ Hardened in F1 (see docs/engineering/SECURITY_AUDIT.md):
 """
 import os
 import sqlite3
+import threading
 import time
 import uuid
 from contextlib import closing
@@ -34,6 +35,13 @@ TRANSITIONS = {
 
 # States that can never come back: a restart must not resurrect them.
 TERMINAL_STATES = frozenset({"succeeded", "failed", "timed_out", "cancelled", "interrupted"})
+
+# Workers do mesmo Supervisor são threads e compartilham o mesmo SQLite. A
+# transação ``BEGIN IMMEDIATE`` já garante exclusão entre processos, mas deixar
+# várias threads disputarem o lock nativo acrescenta espera p95 imprevisível.
+# Serializar só a tomada de lease reduz essa espera sem alterar a garantia
+# cross-process do SQLite.
+_CLAIM_LOCK = threading.Lock()
 
 
 class JobStore:
@@ -171,24 +179,25 @@ class JobStore:
         então dois workers nunca pegam o mesmo job.
         """
         now = time.time()
-        with closing(self.connect()) as db:
-            try:
-                db.execute("BEGIN IMMEDIATE")
-                row = db.execute(
-                    "SELECT id FROM jobs WHERE state='queued' ORDER BY created LIMIT 1"
-                ).fetchone()
-                if row is None:
+        with _CLAIM_LOCK:
+            with closing(self.connect()) as db:
+                try:
+                    db.execute("BEGIN IMMEDIATE")
+                    row = db.execute(
+                        "SELECT id FROM jobs WHERE state='queued' ORDER BY created LIMIT 1"
+                    ).fetchone()
+                    if row is None:
+                        db.rollback()
+                        return None
+                    cursor = db.execute(
+                        "UPDATE jobs SET state='running', updated=CURRENT_TIMESTAMP,"
+                        " updated_epoch=?, lease_until=? WHERE id=? AND state='queued'",
+                        (now, now + float(lease_seconds), row[0]))
+                    db.commit()
+                    return str(row[0]) if cursor.rowcount == 1 else None
+                except Exception:
                     db.rollback()
-                    return None
-                cursor = db.execute(
-                    "UPDATE jobs SET state='running', updated=CURRENT_TIMESTAMP,"
-                    " updated_epoch=?, lease_until=? WHERE id=? AND state='queued'",
-                    (now, now + float(lease_seconds), row[0]))
-                db.commit()
-                return str(row[0]) if cursor.rowcount == 1 else None
-            except Exception:
-                db.rollback()
-                raise
+                    raise
 
     def count(self):
         """Total de jobs no banco (sem o teto de `list`)."""

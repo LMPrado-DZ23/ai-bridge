@@ -19,6 +19,7 @@ deste branch é a seção abaixo, no HEAD `3a5fde42ada02de2d3268d2b0796ac4dafb7c
 | Auditoria independente | **PASS** | parecer final sem alterações no repositório |
 | Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, NSIS, resiliência quantitativa e parte documental ainda pendentes |
 | Cursor CLI | **PASS parcial** | launcher versionado resolvido sem shell; autenticação/live continuam não homologados |
+| Qoder CLI | **PASS parcial** | `~/.qoder/bin/qodercli/qodercli.exe` descoberto fora do `PATH`, versão `1.1.106`; autenticação/live continuam não homologados |
 
 Os artefatos privados desta verificação são identificados pelo HEAD acima; os hashes e
 comandos estão em `.codex-run/2026-12-05/` (diretório local ignorado, sem segredos).

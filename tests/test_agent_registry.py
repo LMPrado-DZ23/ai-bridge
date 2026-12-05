@@ -33,7 +33,13 @@ def _no_probe(path, args, timeout=None):
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache():
+def _clear_cache(monkeypatch, tmp_path):
+    # O catálogo agora reconhece instalações nativas fora do PATH (incluindo
+    # ~/.qoder). Isolar o HOME mantém os testes determinísticos em máquinas
+    # que tenham CLIs reais instaladas.
+    isolated_home = tmp_path / 'home'
+    monkeypatch.setenv('HOME', str(isolated_home))
+    monkeypatch.setenv('USERPROFILE', str(isolated_home))
     agent_registry.reset_cache()
     yield
     agent_registry.reset_cache()
@@ -436,6 +442,25 @@ def test_describe_prefers_the_hinted_path(tmp_path):
     entry = agent_registry._describe(spec, which=lambda name: None, probe=probe)
     assert entry['installed'] is True
     assert entry['path'] == str(exe)
+
+
+def test_describe_expands_user_in_hinted_path(tmp_path, monkeypatch):
+    exe = tmp_path / '.qoder' / 'bin' / 'qodercli' / 'qodercli.exe'
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b'')
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    spec = agent_registry.AgentSpec(id='qoder', label='Qoder', description='',
+                                   binaries=('qoder',),
+                                   path_hint='~/.qoder/bin/qodercli/qodercli.exe')
+    entry = agent_registry._describe(
+        spec,
+        which=lambda name: None,
+        probe=lambda executable, args: {'status': 'ok', 'version': '1.1.106', 'detail': ''},
+    )
+    assert entry['installed'] is True
+    assert entry['path'] == str(exe)
+    assert entry['version'] == '1.1.106'
 
 
 def test_describe_without_hint_still_reports_not_found():
