@@ -423,6 +423,40 @@ class Bridge:
     def set_tray(self, tray):
         self._tray = tray
 
+    def reconcile_proxy_clients(self) -> dict:
+        """Keep managed clients pointed at the proxy port chosen this launch.
+
+        The preferred port may be occupied after a restart, so the proxy can
+        legitimately select a fallback.  Persisted client configs must follow
+        that actual port or they retain a dead endpoint.
+        """
+        port = proxy.get_port()
+        if not port:
+            return {'ok': False, 'updated': [], 'errors': ['proxy parado']}
+        updated, errors = [], []
+        targets = (
+            ('claude_code', lambda: claude_code.state().connected,
+             lambda: claude_code.connect(port, cfg.claude_code_models())),
+            ('claude_desktop', lambda: claude_desktop.state().mode == 'bridge',
+             lambda: claude_desktop.connect(port)),
+            ('codex', lambda: codex_mod.state().connected,
+             lambda: codex_mod.connect(port)),
+        )
+        for target_id, is_connected, reconnect in targets:
+            try:
+                if not is_connected():
+                    continue
+                current = _target_state(target_id).get('port')
+                if current == port:
+                    continue
+                reconnect()
+                updated.append(target_id)
+                if target_id in ('claude_desktop', 'codex') and launchers.is_running(target_id):
+                    launchers.launch_target(target_id, restart=True)
+            except Exception as exc:  # noqa: BLE001 - one client cannot block startup
+                errors.append(f'{target_id}: {exc}')
+        return {'ok': not errors, 'port': port, 'updated': updated, 'errors': errors}
+
     # ── Window controls ──────────────────────────────────────────────────────
 
     def get_logs(self, limit=200):

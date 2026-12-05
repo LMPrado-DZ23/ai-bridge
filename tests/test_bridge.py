@@ -234,3 +234,24 @@ def test_clicking_original_mode_again_restarts_stale_claude_window(monkeypatch):
 
     assert result["ok"] is True
     assert calls == [("claude_desktop", True)]
+
+
+def test_reconcile_proxy_clients_updates_stale_managed_port(monkeypatch):
+    from ai_bridge import bridge as bridge_module
+
+    app = bridge_module.Bridge()
+    updates = []
+    monkeypatch.setattr(bridge_module.proxy, "get_port", lambda: 58563)
+    monkeypatch.setattr(bridge_module.claude_code, "state", lambda: Mock(connected=False))
+    monkeypatch.setattr(bridge_module.claude_desktop, "state", lambda: Mock(mode="bridge"))
+    monkeypatch.setattr(bridge_module.codex_mod, "state", lambda: Mock(connected=False))
+    monkeypatch.setattr(bridge_module.launchers, "is_running", lambda target: False)
+    monkeypatch.setattr(bridge_module, "_target_state", lambda target: {
+        "port": 38771 if target == "claude_desktop" else None,
+    })
+    monkeypatch.setattr(bridge_module.claude_desktop, "connect", lambda port: updates.append(port))
+
+    result = app.reconcile_proxy_clients()
+
+    assert result == {"ok": True, "port": 58563, "updated": ["claude_desktop"], "errors": []}
+    assert updates == [58563]

@@ -308,6 +308,20 @@ def is_configured(port=None) -> bool:
         return False
 
 
+def active_port() -> int | None:
+    """Return the port stored in the active AI Bridge gateway entry."""
+    try:
+        meta = _read_json(_META_FILE, "O índice configLibrary", default={})
+        config_id = _active_id(meta)
+        if not config_id:
+            return None
+        entry = _read_json(_entry_path(config_id), "A configuração ativa do gateway", default={})
+        match = re.match(r"^http://127\.0\.0\.1:(\d+)$", str(entry.get("inferenceGatewayBaseUrl", "")))
+        return int(match.group(1)) if match else None
+    except (RuntimeError, TypeError, ValueError):
+        return None
+
+
 def deployment_mode() -> str:
     try:
         data = _read_json(_APP_CONFIG, "A configuração local do Claude Desktop", default={})

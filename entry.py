@@ -204,6 +204,7 @@ def main():
     # `--browser` força o modo navegador mesmo quando a janela nativa existe.
     if '--browser' in sys.argv:
         bridge = Bridge()
+        bridge.reconcile_proxy_clients()
         try:
             bridge.recover_jobs()
         except Exception:
@@ -215,6 +216,7 @@ def main():
         import webview  # type: ignore[import]
     except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
         bridge = Bridge()
+        bridge.reconcile_proxy_clients()
         try:
             bridge.recover_jobs()
         except Exception:
@@ -222,6 +224,7 @@ def main():
         return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
     bridge = Bridge()
+    bridge.reconcile_proxy_clients()
 
     # Jobs de uma sessão anterior que morreram no meio viram `interrupted`.
     try:
