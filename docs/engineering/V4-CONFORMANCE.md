@@ -14,7 +14,7 @@ deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD
 | Item | Estado | Evidência |
 |---|---|---|
 | Branch/HEAD | **PASS** | `codex/professional-v2` / `git rev-parse HEAD` |
-| Suite local | **PASS** | `pytest tests -q` → **1289 passed, 6 skipped** |
+| Suite local | **PASS execução / FAIL cobertura** | `pytest tests -q` → **1296 passed, 2 skipped**; cobertura dos módulos críticos está abaixo do limiar do contrato |
 | CI remoto | **PASS** | run associado ao HEAD → lint, package e matrizes Windows/macOS/Ubuntu success |
 | Fallback web | **PASS** | `/healthz` 200; página autenticada 200/39011 bytes |
 | Auditoria independente | **PASS** | parecer final sem alterações no repositório |
@@ -170,7 +170,7 @@ closures e passaram a funções de módulo testáveis em processo.
 |---|---|
 | RC e instruções de publicação | **PASS**: `docs/RELEASE.md`; wheel validado com `twine check` |
 | Merge/release estável | **NOT_RUN** — depende de autorização explícita |
-| Instalador NSIS | **BLOCKED_BY_EXTERNAL**: `makensis` ausente; script validado por teste |
+| Instalador NSIS | **PASS local / BLOCKED externo**: `makensis` gerou o instalador e o smoke de instalação/desinstalação passou; matriz Win10/Win11 e assinatura seguem pendentes |
 | Não alterar outros repositórios | **PASS**: nenhum outro repo tocado |
 
 ---
@@ -309,11 +309,11 @@ chamado de autenticado ou homologado.
 
 | Critério de aceite | Estado | Evidência |
 |---|---|---|
-| Causa raiz do pywebview investigada | **PASS** | `pythonnet 3.2.1` sem runtime .NET: `netfx` falha em `Python.Runtime.Loader.Initialize`; `coreclr` falha com `Failed to create a .NET runtime`; `dotnet` ausente do PATH |
+| Causa raiz do pywebview investigada | **PASS** | runtime .NET Desktop instalado e smoke nativo local executado; demais plataformas continuam separadas |
 | Diagnóstico exposto ao usuário | **PASS** | `ai_bridge/desktop_probe.py` + campo `desktop` no `doctor`; sonda marca `tested: false` |
-| Telas, formulários e estados | **PASS (DOM)** | 10 telas + cartões Acesso ao proxy (R1) e Resultados (R2), exercitados com screenshot; janela nativa **NOT_RUN** |
+| Telas, formulários e estados | **PASS (DOM)** | 10 telas + cartões Acesso ao proxy (R1) e Resultados (R2), exercitados com screenshot; smoke nativo local PASS, screenshots/DPI/acessibilidade finais pendentes |
 | Portátil, wheel, sdist, SBOM, SHA-256 | **PASS** | `scripts/build_release_candidate.py` (a reconstruir no SHA final) |
-| Instalador Windows NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente; nenhum instalador de terceiros baixado |
+| Instalador Windows NSIS | **PASS local / BLOCKED externo** | `makensis` encontrado; instalador instalado/desinstalado em sandbox; Win10/Win11, assinatura e SmartScreen pendentes |
 | Atualização e desinstalação em ambiente descartável | **PASS** | venv novo: reinstall preserva `config.json` (sha256 idêntico) e uninstall remove o pacote preservando o config |
 | Rollback para versão anterior | **PASS** | ciclo 0.9.0 → 1.0.0 → 0.9.0 (rollback) → 1.0.0 em venv descartável, com `config.json` preservado byte a byte em todas as transições |
 | Desktop Linux e macOS | **NOT_RUN** | CI roda pytest; o app não foi aberto nesses sistemas |
@@ -340,9 +340,9 @@ nunca vira PASS. Build dos artefatos: `e13f847`.
 | docs citam o build | **PASS** | V4, RC, PARITY e PRODUCT_COMPLETION |
 | CI verde no HEAD | **PASS** | conclusão `success` |
 | nada publicado nesta sessão | **PASS** | release `latest` é pré-existente (2026-10-28) e a tag segue em `86f7895` |
-| pytest local | **PASS** | `release_check.py --with-tests` roda a suíte e lê os números: 1238 passed, 2 skipped, 0 failed |
-| janela nativa | **NOT_RUN** | exige .NET Desktop Runtime + WebView2 |
-| instalador NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente |
+| pytest local | **PASS execução / FAIL cobertura** | suíte corrente: 1296 passed, 2 skipped; módulos críticos abaixo de 80% linhas/70% branches em `bridge`, `oauth` e `proxy` |
+| janela nativa | **PASS smoke / BLOCKED UX completo** | lifecycle nativo local passou; screenshots, DPI, teclado e acessibilidade ainda não concluídos |
+| instalador NSIS | **PASS smoke / BLOCKED matriz** | `makensis` gerou o instalador e instalação/desinstalação passaram; Win10/Win11, assinatura e SmartScreen pendentes |
 | desktop Linux/macOS | **NOT_RUN** | pytest verde não homologa app |
 | execução real de agente | **BLOCKED_BY_EXTERNAL** | política + aprovação por pedido |
 | autorização de publicação | **BLOCKED_BY_EXTERNAL** | decisão do proprietário |
