@@ -6,6 +6,13 @@ Nenhuma célula é SUPPORTED sem teste executado.
 > Escopo desta sessão: ciclo **A/UX0**. Execução de agente está desligada por
 > política; a matriz registra o que existe hoje e o que depende de F2–F5.
 
+> **Verificação corrente (2026-12-05, HEAD `3a5fde4`):** no Windows local, o
+> `cursor-agent.cmd` autenticado pelo operador foi resolvido com segurança para
+> o `node.exe`/`index.js` versionado, sem executar `.cmd` ou PowerShell. O catálogo
+> reporta `cursor=discovered`, versão `2026.11.22-e9042b2`, via `node-shim`.
+> Autenticação continua `UNKNOWN`: o Cursor não expõe subcomando oficial de status;
+> o login informado pelo operador não é convertido em homologação live.
+
 ## 1. Paridade funcional — codex-plugin-cc → AI Bridge
 
 Referência de comportamento: plugin oficial da OpenAI para Claude Code
@@ -36,7 +43,7 @@ Estado medido nesta máquina (Windows 11, Python 3.12.10) com
 |---|---|---|---|---|---|
 | Codex CLI | `discovered` via **node-shim** (`codex.CMD` → `codex.js`) | `codex-cli 0.171.0` | UNKNOWN | desligada | `exec`, `review`, `doctor`, `mcp`, `--sandbox`, `--model`, `--cd` observados no `--help` real (digest `94e21bb1…`) |
 | Claude Code | `discovered` via **nativo** (`claude.CMD` → `claude.exe`) | `2.1.332 (Claude Code)` | UNKNOWN | desligada | `-p`, `--print`, `--output-format`, `--allowedTools`, `--add-dir` observados (digest `6fb1f883…`) |
-| Cursor CLI | `unavailable` (não está no PATH) | — | UNKNOWN | desligada | idem |
+| Cursor CLI | `discovered` via **node-shim** (`cursor-agent.cmd` → launcher versionado) | `2026.11.22-e9042b2` | UNKNOWN | desligada | `cursor-agent --version`; resolução segura coberta por `test_cursor_versioned_launcher_resolves_without_shell` |
 | GitHub Copilot CLI | `discovered` (`copilot-shim\copilot.EXE`) | erro (`exit 127`) | UNKNOWN | desligada | idem |
 | Gemini CLI | `unavailable` | — | UNKNOWN | desligada | idem |
 | OpenCode | `unavailable` | — | UNKNOWN | desligada | idem |

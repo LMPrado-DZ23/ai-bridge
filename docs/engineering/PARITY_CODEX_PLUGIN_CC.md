@@ -7,6 +7,11 @@ Legenda: **PASS** implementado e testado · **PARCIAL** mecanismo equivalente co
 escopo diferente · **AUSENTE** não implementado · **UNSUPPORTED** fora do escopo
 declarado.
 
+> **Atualização corrente (HEAD `3a5fde4`, 2026-12-05):** o launcher Windows do
+> Cursor agora é resolvido sem shell: `cursor-agent.cmd` → `node.exe` + `index.js`
+> versionados. Isso melhora descoberta/lançamento seguro, mas não prova autenticação
+> nem execução live; a política de execução continua desligada.
+
 ## Comandos do plugin
 
 | Comando do plugin | AI Bridge | Evidência | Observação |
@@ -69,7 +74,7 @@ executada pelo app.
 | **GitHub Copilot CLI** | implementado | instalado `1.0.117` | desconhecida (não testada) | disponível na política? não autorizado | **não executada** |
 | **Gemini CLI** | implementado | **instalado `0.71.1`** | desconhecida | não autorizado pela política | **não executada** |
 | **OpenCode** | implementado | **instalado `1.19.6`** | desconhecida | não autorizado pela política | **não executada** |
-| **Cursor** | implementado | **parcial** — `cursor-agent.CMD` recusado (`wrapper_rejected`) | não aplicável | bloqueada (wrapper) | **não executada** |
+| **Cursor** | implementado | **parcial** — `cursor-agent.CMD` resolvido para launcher versionado via `node-shim` | desconhecida | bloqueada pela política | **não executada** |
 | **Qwen · Kimi** | implementado | instalados `0.29.1` · `2.8.1` | desconhecida | plano montado (`-p`), execução não realizada | **não executada** |
 | **Aider** | implementado (2026-12-01) | `0.86.2` | desconhecida | `--message` + `--yes-always` verificados | **não executada** |
 | **Mistral Vibe** | implementado (2026-12-01) | `3.1.5` | desconhecida | `-p/--prompt` verificado | **não executada** |
@@ -91,10 +96,10 @@ execução". São duas camadas diferentes:
 Ter lançamento e não ter adaptador não é incompatibilidade: é trabalho pendente (R4).
 
 **Divergência com a premissa da sessão:** Cursor, Gemini CLI e OpenCode **não** estão sem
-binário — Gemini e OpenCode têm versão lida; Cursor existe como wrapper de shell recusado.
+binário — Gemini e OpenCode têm versão lida; Cursor tem launcher versionado resolvido sem
+executar o wrapper de shell.
 Copilot não sai 127: responde `1.0.117`. Nenhum deles é chamado de autenticado ou
-homologado; `UNSUPPORTED` é usado só para Cursor, por incompatibilidade de wrapper
-comprovada na medição.
+homologado; o que permanece não homologado é autenticação/execução live.
 
 **Não confundir** — declarado explicitamente:
 
