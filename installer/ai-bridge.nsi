@@ -34,9 +34,6 @@ InstallDir "$LOCALAPPDATA\Programs\AI Bridge"
 InstallDirRegKey HKCU "Software\AI Bridge" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-; Instalação por usuário: atalhos e registro em HKCU, não em all-users.
-SetShellVarContext current
-
 VIProductVersion "${APP_VERSION4}"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
@@ -66,6 +63,8 @@ VIAddVersionKey "LegalCopyright" "${APP_PUBLISHER}"
 ; ── Instalação ─────────────────────────────────────────────────────────────
 Section "AI Bridge (obrigatório)" SecCore
   SectionIn RO
+  ; Instalação por usuário: atalhos e registro em HKCU, não em all-users.
+  SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "${ROOT}\dist\${APP_EXE}"
   ; CLI opcional: só é embarcada se o binário de console foi construído.
@@ -94,10 +93,12 @@ Section "AI Bridge (obrigatório)" SecCore
 SectionEnd
 
 Section "Atalho na área de trabalho" SecDesktop
+  SetShellVarContext current
   CreateShortcut "$DESKTOP\AI Bridge.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\ai-bridge.ico" 0
 SectionEnd
 
 Section "Iniciar com o Windows (na bandeja)" SecAutostart
+  SetShellVarContext current
   WriteRegStr HKCU "${RUN_KEY}" "AI Bridge" '"$INSTDIR\${APP_EXE}" --tray'
 SectionEnd
 

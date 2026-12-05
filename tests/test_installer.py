@@ -42,7 +42,7 @@ def test_install_is_per_user_with_consistent_shell_context():
     atalhos em all-users — inconsistente com instalação por usuário."""
     text = NSI.read_text(encoding='utf-8')
     assert 'RequestExecutionLevel user' in text
-    assert text.count('SetShellVarContext current') == 2   # install + uninstall
+    assert text.count('SetShellVarContext current') == 4   # core, desktop, autostart + uninstall
 
 
 def test_uninstall_removes_autostart_and_shortcuts():
