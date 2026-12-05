@@ -355,6 +355,12 @@ def test_providers_screen_shows_diagnostics():
     assert 'ab-provider-item__diag' in JS
 
 
+def test_providers_screen_does_not_call_oauth_session_an_api_model_test():
+    """OAuth session validation must not claim that /models returned models."""
+    assert "test.verification === 'oauth_session'" in JS
+    assert 'Sessão OAuth válida · endpoint de modelos não testado' in JS
+
+
 def test_agents_screen_lists_installed_first_and_keeps_absent_ones_for_install():
     """Instalados primeiro; a ficha da CLI ausente continua visível porque é nela que
     aparece o comando oficial de instalar (mudança de 2026-12-01).

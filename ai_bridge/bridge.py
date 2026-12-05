@@ -862,6 +862,7 @@ class Bridge:
                 return {
                     'ok': True,
                     'oauth': True,
+                    'verification': 'oauth_session',
                     'source': resolved.source,
                     'protocol': resolved.protocol,
                     'base_url': resolved.base_url,

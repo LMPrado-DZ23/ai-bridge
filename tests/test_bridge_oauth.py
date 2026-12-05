@@ -84,6 +84,7 @@ def test_test_provider_validates_oauth_session(bridge, monkeypatch):
 
     assert res['ok'] is True
     assert res['oauth'] is True
+    assert res['verification'] == 'oauth_session'
     assert res['protocol'] == 'responses'
     assert res['account_id'] == 'acc-1'
 
