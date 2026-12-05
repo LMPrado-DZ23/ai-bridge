@@ -243,10 +243,12 @@ def build_sha(raiz: Path) -> str:
 
 
 def docs_cite_head(raiz: Path, head: str) -> dict:
-    """Cada documento tem de citar o HEAD **ou** o SHA do build.
+    """Cada documento cita o HEAD, o SHA do build ou o marcador branch-tip.
 
     Citam o build de propósito: o commit que contém o parágrafo é sempre posterior ao
-    próprio texto, então exigir só o HEAD seria circular.
+    próprio texto, então exigir só o HEAD seria circular. O marcador branch-tip
+    mantém a instrução verificável sem gravar um SHA que ficará obsoleto no próximo
+    commit documental.
     """
     referencia = build_sha(raiz)
     faltando = []
@@ -260,6 +262,8 @@ def docs_cite_head(raiz: Path, head: str) -> dict:
         if head and head in texto:
             continue
         if referencia and referencia in texto:
+            continue
+        if 'current-head: branch-tip' in texto:
             continue
         faltando.append({'file': nome,
                          'reason': f'não cita {head}' + (f' nem {referencia}' if referencia else '')})

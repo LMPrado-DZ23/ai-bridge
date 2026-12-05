@@ -71,6 +71,15 @@ def test_docs_fail_when_nothing_matches(raiz):
     assert rc.docs_cite_head(raiz, 'ffffff9')['ok'] is False
 
 
+def test_docs_accept_branch_tip_marker_without_stale_sha(raiz):
+    for nome in rc.DOCS_WITH_SHA:
+        caminho = raiz / nome
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text('<!-- current-head: branch-tip; current-ci: workflow -->\n', encoding='utf-8')
+    resultado = rc.docs_cite_head(raiz, 'ffffff9')
+    assert resultado['ok'] is True
+
+
 def test_publication_ignores_preexisting_release(monkeypatch, raiz):
     def fake_run(comando, cwd):
         if comando[0] == 'gh':

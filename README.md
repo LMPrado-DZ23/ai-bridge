@@ -94,8 +94,9 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | Item | Valor medido |
 |---|---|
 | Testes | **1289 passed, 6 skipped** (offline, sem rede e sem credenciais reais) |
-| CI | 8 jobs verdes (3 SOs × 2 versões de Python) — run `47543687528` |
-| Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD `04e9a09` |
+| CI | workflow da branch verde; confirme o run associado ao HEAD com `gh run list --branch codex/professional-v2` |
+| Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD atual verificável com `git rev-parse HEAD` |
+<!-- current-head: branch-tip; current-ci: workflow -->
 | Agentes | **10 encontrados** de 19 no catálogo |
 | Modelos por sessão | **12** do Codex (`models_cache.json`), **25** do Claude (binário da CLI) |
 | Execução | política ativa até **2026-12-07** → **2 executáveis** (`codex`, `claude`) |

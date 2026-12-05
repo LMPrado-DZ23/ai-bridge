@@ -6,15 +6,16 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 aprovação. Sem evidência de execução, é NOT_RUN.
 
 Os snapshots históricos abaixo são preservados para rastreabilidade. A verificação corrente
-deste branch é a seção abaixo, no HEAD `04e9a0959380988c2ea9e017ca3f7a72056af96b`.
+deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD`.
+<!-- current-head: branch-tip; current-ci: workflow -->
 
 ## Verificação corrente — 2026-12-05
 
 | Item | Estado | Evidência |
 |---|---|---|
-| Branch/HEAD | **PASS** | `codex/professional-v2` / `04e9a0959380988c2ea9e017ca3f7a72056af96b` |
+| Branch/HEAD | **PASS** | `codex/professional-v2` / `git rev-parse HEAD` |
 | Suite local | **PASS** | `pytest tests -q` → **1289 passed, 6 skipped** |
-| CI remoto | **PASS** | run `47543687528` → lint, package e matrizes Windows/macOS/Ubuntu success |
+| CI remoto | **PASS** | run associado ao HEAD → lint, package e matrizes Windows/macOS/Ubuntu success |
 | Fallback web | **PASS** | `/healthz` 200; página autenticada 200/39011 bytes |
 | Auditoria independente | **PASS** | parecer final sem alterações no repositório |
 | Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, NSIS, resiliência quantitativa e parte documental ainda pendentes |

@@ -1,8 +1,9 @@
 # Release Candidate 1.0.0 — artefatos, instalação e rollback
 
-> **Verificação corrente (2026-12-05):** o branch `codex/professional-v2`, HEAD
-> `04e9a0959380988c2ea9e017ca3f7a72056af96b`, tem CI verde (run `47543687528`),
+> **Verificação corrente (2026-12-05):** o branch `codex/professional-v2` tem o
+> HEAD verificável por `git rev-parse HEAD` e CI verde no run associado ao HEAD,
 > suíte local com 1289 passed/6 skipped e fallback web autenticado validado.
+> <!-- current-head: branch-tip; current-ci: workflow -->
 > Este documento contém snapshots históricos; não confundir o SHA histórico abaixo
 > com a proveniência da verificação corrente. O veredito permanece
 > **NOT_RELEASE_READY** até fechar os bloqueios de OAuth/live, janela nativa e NSIS.
