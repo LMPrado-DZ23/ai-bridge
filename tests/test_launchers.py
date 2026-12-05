@@ -52,6 +52,7 @@ def test_launch_claude_desktop_uses_installed_msix_app(monkeypatch):
     popen = Mock()
     monkeypatch.setattr(launchers.sys, "platform", "win32")
     monkeypatch.setattr(launchers.subprocess, "Popen", popen)
+    monkeypatch.setattr(launchers.Path, "is_file", lambda self: False)
     monkeypatch.setattr(launchers.Path, "glob", lambda self, pattern: [])
     monkeypatch.setattr(launchers, "_wait_for_desktop_main_process", Mock())
 
@@ -68,11 +69,30 @@ def test_launch_claude_desktop_prefers_anthropic_local_install(monkeypatch):
     monkeypatch.setattr(launchers.subprocess, "Popen", popen)
     monkeypatch.setattr(launchers, "_wait_for_desktop_main_process", Mock())
     exe = launchers.Path(r"C:\Users\tester\AppData\Local\AnthropicClaude\app-1\claude.exe")
+    monkeypatch.setattr(launchers.Path, "is_file", lambda self: False)
     monkeypatch.setattr(launchers.Path, "glob", lambda self, pattern: [exe])
 
     launchers.launch_target("claude_desktop")
 
     assert popen.call_args.args[0] == [str(exe)]
+
+
+def test_launch_claude_desktop_prefers_stable_root_launcher(monkeypatch):
+    popen = Mock()
+    monkeypatch.setattr(launchers.sys, "platform", "win32")
+    monkeypatch.setattr(launchers.subprocess, "Popen", popen)
+    monkeypatch.setattr(launchers, "_wait_for_desktop_main_process", Mock())
+    root = launchers.Path(launchers.os.environ.get("LOCALAPPDATA", "")) / "AnthropicClaude" / "claude.exe"
+    monkeypatch.setattr(launchers.Path, "is_file", lambda self: self == root)
+    monkeypatch.setattr(
+        launchers.Path,
+        "glob",
+        lambda self, pattern: [launchers.Path(r"C:\Users\tester\AppData\Local\AnthropicClaude\app-99\claude.exe")],
+    )
+
+    launchers.launch_target("claude_desktop")
+
+    assert popen.call_args.args[0] == [str(root)]
 
 
 def test_codex_target_no_longer_launches_cli(monkeypatch):

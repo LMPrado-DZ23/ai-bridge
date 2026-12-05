@@ -101,6 +101,16 @@ def _launch_msix_app(app_id: str):
 def _launch_claude_desktop():
     if sys.platform == "win32":
         local_app = Path(os.environ.get("LOCALAPPDATA", "")) / "AnthropicClaude"
+        # Squirrel/Anthropic installs expose a stable root launcher.  Starting
+        # a versioned executable directly can select a stale side-by-side
+        # build when more than one Claude shortcut exists on the machine.
+        stable_launcher = local_app / "claude.exe"
+        if stable_launcher.is_file():
+            kwargs = {"close_fds": True}
+            if getattr(subprocess, "CREATE_NO_WINDOW", 0):
+                kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+            subprocess.Popen([str(stable_launcher)], **kwargs)
+            return
         candidates = sorted(local_app.glob("app-*/claude.exe"), reverse=True)
         if candidates:
             kwargs = {"close_fds": True}
@@ -123,8 +133,8 @@ def _launch_codex_desktop():
     raise RuntimeError("A abertura automática do Codex Desktop não é suportada neste sistema.")
 
 
-def _wait_for_desktop_main_process(target_id: str, timeout: int = 12):
-    """Do not report a successful launch until the real desktop process exists."""
+def _wait_for_desktop_main_process(target_id: str, timeout: int = 30):
+    """Wait for the real window; first launch/update startup can be slow."""
     if sys.platform != "win32":
         return
     msix_path_pattern = r"*\WindowsApps\Claude_*\app\Claude.exe"
