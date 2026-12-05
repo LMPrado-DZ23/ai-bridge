@@ -5,6 +5,7 @@ Codex Desktop,UNKNOWN,OpenAI/Codex,UNKNOWN,responses,proxy local e configuraçã
 Codex CLI,UNKNOWN,OpenAI/Codex,UNKNOWN,responses,MCP bridge_health,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,execução MCP depende de política/contexto externo
 AI Bridge,1.0.0,DeepSeek,UNKNOWN,chat,tool calls e streaming,sim,VERIFIED_CONTRACT,docs/COMPATIBILITY.md,2026-12-05,sem credencial live nesta execução
 AI Bridge,1.0.0,DeepSeek,UNKNOWN,chat,descoberta de modelos,sim,VERIFIED_LIVE,docs/COMPATIBILITY.md,2026-12-05,GET /v1/models real autorizado; 2 modelos retornados; chat/streaming/tools permanecem sem homologação live
+AI Bridge,1.0.0,DeepSeek,UNKNOWN,chat,inferência sintética não-streaming,sim,VERIFIED_LIVE,docs/COMPATIBILITY.md,2026-12-05,POST /v1/chat/completions real autorizado; deepseek-chat respondeu HTTP 200 com max_tokens=1; streaming/tools permanecem sem homologação live
 AI Bridge,1.0.0,Ollama,UNKNOWN,chat,reasoning e streaming,sim,VERIFIED_CONTRACT,docs/COMPATIBILITY.md,2026-12-05,contrato coberto; endpoint local não exercitado nesta execução
 AI Bridge,1.0.0,OpenAI,UNKNOWN,chat,API key e descoberta de modelos,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Anthropic,UNKNOWN,anthropic,API key e Messages,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
