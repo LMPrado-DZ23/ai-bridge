@@ -42,8 +42,10 @@ configurada localmente para DeepSeek, sem registrar ou exibir a chave:
 ```text
 GET https://api.deepseek.com/v1/models → HTTP 200 → 2 modelos
 POST https://api.deepseek.com/v1/chat/completions (deepseek-chat, max_tokens=1) → HTTP 200
+POST .../chat/completions (stream=true) → HTTP 200 → eventos SSE delta/final
+POST .../chat/completions (tool_choice=function) → HTTP 200 → tool call e argumentos
 ```
 
-Essa evidência valida descoberta e uma inferência sintética não-streaming. Não promove
-streaming ou tool calling para `VERIFIED_LIVE`; essas capacidades continuam separadas
-na matriz até serem exercitadas com uma requisição real autorizada.
+Essa evidência valida descoberta, inferência sintética, streaming SSE e tool calling
+para o DeepSeek. Ela não promove automaticamente outras APIs ou clientes: cada
+provedor/protocolo continua separado na matriz.
