@@ -72,7 +72,7 @@ Conteúdo do portátil: `AI-Bridge.exe`, `ai-bridge-cli.exe`, `README.md`,
 | Sistema | Artefato | Estado | Evidência |
 |---|---|---|---|
 | **Windows 11 x64** | portátil (zip) | **VALIDADO** | extraído em pasta limpa; `ai-bridge-cli.exe doctor --json` → **exit 0** |
-| Windows x64 | instalador NSIS | **PARCIALMENTE VALIDADO** | gerado com NSIS, instalado/desinstalado silenciosamente e CLI executada; assinatura, SmartScreen e matriz Win10/Win11 ainda não testadas |
+| Windows x64 | instalador NSIS | **PARCIALMENTE VALIDADO** | `makensis` gerou o instalador, que foi instalado/desinstalado silenciosamente e teve a CLI executada; assinatura, SmartScreen e matriz Win10/Win11 ainda não testadas |
 | **Windows x64** | wheel | **VALIDADO** | instalado em venv limpo; upgrade 0.9.0 → 1.0.0 com config preservada |
 | Linux | wheel/sdist | **PARCIAL** | wheel é `py3-none-any`; testes e `ruff` verdes no CI (ubuntu 3.10/3.12); **app desktop não testado** (pywebview/GTK) |
 | macOS | wheel/sdist | **PARCIAL** | idem; testes verdes no CI (macos 3.10/3.12); **app desktop não testado** |
