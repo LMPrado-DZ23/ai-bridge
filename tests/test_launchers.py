@@ -167,6 +167,88 @@ def test_claude_detection_accepts_anthropic_desktop_install_path(monkeypatch):
     assert r"*\AnthropicClaude\app-*\claude.exe" in script
 
 
+@pytest.mark.parametrize('name', ['_claude_desktop_processes', '_codex_desktop_processes'])
+def test_desktop_detection_handles_non_windows_and_probe_failures(monkeypatch, name):
+    monkeypatch.setattr(launchers.sys, 'platform', 'linux')
+    assert getattr(launchers, name)() == []
+
+    monkeypatch.setattr(launchers.sys, 'platform', 'win32')
+    monkeypatch.setattr(launchers.subprocess, 'run', Mock(return_value=Mock(returncode=1, stdout='')))
+    assert getattr(launchers, name)() == []
+    monkeypatch.setattr(launchers.subprocess, 'run', Mock(return_value=Mock(returncode=0, stdout='{}')))
+    assert getattr(launchers, name)() == [{}]
+    monkeypatch.setattr(launchers.subprocess, 'run', Mock(side_effect=ValueError('bad json')))
+    assert getattr(launchers, name)() == []
+
+
+def test_is_running_only_reports_supported_desktop_targets(monkeypatch):
+    monkeypatch.setattr(launchers, '_claude_desktop_processes', lambda: [1])
+    monkeypatch.setattr(launchers, '_codex_desktop_processes', lambda: [])
+    assert launchers.is_running('claude_desktop') is True
+    assert launchers.is_running('codex') is False
+    assert launchers.is_running('claude_code') is False
+
+
+def test_msix_launcher_rejects_non_windows(monkeypatch):
+    monkeypatch.setattr(launchers.sys, 'platform', 'linux')
+    with pytest.raises(RuntimeError, match='requer Windows'):
+        launchers._launch_msix_app('Example.App')
+
+
+def test_claude_launcher_supports_macos_and_rejects_other_platforms(monkeypatch):
+    popen = Mock()
+    monkeypatch.setattr(launchers.subprocess, 'Popen', popen)
+    monkeypatch.setattr(launchers.sys, 'platform', 'darwin')
+    launchers._launch_claude_desktop()
+    popen.assert_called_once_with(['open', 'claude://claude.ai/new'])
+    monkeypatch.setattr(launchers.sys, 'platform', 'linux')
+    with pytest.raises(RuntimeError, match='não é suportada'):
+        launchers._launch_claude_desktop()
+    with pytest.raises(RuntimeError, match='não é suportada'):
+        launchers._launch_codex_desktop()
+
+
+def test_wait_for_desktop_is_noop_off_windows_and_rejects_bad_start(monkeypatch):
+    monkeypatch.setattr(launchers.sys, 'platform', 'linux')
+    launchers._wait_for_desktop_main_process('claude_desktop')
+    monkeypatch.setattr(launchers.sys, 'platform', 'win32')
+    monkeypatch.setattr(launchers.subprocess, 'run', Mock(return_value=Mock(returncode=24)))
+    with pytest.raises(RuntimeError, match='não iniciou corretamente'):
+        launchers._wait_for_desktop_main_process('claude_desktop', timeout=1)
+    launchers._wait_for_desktop_main_process('unknown', timeout=1)
+
+
+def test_restart_launches_missing_desktop_apps(monkeypatch):
+    monkeypatch.setattr(launchers, '_claude_desktop_processes', lambda: [])
+    monkeypatch.setattr(launchers, '_codex_desktop_processes', lambda: [])
+    claude = Mock()
+    codex = Mock()
+    wait = Mock()
+    monkeypatch.setattr(launchers, '_launch_claude_desktop', claude)
+    monkeypatch.setattr(launchers, '_launch_codex_desktop', codex)
+    monkeypatch.setattr(launchers, '_wait_for_desktop_main_process', wait)
+    assert launchers._restart_claude_desktop() == {'launched': True, 'restarted': False}
+    assert launchers._restart_codex_desktop() == {'launched': True, 'restarted': False}
+    claude.assert_called_once_with()
+    codex.assert_called_once_with()
+
+
+def test_resolve_cli_finds_path_and_local_codex_candidate(monkeypatch, tmp_path):
+    monkeypatch.setattr(launchers.shutil, 'which', lambda command: r'C:\bin' + '\\' + command + '.exe')
+    assert launchers._resolve_cli('codex').endswith('codex.exe')
+    monkeypatch.setattr(launchers.shutil, 'which', lambda command: None)
+    candidate = tmp_path / 'codex.exe'
+    candidate.write_text('fixture', encoding='utf-8')
+    monkeypatch.setattr(launchers.os, 'environ', {'LOCALAPPDATA': str(tmp_path)})
+    monkeypatch.setattr(launchers.Path, 'glob', lambda self, pattern: [candidate])
+    assert launchers._resolve_cli('codex') == str(candidate)
+
+
+def test_launch_target_rejects_unknown_client():
+    with pytest.raises(RuntimeError, match='Aplicativo desconhecido'):
+        launchers.launch_target('unknown')
+
+
 # ─── linha de comando do terminal (revisão adversarial) ────
 
 def _capture(monkeypatch, *, wt_path=None, exe=r'C:\Tools\codex.exe'):
