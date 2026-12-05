@@ -195,7 +195,7 @@
           </div>
 
           <div id="target-model-select-wrap" class="ab-field" hidden>
-            <label for="target-model-select" class="ab-label">Modelo padrão para novas sessões do Codex</label>
+            <label id="target-model-label" for="target-model-select" class="ab-label">Modelo padrão para novas sessões do Codex</label>
             <select id="target-model-select" class="ab-input">
               <option value="">Nenhum modelo configurado</option>
             </select>
@@ -228,7 +228,7 @@
               </button>
               <div>
                 <h1 class="ab-page-title">Provedores</h1>
-                <p class="ab-page-sub">Assinaturas OAuth, chaves de API e endpoints personalizados</p>
+              <p class="ab-page-sub">Assinaturas OAuth, chaves de API e endpoints personalizados. O catálogo completo aparece em Adicionar.</p>
               </div>
             </div>
             <button id="btn-add-from-providers" class="ab-btn ab-btn--primary" type="button">
@@ -237,6 +237,7 @@
             </button>
           </div>
           <div id="provider-list-screen" class="ab-provider-list"></div>
+          <p id="provider-catalog-hint" class="ab-hint"></p>
         </section>
 
         <!-- Screen: Agents (descoberta read-only) -->

@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 
 def _run_hidden(command, **kwargs):
@@ -26,7 +27,7 @@ def _claude_desktop_processes():
         return []
     script = r"""
 $items = Get-CimInstance Win32_Process -Filter "name='Claude.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' } |
+  Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.ExecutablePath -like '*\AnthropicClaude\app-*\claude.exe' } |
   Select-Object ProcessId, ExecutablePath
 $items | ConvertTo-Json -Compress
 """
@@ -99,6 +100,14 @@ def _launch_msix_app(app_id: str):
 
 def _launch_claude_desktop():
     if sys.platform == "win32":
+        local_app = Path(os.environ.get("LOCALAPPDATA", "")) / "AnthropicClaude"
+        candidates = sorted(local_app.glob("app-*/claude.exe"), reverse=True)
+        if candidates:
+            kwargs = {"close_fds": True}
+            if getattr(subprocess, "CREATE_NO_WINDOW", 0):
+                kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+            subprocess.Popen([str(candidates[0])], **kwargs)
+            return
         _launch_msix_app("Claude_pzs8sxrjxfjjc!Claude")
         return
     if sys.platform == "darwin":
@@ -118,14 +127,17 @@ def _wait_for_desktop_main_process(target_id: str, timeout: int = 12):
     """Do not report a successful launch until the real desktop process exists."""
     if sys.platform != "win32":
         return
+    msix_path_pattern = r"*\WindowsApps\Claude_*\app\Claude.exe"
     if target_id == "claude_desktop":
         process_name = "Claude.exe"
-        path_pattern = r"*\WindowsApps\Claude_*\app\Claude.exe"
+        path_pattern = r"*\AnthropicClaude\app-*\claude.exe"
         app_name = "Claude Desktop"
+        path_clause = f"$_.Path -like '{path_pattern}' -or $_.Path -like '{msix_path_pattern}'"
     elif target_id == "codex":
         process_name = "ChatGPT.exe"
         path_pattern = r"*\WindowsApps\OpenAI.Codex_*\app\ChatGPT.exe"
         app_name = "Codex Desktop"
+        path_clause = f"$_.Path -like '{path_pattern}'"
     else:
         return
 
@@ -133,7 +145,7 @@ def _wait_for_desktop_main_process(target_id: str, timeout: int = 12):
 $deadline = (Get-Date).AddSeconds({int(timeout)})
 do {{
   $app = Get-Process -Name '{process_name.removesuffix(".exe")}' -ErrorAction SilentlyContinue |
-    Where-Object {{ $_.Path -like '{path_pattern}' -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle }}
+    Where-Object {{ ({path_clause}) -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle }}
   if ($app) {{ exit 0 }}
   Start-Sleep -Milliseconds 250
 }} while ((Get-Date) -lt $deadline)
@@ -203,25 +215,25 @@ def _restart_claude_desktop():
 
     script = r"""
 $apps = Get-Process -Name Claude -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.MainWindowHandle -ne 0 }
+  Where-Object { ($_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.Path -like '*\AnthropicClaude\app-*\claude.exe') -and $_.MainWindowHandle -ne 0 }
 foreach ($app in $apps) { [void]$app.CloseMainWindow() }
 $deadline = (Get-Date).AddSeconds(6)
 do {
   Start-Sleep -Milliseconds 250
   $remaining = Get-CimInstance Win32_Process -Filter "name='Claude.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.CommandLine -notmatch '--type=' }
+    Where-Object { ($_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.ExecutablePath -like '*\AnthropicClaude\app-*\claude.exe') -and $_.CommandLine -notmatch '--type=' }
 } while ($remaining -and (Get-Date) -lt $deadline)
 if ($remaining) {
   Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class AiBridgeWindowState { [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd); }'
   $visible = Get-Process -Name Claude -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.MainWindowHandle -ne 0 -and [AiBridgeWindowState]::IsWindowVisible($_.MainWindowHandle) }
+    Where-Object { ($_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.Path -like '*\AnthropicClaude\app-*\claude.exe') -and $_.MainWindowHandle -ne 0 -and [AiBridgeWindowState]::IsWindowVisible($_.MainWindowHandle) }
   if ($visible) { exit 23 }
   foreach ($root in $remaining) { Stop-Process -Id $root.ProcessId -Force -ErrorAction SilentlyContinue }
   $deadline = (Get-Date).AddSeconds(6)
   do {
     Start-Sleep -Milliseconds 250
     $remaining = Get-CimInstance Win32_Process -Filter "name='Claude.exe'" -ErrorAction SilentlyContinue |
-      Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.CommandLine -notmatch '--type=' }
+      Where-Object { ($_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.ExecutablePath -like '*\AnthropicClaude\app-*\claude.exe') -and $_.CommandLine -notmatch '--type=' }
   } while ($remaining -and (Get-Date) -lt $deadline)
 }
 if ($remaining) { exit 23 }

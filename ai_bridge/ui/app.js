@@ -10,6 +10,27 @@ const ICONS = {
   bridge:         `<img src="assets/icons/bridge-mark.svg" class="ab-brand-mark ab-brand-mark--bridge" alt="AI Bridge">`,
 };
 
+const PROVIDER_LOGOS = {
+  anthropic: 'anthropic.svg', claude: 'anthropic.svg',
+  'claude code': 'anthropic.svg', 'claude desktop': 'anthropic.svg',
+  google: 'google.svg', gemini: 'googlegemini.svg',
+  'google gemini': 'googlegemini.svg', 'google gemini (api key)': 'googlegemini.svg',
+  openrouter: 'openrouter.svg', deepseek: 'deepseek.svg',
+  openai: 'openai.svg', codex: 'openai.svg',
+  mistral: 'mistralai.svg', mistralai: 'mistralai.svg', groq: 'groq.svg',
+  together: 'togetherai.svg', 'together ai': 'togetherai.svg',
+  ollama: 'ollama.svg', xai: 'x.svg', qwen: 'qwen.svg',
+  'github copilot': 'githubcopilot.svg', copilot: 'githubcopilot.svg',
+};
+
+function providerLogo(name) {
+  const file = PROVIDER_LOGOS[String(name || '').trim().toLowerCase()];
+  const initial = escHtml((name || '?').trim().charAt(0).toUpperCase());
+  return file
+    ? `<img class="ab-provider-logo" src="assets/brands/providers/${file}" alt="" aria-hidden="true" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="ab-provider-logo__fallback" hidden>${initial}</span>`
+    : `<span class="ab-provider-logo__fallback">${initial}</span>`;
+}
+
 // ── State ─────────────────────────────────────────────────────────────────────
 
 let _state = { ok: false, providers: [], targets: [], proxy_running: false, port: null };
@@ -17,6 +38,7 @@ let _currentScreen = 'home';
 let _currentTarget = null;
 let _refreshTimer = null;
 let _editingProvider = null;
+let _providerTests = Object.create(null);
 
 // ── Pywebview bridge ───────────────────────────────────────────────────────────
 //
@@ -407,7 +429,11 @@ function renderTarget(key) {
   // Codex default model selection. This changes only the default model, not login/auth.
   const modelWrap = document.getElementById('target-model-select-wrap');
   const modelSelect = document.getElementById('target-model-select');
+  const modelLabel = document.getElementById('target-model-label');
   if (modelWrap) modelWrap.hidden = t.id !== 'codex';
+  if (modelLabel) modelLabel.textContent = t.id === 'codex'
+    ? 'Modelo padrão para novas sessões do Codex'
+    : 'Modelo padrão para novas sessões';
   if (modelSelect && t.id === 'codex') {
     const models = _state.models || [];
     modelSelect.innerHTML = models.length
@@ -427,6 +453,13 @@ function renderTarget(key) {
 async function renderProviders() {
   const container = document.getElementById('provider-list-screen');
   if (!container) return;
+  const catalogHint = document.getElementById('provider-catalog-hint');
+  const catalog = await api('get_catalog');
+  if (catalogHint && catalog?.ok) {
+    const entries = catalog.catalog || [];
+    const modelCount = entries.reduce((n, e) => n + String(e.models || '').split(/\r?\n/).filter(Boolean).length, 0);
+    catalogHint.textContent = `Catálogo disponível: ${entries.length} provedores e ${modelCount} modelos sugeridos. Modelos reais dependem do endpoint e podem ser importados pelo botão Testar conexão.`;
+  }
   // Diagnóstico local: credencial, validade e URL do request por provedor.
   const diag = await api('provider_diagnostics');
   const info = {};
@@ -434,7 +467,8 @@ async function renderProviders() {
 
   const providers = _state.providers || [];
   if (providers.length === 0) {
-    container.innerHTML = '<div class="ab-empty">Nenhum provedor configurado.</div>';
+    container.innerHTML = '<div class="ab-empty">Nenhum provedor configurado.<br><button class="ab-btn ab-btn--primary ab-btn--sm" data-open-add>Adicionar provedor</button></div>';
+    container.querySelector('[data-open-add]')?.addEventListener('click', () => go('add'));
     return;
   }
 
@@ -451,9 +485,15 @@ async function renderProviders() {
         : '<span class="ab-badge ab-badge--api">API key</span>';
     const session = (isOauth && !auth.connected)
       ? '<span class="ab-badge ab-badge--off">sem sessão</span>' : '';
-    const meta = [p.base_url || '', modelCount ? `${modelCount} modelo${modelCount === 1 ? '' : 's'}` : '']
+    const test = _providerTests[p.name];
+    const status = test?.ok
+      ? `<span class="ab-provider-status ab-provider-status--ok">API testada · ${test.models_count ?? modelCount} modelo(s) retornado(s)</span>`
+      : test
+        ? `<span class="ab-provider-status ab-provider-status--error">Teste falhou · ${escHtml(test.error || 'erro não informado')}</span>`
+        : '<span class="ab-provider-status ab-provider-status--unknown">Não testada nesta sessão</span>';
+    const meta = [p.base_url || '', `${modelCount} modelo${modelCount === 1 ? '' : 's'} cadastrado${modelCount === 1 ? '' : 's'}`]
       .filter(Boolean).join(' · ');
-    const initial = escHtml((p.name || '?').trim().charAt(0).toUpperCase());
+    const modelList = (p.models || []).map(m => m.label || m.id || m).filter(Boolean);
     const loginBtn = (isOauth && !auth.connected)
       ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" data-login="${escHtml(p.name)}">Entrar</button>` : '';
     const reauthBtn = (isOauth && auth.connected)
@@ -469,20 +509,34 @@ async function renderProviders() {
       ? `<div class="ab-provider-item__diag ab-hint">${escHtml(diagParts.join(' · '))}</div>` : '';
 
     return `<div class="ab-provider-item">
-      <div class="ab-provider-item__icon">${initial}</div>
+      <div class="ab-provider-item__icon">${providerLogo(p.name)}</div>
       <div class="ab-provider-item__info">
         <div class="ab-provider-item__name">${escHtml(p.name)} ${badge} ${session}</div>
         <div class="ab-provider-item__sub">${escHtml(meta)}</div>
+        <div class="ab-provider-item__status">${status}</div>
+        <div class="ab-provider-models" title="Modelos cadastrados">${modelList.length ? modelList.map(m => `<span>${escHtml(m)}</span>`).join('') : '<span>nenhum modelo cadastrado — use Editar → Testar conexão → importar</span>'}</div>
         ${diagLine}
       </div>
       <div class="ab-provider-item__actions">
         ${loginBtn}
         ${reauthBtn}
+        <button class="ab-btn ab-btn--ghost ab-btn--sm" data-test-provider="${escHtml(p.name)}">Testar API</button>
         <button class="ab-btn ab-btn--ghost ab-btn--sm" data-edit="${escHtml(p.name)}">Editar</button>
         <button class="ab-btn ab-btn--ghost ab-btn--sm ab-btn-danger" data-remove="${escHtml(p.name)}">Remover</button>
       </div>
     </div>`;
   }).join('');
+
+  container.querySelectorAll('[data-test-provider]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const name = btn.dataset.testProvider;
+      btn.disabled = true; btn.textContent = 'Testando…';
+      const result = await api('test_provider', '', '', name);
+      _providerTests[name] = result || { ok: false, error: 'O servidor local não respondeu.' };
+      btn.disabled = false; btn.textContent = 'Testar API';
+      await renderProviders();
+    });
+  });
 
   container.querySelectorAll('[data-login]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -739,7 +793,7 @@ async function renderAgents(force = false) {
 
   list.innerHTML = agents.map(agent => {
     const badge = AGENT_STATE_BADGE[agent.state] || '<span class="ab-badge ab-badge--off">estado desconhecido</span>';
-    const initial = escHtml((agent.label || '?').trim().charAt(0).toUpperCase());
+    const agentName = escHtml(agent.label || agent.id);
     const versionText = agentVersionLabel(agent);
     const detail = (agent.version_detail && agent.version_status !== 'ok') ? agent.version_detail : '';
     const note = escHtml(detail ? `${versionText} — ${detail}` : versionText);
@@ -754,7 +808,7 @@ async function renderAgents(force = false) {
     const launch = agent.launch || {};
     const via = launch.via === 'node-shim' ? 'via node' : (launch.via === 'native' ? 'nativo' : '');
     return `<div class="ab-provider-item">
-      <div class="ab-provider-item__icon">${initial}</div>
+      <div class="ab-provider-item__icon">${providerLogo(agentName)}</div>
       <div class="ab-provider-item__info">
         <div class="ab-provider-item__name">${escHtml(agent.label || agent.id)} ${badge} ${via ? `<span class="ab-badge ab-badge--api">${escHtml(via)}</span>` : ''}</div>
         <div class="ab-provider-item__sub" title="${escHtml(agent.path || '')}">${escHtml(agent.path || agent.reason || '')}</div>
@@ -1342,7 +1396,10 @@ async function renderMcp() {
   list.setAttribute('aria-busy', 'false');
 
   if (!res || res.ok !== true) {
-    if (summary) summary.textContent = `Erro: ${(res && res.error) || 'falha ao ler o servidor MCP'}`;
+    const reason = (res && res.error) || 'servidor local indisponível';
+    if (summary) summary.textContent = reason.includes('Failed to fetch')
+      ? 'Não foi possível falar com o AI Bridge local. Abra o aplicativo e tente Atualizar.'
+      : `Erro ao ler o servidor MCP: ${reason}`;
     list.innerHTML = '';
     return;
   }

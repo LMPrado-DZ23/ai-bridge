@@ -52,6 +52,7 @@ def test_launch_claude_desktop_uses_installed_msix_app(monkeypatch):
     popen = Mock()
     monkeypatch.setattr(launchers.sys, "platform", "win32")
     monkeypatch.setattr(launchers.subprocess, "Popen", popen)
+    monkeypatch.setattr(launchers.Path, "glob", lambda self, pattern: [])
     monkeypatch.setattr(launchers, "_wait_for_desktop_main_process", Mock())
 
     launchers.launch_target("claude_desktop")
@@ -59,6 +60,19 @@ def test_launch_claude_desktop_uses_installed_msix_app(monkeypatch):
     args = popen.call_args.args[0]
     assert args[0] == "explorer.exe"
     assert args[1] == r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude"
+
+
+def test_launch_claude_desktop_prefers_anthropic_local_install(monkeypatch):
+    popen = Mock()
+    monkeypatch.setattr(launchers.sys, "platform", "win32")
+    monkeypatch.setattr(launchers.subprocess, "Popen", popen)
+    monkeypatch.setattr(launchers, "_wait_for_desktop_main_process", Mock())
+    exe = launchers.Path(r"C:\Users\tester\AppData\Local\AnthropicClaude\app-1\claude.exe")
+    monkeypatch.setattr(launchers.Path, "glob", lambda self, pattern: [exe])
+
+    launchers.launch_target("claude_desktop")
+
+    assert popen.call_args.args[0] == [str(exe)]
 
 
 def test_codex_target_no_longer_launches_cli(monkeypatch):
@@ -116,10 +130,21 @@ def test_restart_waits_for_actual_windows_main_process(monkeypatch):
     launchers._wait_for_desktop_main_process("claude_desktop", timeout=4)
 
     script = run.call_args.args[0][-1]
+    assert r"*\AnthropicClaude\app-*\claude.exe" in script
     assert r"*\WindowsApps\Claude_*\app\Claude.exe" in script
     assert "MainWindowHandle -ne 0" in script
     assert "MainWindowTitle" in script
     assert "AddSeconds(4)" in script
+
+
+def test_claude_detection_accepts_anthropic_desktop_install_path(monkeypatch):
+    run = Mock(return_value=Mock(returncode=0, stdout='[{"ProcessId": 10}]', stderr=""))
+    monkeypatch.setattr(launchers.sys, "platform", "win32")
+    monkeypatch.setattr(launchers.subprocess, "run", run)
+
+    assert launchers._claude_desktop_processes() == [{"ProcessId": 10}]
+    script = run.call_args.args[0][-1]
+    assert r"*\AnthropicClaude\app-*\claude.exe" in script
 
 
 # ─── linha de comando do terminal (revisão adversarial) ────
