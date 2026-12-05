@@ -17,8 +17,8 @@ deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD
 | Suite local | **PASS** | `pytest tests -q` → **1353 passed, 2 skipped**; cobertura integral de linhas 84,1% e módulos críticos nos limiares do contrato |
 | CI remoto | **PASS** | run associado ao HEAD → lint, package e matrizes Windows/macOS/Ubuntu success |
 | Fallback web | **PASS** | `/healthz` 200; página autenticada 200/39011 bytes |
-| Auditoria independente | **PASS** | revisor distinto confirmou o HEAD `dec0b07` e o CI; parecer em `evidence/G10/independent-audit-dec0b07.md` |
-| Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, NSIS, resiliência quantitativa e parte documental ainda pendentes |
+| Auditoria independente | **PASS** | revalidação independente confirmou o HEAD `fcaa125`; parecer em `evidence/G10/independent-audit-fcaa125.md` |
+| Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, instalação limpa Windows, assinatura e resiliência quantitativa ainda pendentes |
 | Cursor CLI | **PASS parcial** | launcher versionado resolvido sem shell; autenticação/live continuam não homologados |
 | Qoder CLI | **PASS parcial** | `~/.qoder/bin/qodercli/qodercli.exe` descoberto fora do `PATH`, versão `1.1.106`; autenticação/live continuam não homologados |
 
