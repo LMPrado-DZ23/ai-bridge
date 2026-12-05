@@ -6,8 +6,6 @@ the bridge contract without changing a real client profile or contacting a provi
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import pytest
-
 from ai_bridge import bridge as mod
 from ai_bridge.bridge import Bridge
 
