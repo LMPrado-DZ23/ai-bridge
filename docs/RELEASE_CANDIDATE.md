@@ -1,8 +1,8 @@
 # Release Candidate 1.0.0 — artefatos, instalação e rollback
 
-> **Verificação corrente (2026-12-05):** o branch `codex/professional-v2` tem o
+> **Verificação corrente (2026-12-06):** o branch `codex/professional-v2` tem o
 > HEAD verificável por `git rev-parse HEAD` e CI verde no run associado ao HEAD,
-> suíte local com 1296 passed/2 skipped e fallback web autenticado validado.
+> suíte integral com 1353 passed/2 skipped e cobertura de linhas total de 84,1%.
 > <!-- current-head: branch-tip; current-ci: workflow -->
 > Este documento contém snapshots históricos; não confundir o SHA histórico abaixo
 > com a proveniência da verificação corrente. O veredito permanece

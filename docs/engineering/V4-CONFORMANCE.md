@@ -14,10 +14,10 @@ deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD
 | Item | Estado | Evidência |
 |---|---|---|
 | Branch/HEAD | **PASS** | `codex/professional-v2` / `git rev-parse HEAD` |
-| Suite local | **PASS execução / FAIL cobertura** | `pytest tests -q` → **1296 passed, 2 skipped**; cobertura dos módulos críticos está abaixo do limiar do contrato |
+| Suite local | **PASS** | `pytest tests -q` → **1353 passed, 2 skipped**; cobertura integral de linhas 84,1% e módulos críticos nos limiares do contrato |
 | CI remoto | **PASS** | run associado ao HEAD → lint, package e matrizes Windows/macOS/Ubuntu success |
 | Fallback web | **PASS** | `/healthz` 200; página autenticada 200/39011 bytes |
-| Auditoria independente | **PASS** | parecer final sem alterações no repositório |
+| Auditoria independente | **NOT_RUN** | parecer independente do HEAD final registrado no pacote privado; aprovação formal do gate ainda separada |
 | Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, NSIS, resiliência quantitativa e parte documental ainda pendentes |
 | Cursor CLI | **PASS parcial** | launcher versionado resolvido sem shell; autenticação/live continuam não homologados |
 | Qoder CLI | **PASS parcial** | `~/.qoder/bin/qodercli/qodercli.exe` descoberto fora do `PATH`, versão `1.1.106`; autenticação/live continuam não homologados |
@@ -340,7 +340,7 @@ nunca vira PASS. Build dos artefatos: `e13f847`.
 | docs citam o build | **PASS** | V4, RC, PARITY e PRODUCT_COMPLETION |
 | CI verde no HEAD | **PASS** | conclusão `success` |
 | nada publicado nesta sessão | **PASS** | release `latest` é pré-existente (2026-10-28) e a tag segue em `86f7895` |
-| pytest local | **PASS execução / FAIL cobertura** | suíte corrente: 1296 passed, 2 skipped; módulos críticos abaixo de 80% linhas/70% branches em `bridge`, `oauth` e `proxy` |
+| pytest local | **PASS** | suíte corrente: 1353 passed, 2 skipped; cobertura integral 84,1% de linhas; detalhes em `.codex-run/2026-12-05/coverage-dfd3961.json` |
 | janela nativa | **PASS smoke / BLOCKED UX completo** | lifecycle nativo local passou; screenshots, DPI, teclado e acessibilidade ainda não concluídos |
 | instalador NSIS | **PASS smoke / BLOCKED matriz** | `makensis` gerou o instalador e instalação/desinstalação passaram; Win10/Win11, assinatura e SmartScreen pendentes |
 | desktop Linux/macOS | **NOT_RUN** | pytest verde não homologa app |
