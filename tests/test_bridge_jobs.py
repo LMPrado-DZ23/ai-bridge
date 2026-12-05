@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ai_bridge import agent_registry
+from ai_bridge import agent_registry, execution_policy, runtime
 from ai_bridge.adapters.contract import LaunchPlan
 from ai_bridge.agent_jobs import JobStore
 from ai_bridge.bridge import Bridge
@@ -95,6 +95,29 @@ def test_preview_rejects_bad_workspace(fake_codex, tmp_path):
     payload = Bridge().preview_agent_run('codex', 'delegate',
                                          str(tmp_path / 'nao-existe'), 'p')
     assert payload['ok'] is False
+
+
+def test_preview_explains_workspace_outside_active_policy(monkeypatch, fake_codex, tmp_path):
+    allowed_root = tmp_path / 'allowed'
+    allowed_root.mkdir()
+    requested_root = tmp_path / 'requested'
+    requested_root.mkdir()
+    policy = execution_policy.ExecutionPolicy(
+        enabled=True,
+        agents=('codex', 'claude'),
+        workspace_roots=(str(allowed_root),),
+        source='test-policy',
+    )
+    monkeypatch.setattr(runtime, 'current_policy', lambda: policy)
+
+    payload = Bridge().preview_agent_run(
+        'codex', 'delegate', str(requested_root), 'revise o diff')
+
+    assert payload['ok'] is True
+    assert payload['execution_enabled'] is True
+    assert payload['policy_request_allowed'] is False
+    assert payload['policy_workspace_roots'] == [str(allowed_root)]
+    assert payload['blocked_reason'] == 'workspace fora das raízes autorizadas'
 
 
 def test_preview_rejects_empty_prompt(tmp_path, fake_codex):

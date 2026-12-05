@@ -1204,7 +1204,7 @@ class Bridge:
         except (ValueError, execution.Unsupported) as exc:
             return {'ok': False, 'error': str(exc), 'modes': caps.get('modes', {})}
 
-        from . import runtime
+        from . import execution_policy, runtime
 
         policy = runtime.current_policy()
         payload = run_plan.to_dict()
@@ -1213,8 +1213,14 @@ class Bridge:
         payload['modes'] = caps.get('modes', {})
         payload['execution_enabled'] = policy.allows()
         payload['policy_source'] = policy.source
-        payload['blocked_reason'] = '' if policy.allows() else (
-            policy.reason or 'execução desativada: crie uma política de execução')
+        payload['policy_agents'] = list(policy.agents)
+        payload['policy_workspace_roots'] = list(policy.workspace_roots)
+        allowed, reason = execution_policy.check(
+            policy, agent=agent, workspace=workspace,
+            timeout=int(timeout), max_output=int(max_output))
+        payload['policy_request_allowed'] = bool(allowed)
+        payload['blocked_reason'] = '' if allowed else (
+            reason or 'execução desativada: crie uma política de execução')
         return payload
 
     def provider_diagnostics(self) -> dict:
