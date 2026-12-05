@@ -1,9 +1,11 @@
 # Product Completion — R1 a R7
 
-Roadmap escrito em 2026-11-30; **estado abaixo remedido no HEAD `e13f847`**. O texto original
+Roadmap escrito em 2026-11-30; **estado abaixo verificado no HEAD da branch por `git rev-parse HEAD`**. O texto original
 dizia "nada implementado nesta sessão", o que deixou de ser verdade quando R1–R6 começaram a
 ser entregues: leia o estado de cada fase, não este parágrafo de abertura. Cada fase traz
 estado, aceite, teste e dependência.
+
+<!-- current-head: branch-tip; current-ci: workflow -->
 
 Regra que vale para o documento inteiro: enquanto R1–R6 não estiverem aceitos (ou com
 bloqueio externo escrito), o produto **não** pode ser declarado concluído.

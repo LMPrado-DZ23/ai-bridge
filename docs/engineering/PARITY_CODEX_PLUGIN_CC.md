@@ -7,7 +7,7 @@ Legenda: **PASS** implementado e testado · **PARCIAL** mecanismo equivalente co
 escopo diferente · **AUSENTE** não implementado · **UNSUPPORTED** fora do escopo
 declarado.
 
-> **Atualização corrente (HEAD `3a5fde4`, 2026-12-05):** o launcher Windows do
+> **Atualização corrente (HEAD da branch verificável por `git rev-parse HEAD`, 2026-12-05):** o launcher Windows do
 > Cursor agora é resolvido sem shell: `cursor-agent.cmd` → `node.exe` + `index.js`
 > versionados. Isso melhora descoberta/lançamento seguro, mas não prova autenticação
 > nem execução live; a política de execução continua desligada.
@@ -15,6 +15,8 @@ declarado.
 > No Windows local, o Qoder CLI instalado em `~/.qoder/bin/qodercli/` também é
 > descoberto fora do `PATH` (`qoder=discovered`, `1.1.106`, via `native`). O
 > estado de autenticação permanece desconhecido sem uma verificação oficial.
+>
+> `current-head: branch-tip; current-ci: workflow`
 
 ## Comandos do plugin
 
