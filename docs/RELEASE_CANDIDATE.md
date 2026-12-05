@@ -1,7 +1,7 @@
 # Release Candidate 1.0.0 — artefatos, instalação e rollback
 
 > **Verificação corrente (2026-12-05):** o branch `codex/professional-v2`, HEAD
-> `1fbda6a863dcb8ba18e8713215a6b378f8ea893f`, tem CI verde (run `47543268922`),
+> `04e9a0959380988c2ea9e017ca3f7a72056af96b`, tem CI verde (run `47543687528`),
 > suíte local com 1289 passed/6 skipped e fallback web autenticado validado.
 > Este documento contém snapshots históricos; não confundir o SHA histórico abaixo
 > com a proveniência da verificação corrente. O veredito permanece
