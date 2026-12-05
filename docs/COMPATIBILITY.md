@@ -1,5 +1,9 @@
 # Matriz de compatibilidade
 
+O inventário auditável está em [`compatibility.csv`](../compatibility.csv). Cada linha
+usa exclusivamente `VERIFIED_LIVE`, `VERIFIED_CONTRACT`, `UNSUPPORTED`, `BLOCKED` ou
+`NOT_TESTED`; ausência de credencial não é apresentada como conexão válida.
+
 Regra: **capacidade só é anunciada depois de verificada**. A matriz vive em
 `ai_bridge/compat.py` e é coberta por `tests/test_compat.py`.
 
@@ -16,8 +20,9 @@ Regra: **capacidade só é anunciada depois de verificada**. A matriz vive em
 | Codex (OAuth) | — | ✅ | ✅ | ✅ | ✅ | responses, streaming |
 | Claude (OAuth) | — | ✅ | ✅ | ✅ | ✅ | responses, streaming |
 
-Legenda: ✅ declarado · — não suportado/desconhecido. "Verificado" é o subconjunto que
-tem evidência de teste executado; o resto é declaração do provedor, não promessa do app.
+Legenda da tabela histórica: ✅ declarado · — não suportado/desconhecido. Para o estado
+de release, prevalece o CSV: `VERIFIED_CONTRACT` comprova somente o contrato isolado e
+`VERIFIED_LIVE` exige uma requisição real autorizada.
 
 ## Como validar uma capacidade
 

@@ -22,7 +22,7 @@ job 444adfa3… state=failed em 2,2 s
 returncode=1  bytes=331  terminated=n/a
 WARNING: failed to clean up stale arg0 temp dirs: Acesso negado. (os error 5)
 WARNING: proceeding, even though we could not create PATH aliases: Acesso negado. (os error 5)
-         at path "C:\Users\lmpra\.codex\tmp\arg0-windows\codex-…"
+         at path "<user-profile>/.codex/tmp/arg0-windows/codex-…"
 Error: failed to initialize in-process app-server client: Acesso negado. (os error 5)
 ```
 
@@ -523,7 +523,7 @@ neste ambiente (que não pode gravar em `~/.ai-bridge`):
 
 ```
 Não foi possível gravar os eventos: PermissionError: [WinError 5] Acesso negado:
-'C:\Users\lmpra\.ai-bridge\logs'
+'<user-profile>/.ai-bridge/logs'
 ```
 
 Limite: no app do usuário o diretório é gravável, então o alerta não aparece — o valor

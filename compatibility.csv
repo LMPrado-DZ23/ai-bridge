@@ -1,0 +1,21 @@
+cliente,versao_cliente,provedor,versao_api,protocolo,capacidade,essencial,status,evidencia,data_utc,observacao
+Claude Code,UNKNOWN,Anthropic,UNKNOWN,anthropic,proxy local e configuração,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,fluxo live depende de sessão e limite da conta; contrato automatizado coberto pelo CI
+Claude Desktop,UNKNOWN,Anthropic,UNKNOWN,anthropic,proxy local e configuração,sim,VERIFIED_CONTRACT,docs/COMPATIBILITY.md,2026-12-05,contrato local coberto; inferência live não homologada nesta execução
+Codex Desktop,UNKNOWN,OpenAI/Codex,UNKNOWN,responses,proxy local e configuração,sim,VERIFIED_CONTRACT,docs/COMPATIBILITY.md,2026-12-05,contrato local coberto; fluxo live não homologado nesta execução
+Codex CLI,UNKNOWN,OpenAI/Codex,UNKNOWN,responses,MCP bridge_health,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,execução MCP depende de política/contexto externo
+AI Bridge,1.0.0,DeepSeek,UNKNOWN,chat,tool calls e streaming,sim,VERIFIED_CONTRACT,docs/COMPATIBILITY.md,2026-12-05,sem credencial live nesta execução
+AI Bridge,1.0.0,Ollama,UNKNOWN,chat,reasoning e streaming,sim,VERIFIED_CONTRACT,docs/COMPATIBILITY.md,2026-12-05,contrato coberto; endpoint local não exercitado nesta execução
+AI Bridge,1.0.0,OpenAI,UNKNOWN,chat,API key e descoberta de modelos,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Anthropic,UNKNOWN,anthropic,API key e Messages,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Google Gemini,UNKNOWN,chat,API key e descoberta de modelos,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Groq,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Mistral,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,OpenRouter,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Together,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Ollama local,UNKNOWN,chat,endpoint local,sim,NOT_TESTED,docs/COMPATIBILITY.md,2026-12-05,executar somente com Ollama instalado e autorizado
+AI Bridge,1.0.0,Ollama Cloud,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Xiaomi MiMo,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Kimi/Moonshot,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Zhipu GLM,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,xAI Grok,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,LiteLLM,UNKNOWN,chat,gateway local,sim,NOT_TESTED,docs/COMPATIBILITY.md,2026-12-05,endpoint local não detectado

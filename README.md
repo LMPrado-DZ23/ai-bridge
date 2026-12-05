@@ -86,7 +86,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde, 1296 testes/2 skips, dois binários, **não publicado**; substitui o snapshot de 2026-11-30 |
+| **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde no run associado ao HEAD, binários locais, **não publicado**; substitui o snapshot de 2026-11-30 |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | gerado e instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
 
@@ -94,7 +94,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | **1296 passed, 2 skipped** (offline, sem rede e sem credenciais reais) |
+| Testes | CI verde no run associado ao HEAD; a matriz e a cobertura local ficam registradas nas evidências privadas desta execução |
 | CI | workflow da branch verde; confirme o run associado ao HEAD com `gh run list --branch codex/professional-v2` |
 | Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD atual verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->
