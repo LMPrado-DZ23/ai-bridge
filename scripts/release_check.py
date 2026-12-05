@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SCHEMA = 'ai_bridge.release_check/v1'
@@ -136,14 +137,21 @@ def run_tests(raiz: Path, timeout: int = 1800) -> dict:
     alvo = raiz / 'tests'
     if not alvo.is_dir():
         return {'ok': False, 'reason': 'pasta tests/ ausente'}
+    basetemp_root = raiz / '.codex-run' / 'release-check'
+    basetemp_root.mkdir(parents=True, exist_ok=True)
+    basetemp = Path(tempfile.mkdtemp(prefix='pytest-', dir=str(basetemp_root)))
     try:
-        proc = subprocess.run([sys.executable, '-m', 'pytest', 'tests', '-q'],
+        proc = subprocess.run([sys.executable, '-m', 'pytest', 'tests', '-q',
+                               '--basetemp', str(basetemp)],
                               cwd=str(raiz), capture_output=True, text=True,
                               timeout=timeout, encoding='utf-8', errors='replace')
     except (OSError, subprocess.SubprocessError) as exc:
         return {'ok': False, 'reason': f'{type(exc).__name__}: {exc}'}
     saida = (proc.stdout or '') + (proc.stderr or '')
-    resumo = saida.strip().splitlines()[-1] if saida.strip() else ''
+    linhas = saida.strip().splitlines()
+    resumo = next((linha for linha in reversed(linhas)
+                   if re.search(r'\d+\s+passed', linha)),
+                  linhas[-1] if linhas else '')
     contagem = {'passed': 0, 'skipped': 0, 'failed': 0}
     for chave in contagem:
         achado = re.search(rf'(\d+)\s+{chave}', resumo)
