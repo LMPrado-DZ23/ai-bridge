@@ -5,9 +5,24 @@ Taxonomia do V4: **PASS** · **FAIL** · **BLOCKED_BY_EXTERNAL** · **UNSUPPORTE
 **NOT_RUN** · **NOT_IN_SCOPE**. Nenhum estado diferente de PASS equivale a
 aprovação. Sem evidência de execução, é NOT_RUN.
 
-Artefatos deste ciclo construídos no commit `e13f847`; o commit que contém este parágrafo é posterior e só altera documentação.
+Os snapshots históricos abaixo são preservados para rastreabilidade. A verificação corrente
+deste branch é a seção abaixo, no HEAD `eb927cc9a311c2d3c942c60e1f49c4044b43d3c6`.
 
-Atualizado em 2026-11-30, HEAD `024970b` (build) / `859472a` (docs).
+## Verificação corrente — 2026-12-05
+
+| Item | Estado | Evidência |
+|---|---|---|
+| Branch/HEAD | **PASS** | `codex/professional-v2` / `eb927cc9a311c2d3c942c60e1f49c4044b43d3c6` |
+| Suite local | **PASS** | `pytest tests -q` → **1286 passed, 6 skipped** |
+| CI remoto | **PASS** | run `47536725620` → lint, package e matrizes Windows/macOS/Ubuntu success |
+| Fallback web | **PASS** | `/healthz` 200; página autenticada 200/39011 bytes |
+| Auditoria independente | **PASS** | parecer final sem alterações no repositório |
+| Release | **NOT_RELEASE_READY** | OAuth/live, janela nativa, NSIS, resiliência quantitativa e parte documental ainda pendentes |
+
+Os artefatos privados desta verificação são identificados pelo HEAD acima; os hashes e
+comandos estão em `.codex-run/2026-12-05/` (diretório local ignorado, sem segredos).
+
+Atualizado em 2026-11-30, HEAD histórico `024970b` (build) / `859472a` (docs).
 Verificado no HEAD `fd28842` (branch `feat/agent-orchestration`). O commit que
 contém este parágrafo é posterior e só altera documentação: os SHAs citados acima são os
 que importam para os artefatos (`024970b`, build) e para os próprios documentos

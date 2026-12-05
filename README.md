@@ -78,14 +78,14 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-01, commit `772ccbb`)
+## Estado desta versão (2026-12-05, commit `eb927cc9a311c2d3c942c60e1f49c4044b43d3c6`)
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`feat/agent-orchestration`) | snapshot de 2026-11-30: 139 commits sobre `main`, 1089 testes, dois binários, **não publicado** |
+| **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde, 1286 testes, dois binários, **não publicado** |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | script pronto, não construído (falta `makensis`) |
 
@@ -93,9 +93,9 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | **1089 passed, 2 skipped** (offline, sem rede e sem credenciais reais) |
-| CI | 8 jobs verdes (3 SOs × 2 versões de Python) |
-| Commits nesta branch | **139** sobre `main` |
+| Testes | **1286 passed, 6 skipped** (offline, sem rede e sem credenciais reais) |
+| CI | 8 jobs verdes (3 SOs × 2 versões de Python) — run `47536725620` |
+| Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD `eb927cc` |
 | Agentes | **10 encontrados** de 19 no catálogo |
 | Modelos por sessão | **12** do Codex (`models_cache.json`), **25** do Claude (binário da CLI) |
 | Execução | política ativa até **2026-12-07** → **2 executáveis** (`codex`, `claude`) |

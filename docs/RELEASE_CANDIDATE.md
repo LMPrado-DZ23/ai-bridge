@@ -1,5 +1,12 @@
 # Release Candidate 1.0.0 — artefatos, instalação e rollback
 
+> **Verificação corrente (2026-12-05):** o branch `codex/professional-v2`, HEAD
+> `eb927cc9a311c2d3c942c60e1f49c4044b43d3c6`, tem CI verde (run `47536725620`),
+> suíte local com 1286 passed/6 skipped e fallback web autenticado validado.
+> Este documento contém snapshots históricos; não confundir o SHA histórico abaixo
+> com a proveniência da verificação corrente. O veredito permanece
+> **NOT_RELEASE_READY** até fechar os bloqueios de OAuth/live, janela nativa e NSIS.
+
 Gerado em 2026-11-30 a partir de `feat/agent-orchestration`. **Nada foi publicado**:
 sem tag estável, sem GitHub Release, sem PyPI.
 
