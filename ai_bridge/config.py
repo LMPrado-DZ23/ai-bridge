@@ -308,12 +308,29 @@ def add_provider(name: str, base_url: str, api_key: str, models: list,
         cookie = None
     if api_key:
         _set_key(name, api_key)
+    # Model discovery/import can be repeated safely. Store one entry per
+    # upstream ID so provider cards and client pickers stay honest.
+    normalized_models = []
+    seen_model_ids = set()
+    for model in models or []:
+        if isinstance(model, str):
+            model = {'id': model, 'label': model}
+        if not isinstance(model, dict):
+            continue
+        model_id = str(model.get('id', '')).strip()
+        if not model_id or model_id in seen_model_ids:
+            continue
+        seen_model_ids.add(model_id)
+        normalized_models.append({
+            'id': model_id,
+            'label': str(model.get('label') or model_id).strip() or model_id,
+        })
     data = load()
     providers = [p for p in data.get('providers', []) if p['name'] != name]
     entry = {
         'name': name,
         'base_url': (base_url or '').rstrip('/'),
-        'models': models,
+        'models': normalized_models,
         # api_key stored in system keyring, not here
     }
     if auth:
@@ -434,10 +451,16 @@ def get_model_id(model: str) -> Optional[str]:
 
 def all_picker_models() -> list:
     result = []
+    seen = set()
     for p in get_providers():
         for m in p.get('models', []):
+            model_id = str(m.get('id', '')).strip()
+            key = (p['name'], model_id)
+            if not model_id or key in seen:
+                continue
+            seen.add(key)
             result.append({
-                'value': f"{p['name']}/{m['id']}",
-                'label': f"{m.get('label', m['id'])} · {p['name']}",
+                'value': f"{p['name']}/{model_id}",
+                'label': f"{m.get('label', model_id)} · {p['name']}",
             })
     return result

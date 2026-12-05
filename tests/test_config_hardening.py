@@ -33,6 +33,21 @@ def test_save_roundtrips_and_leaves_no_temp_files(isolated):
     assert leftovers == []
 
 
+def test_add_provider_deduplicates_imported_models(isolated, monkeypatch):
+    monkeypatch.setattr(config, '_KEYRING_AVAILABLE', False)
+    config.add_provider('API', 'https://example.test/v1', '', [
+        {'id': 'model-a', 'label': 'Model A'},
+        {'id': 'model-a', 'label': 'Model A (duplicado)'},
+        {'id': 'model-b', 'label': 'Model B'},
+    ])
+
+    provider = config.get_providers()[0]
+    assert [model['id'] for model in provider['models']] == ['model-a', 'model-b']
+    assert [model['value'] for model in config.all_picker_models()] == [
+        'API/model-a', 'API/model-b'
+    ]
+
+
 def test_two_saves_do_not_collide(isolated):
     config.save({'n': 1})
     config.save({'n': 2})

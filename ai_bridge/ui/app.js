@@ -495,7 +495,7 @@ async function renderProviders() {
         : '<span class="ab-provider-status ab-provider-status--unknown">Não testada nesta sessão</span>';
     const meta = [p.base_url || '', `${modelCount} modelo${modelCount === 1 ? '' : 's'} cadastrado${modelCount === 1 ? '' : 's'}`]
       .filter(Boolean).join(' · ');
-    const modelList = (p.models || []).map(m => m.label || m.id || m).filter(Boolean);
+    const modelList = Array.from(new Set((p.models || []).map(m => m.label || m.id || m).filter(Boolean)));
     const loginBtn = (isOauth && !auth.connected)
       ? `<button class="ab-btn ab-btn--ghost ab-btn--sm" data-login="${escHtml(p.name)}">Entrar</button>` : '';
     const reauthBtn = (isOauth && auth.connected)
@@ -1845,8 +1845,11 @@ function renderModelPicker() {
   const box = document.getElementById('model-picker');
   if (!box) return;
   const onlyFree = document.getElementById('only-free')?.checked;
-  const models = _discoveredModels.filter(m => !onlyFree || m.free);
-  if (!_discoveredModels.length) {
+  const uniqueModels = Array.from(new Map(
+    _discoveredModels.filter(m => m && m.id).map(m => [m.id, m])
+  ).values());
+  const models = uniqueModels.filter(m => !onlyFree || m.free);
+  if (!uniqueModels.length) {
     box.classList.add('hidden');
     box.innerHTML = '';
     return;
@@ -1864,7 +1867,7 @@ function renderModelPicker() {
 function selectedModelLines() {
   const boxes = [...document.querySelectorAll('#model-picker input[data-model]:checked')];
   if (!boxes.length) return '';
-  const byId = new Map(_discoveredModels.map(m => [m.id, m]));
+  const byId = new Map(_discoveredModels.filter(m => m && m.id).map(m => [m.id, m]));
   return boxes.map(box => {
     const model = byId.get(box.dataset.model);
     const label = model && model.label && model.label !== model.id ? `|${model.label}` : '';

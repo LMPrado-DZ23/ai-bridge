@@ -361,6 +361,11 @@ def test_providers_screen_does_not_call_oauth_session_an_api_model_test():
     assert 'Sessão OAuth válida · endpoint de modelos não testado' in JS
 
 
+def test_model_lists_dedupe_discovered_and_configured_ids():
+    assert 'new Map(' in JS
+    assert 'Array.from(new Set((p.models || [])' in JS
+
+
 def test_agents_screen_lists_installed_first_and_keeps_absent_ones_for_install():
     """Instalados primeiro; a ficha da CLI ausente continua visível porque é nela que
     aparece o comando oficial de instalar (mudança de 2026-12-01).
