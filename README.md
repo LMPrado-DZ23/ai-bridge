@@ -85,7 +85,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde, 1286 testes, dois binários, **não publicado**; substitui o snapshot de 2026-11-30 |
+| **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde, 1289 testes, dois binários, **não publicado**; substitui o snapshot de 2026-11-30 |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | script pronto, não construído (falta `makensis`) |
 
@@ -93,9 +93,9 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | **1286 passed, 6 skipped** (offline, sem rede e sem credenciais reais) |
-| CI | 8 jobs verdes (3 SOs × 2 versões de Python) — run `47536725620` |
-| Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD `eb927cc` |
+| Testes | **1289 passed, 6 skipped** (offline, sem rede e sem credenciais reais) |
+| CI | 8 jobs verdes (3 SOs × 2 versões de Python) — run `47543268922` |
+| Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD `1fbda6a` |
 | Agentes | **10 encontrados** de 19 no catálogo |
 | Modelos por sessão | **12** do Codex (`models_cache.json`), **25** do Claude (binário da CLI) |
 | Execução | política ativa até **2026-12-07** → **2 executáveis** (`codex`, `claude`) |
