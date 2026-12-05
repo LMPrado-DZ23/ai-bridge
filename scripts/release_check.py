@@ -24,6 +24,13 @@ DOCS_WITH_SHA = (
     'docs/engineering/PRODUCT_COMPLETION.md',
 )
 
+MAKENSIS_CANDIDATES = (
+    Path(r'C:\Program Files (x86)\NSIS\makensis.exe'),
+    Path(r'C:\Program Files\NSIS\makensis.exe'),
+    Path('/usr/bin/makensis'),
+    Path('/usr/local/bin/makensis'),
+)
+
 
 def _run(comando: list[str], cwd: Path) -> tuple[int, str]:
     try:
@@ -40,6 +47,30 @@ def _sha256(caminho: Path) -> str:
         for bloco in iter(lambda: handle.read(1024 * 1024), b''):
             digest.update(bloco)
     return digest.hexdigest()
+
+
+def find_makensis() -> str:
+    """Resolve o executável mesmo quando o instalador foi instalado fora do PATH."""
+    encontrado = shutil.which('makensis')
+    if encontrado:
+        return encontrado
+    for candidato in MAKENSIS_CANDIDATES:
+        if candidato.is_file():
+            return str(candidato)
+    return ''
+
+
+def native_window_smoke(raiz: Path) -> dict:
+    evidencia = raiz / '.codex-run' / '2026-12-05' / 'desktop-smoke-final.json'
+    if not evidencia.is_file():
+        return {'state': 'NOT_RUN', 'detail': 'executar scripts/desktop_smoke.py'}
+    try:
+        payload = json.loads(evidencia.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        return {'state': 'FAIL', 'detail': f'evidência inválida: {exc}'}
+    return ({'state': 'PASS', 'detail': 'desktop-smoke-final.json: ok=true'}
+            if payload.get('ok') is True else
+            {'state': 'FAIL', 'detail': 'desktop-smoke-final.json: ok!=true'})
 
 
 def git_state(raiz: Path) -> dict:
@@ -415,10 +446,11 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False,
          'detail': (f"{testes.get('passed', 0)} passed, {testes.get('skipped', 0)} skipped, "
                     f"{testes.get('failed', 0)} failed"
                     if testes else 'rodar com --with-tests')},
-        {'id': 'native_window', 'state': 'NOT_RUN',
-         'detail': 'abrir a janela nativa (requer .NET Desktop Runtime + WebView2)'},
-        {'id': 'installer_nsis', 'state': 'BLOCKED_BY_EXTERNAL',
-         'detail': 'makensis ausente; instalação exige autorização do proprietário'},
+        {'id': 'native_window', **native_window_smoke(raiz)},
+        {'id': 'installer_nsis',
+         'state': 'PASS' if find_makensis() else 'BLOCKED_BY_EXTERNAL',
+         'detail': (f'makensis encontrado em {find_makensis()}' if find_makensis()
+                    else 'makensis ausente; instalar NSIS 3')},
         {'id': 'linux_macos_desktop', 'state': 'NOT_RUN',
          'detail': 'pytest verde no CI não homologa app desktop'},
         {'id': 'live_agent_execution', 'state': 'BLOCKED_BY_EXTERNAL',

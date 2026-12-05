@@ -124,7 +124,7 @@ def test_report_never_says_ready(monkeypatch, raiz):
     payload = rc.build(raiz)
     assert payload['ready_to_publish'] is False
     assert payload['counts']['NOT_RUN'] >= 1
-    assert payload['counts']['BLOCKED_BY_EXTERNAL'] >= 3
+    assert payload['counts']['BLOCKED_BY_EXTERNAL'] >= 2
     assert any(item['id'] == 'release_authorization' for item in payload['items'])
     linhas = rc.as_lines(payload)
     assert any('pronto para publicar: não' in linha for linha in linhas)

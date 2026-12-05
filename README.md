@@ -88,7 +88,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
 | **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde, 1289 testes, dois binários, **não publicado**; substitui o snapshot de 2026-11-30 |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
-| **Instalador NSIS** | script pronto, não construído (falta `makensis`) |
+| **Instalador NSIS** | gerado e instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
 
 ## Estado verificado
 
@@ -466,9 +466,9 @@ contagem real. Imprime
 |---|---|
 | **Primeira chamada real ao provedor** | validei o *formato* do request (cabeçalhos e corpo conferidos por upstream local), mas nenhuma inferência real foi feita com sua sessão — isso consome cota do proprietário |
 | **Execução de agente até o fim** | o job enfileira, o supervisor roda, mas o processo falha com `permission` porque o ambiente desta sessão não pode escrever em `~/.codex` |
-| **Instalador NSIS** | script pronto, não construído (falta `makensis` nesta máquina) |
+| **Instalador NSIS** | `dist/AI-Bridge-Setup.exe` gerado com NSIS e smoke de instalação/desinstalação aprovado; assinatura e matriz Win10/Win11 pendentes |
 | **Publicação** | PyPI sem publicação; release `latest` aponta para build anterior |
-| **Janela nativa** | pywebview 6.2.1 incompatível com o runtime .NET disponível; o app cai para modo navegador |
+| **Janela nativa** | smoke local aprovado (geometria, minimizar/restaurar, maximizar, resize e tray); screenshots, DPI e acessibilidade pendentes |
 
 ## Documentação
 

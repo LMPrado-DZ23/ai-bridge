@@ -1,6 +1,6 @@
 # AI Bridge Professional Edition — progresso e evidências
 
-Atualizado em 2026-10-31. Commits **locais** (sem push por regra da missão).
+Atualizado em 2026-12-05. O branch de trabalho foi enviado ao GitHub com autorização do proprietário.
 
 ## Ondas concluídas
 
@@ -48,7 +48,7 @@ Atualizado em 2026-10-31. Commits **locais** (sem push por regra da missão).
 ## Pendências e bloqueios
 
 - **Push/release**: proibido sem autorização explícita do dono.
-- **Instalador**: compilar/validar no CI (`choco install nsis` + `makensis`).
+- **Instalador**: smoke local aprovado em 2026-12-05; ainda faltam Win10/Win11 limpos, assinatura e SmartScreen.
 - **Roteamento no proxy**: mudança de contrato (seleção por nome), exige testes de streaming.
 - **Claude Desktop/Code reais**: dependem do app instalado e do login do usuário.
 - **Multi-monitor/DPI**: exige ambiente externo.

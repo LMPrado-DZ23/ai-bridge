@@ -6,7 +6,7 @@
 > <!-- current-head: branch-tip; current-ci: workflow -->
 > Este documento contém snapshots históricos; não confundir o SHA histórico abaixo
 > com a proveniência da verificação corrente. O veredito permanece
-> **NOT_RELEASE_READY** até fechar os bloqueios de OAuth/live, janela nativa e NSIS.
+> **NOT_RELEASE_READY**: o instalador e o smoke nativo local passaram, mas ainda faltam fluxo live autorizado no cliente, matriz Windows completa, assinatura e evidência visual de UX.
 
 Gerado em 2026-11-30 a partir de `feat/agent-orchestration`. **Nada foi publicado**:
 sem tag estável, sem GitHub Release, sem PyPI.
@@ -72,7 +72,7 @@ Conteúdo do portátil: `AI-Bridge.exe`, `ai-bridge-cli.exe`, `README.md`,
 | Sistema | Artefato | Estado | Evidência |
 |---|---|---|---|
 | **Windows 11 x64** | portátil (zip) | **VALIDADO** | extraído em pasta limpa; `ai-bridge-cli.exe doctor --json` → **exit 0** |
-| Windows x64 | instalador NSIS | **BLOCKED_BY_EXTERNAL** | `makensis` ausente; nenhum instalador de terceiros foi baixado e o instalador **não** está validado |
+| Windows x64 | instalador NSIS | **PARCIALMENTE VALIDADO** | gerado com NSIS, instalado/desinstalado silenciosamente e CLI executada; assinatura, SmartScreen e matriz Win10/Win11 ainda não testadas |
 | **Windows x64** | wheel | **VALIDADO** | instalado em venv limpo; upgrade 0.9.0 → 1.0.0 com config preservada |
 | Linux | wheel/sdist | **PARCIAL** | wheel é `py3-none-any`; testes e `ruff` verdes no CI (ubuntu 3.10/3.12); **app desktop não testado** (pywebview/GTK) |
 | macOS | wheel/sdist | **PARCIAL** | idem; testes verdes no CI (macos 3.10/3.12); **app desktop não testado** |
@@ -152,7 +152,8 @@ doctor exit=0
 
 | Bloqueio | Efeito | Como destravar |
 |---|---|---|
-| `makensis` ausente | sem instalador NSIS; portátil existe | `winget install NSIS.NSIS` |
+| Fluxo live de cliente | Claude atingiu limite semanal; Codex bloqueou execução MCP por política/contexto | repetir com cota e aprovação disponíveis |
+| Matriz do instalador | smoke local passou; Win10/Win11, assinatura e SmartScreen não foram exercitados | executar em máquinas limpas correspondentes |
 | Sem runner Linux/macOS | app desktop não executado nesses SOs | rodar em host real (a CI cobre só o pacote) |
 | Publicação | nada no PyPI (404 confirmado) | autorização explícita do proprietário |
 | Homologação ao vivo de agente | execução não exercitada com agente real neste host | ambiente com `%TEMP%`/home graváveis |
