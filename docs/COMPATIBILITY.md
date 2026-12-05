@@ -33,3 +33,16 @@ de release, prevalece o CSV: `VERIFIED_CONTRACT` comprova somente o contrato iso
 5. `images`: apenas onde a API aceita `image_url`/parte de imagem.
 
 Se o provedor não suportar, a UI e a documentação devem dizer **limitação**, nunca "conectado".
+
+## Verificação live corrente
+
+Em 2026-12-05, o botão de teste foi reproduzido pelo bridge com a credencial já
+configurada localmente para DeepSeek, sem registrar ou exibir a chave:
+
+```text
+GET https://api.deepseek.com/v1/models → HTTP 200 → 2 modelos
+```
+
+Essa evidência valida somente descoberta de modelos. Não promove automaticamente
+chat, streaming ou tool calling para `VERIFIED_LIVE`; essas capacidades continuam
+separadas na matriz até serem exercitadas com uma requisição real autorizada.
