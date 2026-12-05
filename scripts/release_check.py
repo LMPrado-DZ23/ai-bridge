@@ -266,13 +266,13 @@ def docs_cite_head(raiz: Path, head: str) -> dict:
     return {'ok': not faltando, 'missing': faltando, 'reference': referencia or head}
 
 
-def ci_status(raiz: Path, head: str) -> dict:
+def ci_status(raiz: Path, head: str, branch: str = 'feat/agent-orchestration') -> dict:
     if not shutil.which('gh'):
         return {'state': 'NOT_RUN', 'reason': 'gh ausente'}
     # Filtrar pelo commit medido: sem isso o item fica verde com CI de outro commit,
     # e o checklist diria "pronto" para um HEAD que nunca passou. `--commit` exige SHA
     # completo em algumas versões do gh, então a lista vem por branch e o filtro é nosso.
-    codigo, saida = _run(['gh', 'run', 'list', '--branch', 'feat/agent-orchestration',
+    codigo, saida = _run(['gh', 'run', 'list', '--branch', branch,
                           '--limit', '20', '--json', 'headSha,conclusion'], raiz)
     if codigo != 0:
         return {'state': 'NOT_RUN', 'reason': saida.strip()[:200]}
@@ -352,7 +352,7 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False,
     portatil = (portable_smoke(raiz) if not ci_mode
                 else {'ok': False, 'state': 'NOT_RUN', 'reason': 'modo CI'})
     testes = run_tests(raiz) if (with_tests and not ci_mode) else {}
-    estado_ci = ci_status(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN'}
+    estado_ci = ci_status(raiz, git['head'], git['branch']) if not ci_mode else {'state': 'NOT_RUN'}
     pub = publication_state(raiz, git['head']) if not ci_mode else {'state': 'NOT_RUN',
                                                                    'reason': ''}
 
@@ -362,7 +362,7 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False,
     if not ci_mode:
         itens += [
             {'id': 'branch',
-             'state': 'PASS' if git['branch'] == 'feat/agent-orchestration' else 'FAIL',
+             'state': ('PASS' if git['branch'] not in {'', 'HEAD', 'main'} else 'FAIL'),
              'detail': git['branch']},
             {'id': 'tree_clean', 'state': 'FAIL' if git['dirty'] else 'PASS',
              'detail': 'há alterações pendentes' if git['dirty'] else 'limpo'},

@@ -108,7 +108,7 @@ def test_report_never_says_ready(monkeypatch, raiz):
                                                     'sums_file': '', 'missing': []})
     monkeypatch.setattr(rc, 'sbom', lambda r: {'ok': True, 'components': 1})
     monkeypatch.setattr(rc, 'docs_cite_head', lambda r, h: {'ok': True, 'missing': []})
-    monkeypatch.setattr(rc, 'ci_status', lambda r, h: {'state': 'PASS', 'conclusion': 'success'})
+    monkeypatch.setattr(rc, 'ci_status', lambda r, h, *_: {'state': 'PASS', 'conclusion': 'success'})
     monkeypatch.setattr(rc, 'publication_state',
                         lambda r, h: {'state': 'PASS', 'reason': 'nada publicado'})
 
@@ -318,7 +318,7 @@ def test_pytest_item_only_runs_with_the_flag(monkeypatch, raiz):
     monkeypatch.setattr(rc, 'sbom', lambda r: {'ok': True, 'components': 1})
     monkeypatch.setattr(rc, 'wheel_contents', lambda r: {'ok': True, 'files': 1})
     monkeypatch.setattr(rc, 'portable_smoke', lambda r: {'state': 'PASS', 'checks': [1]})
-    monkeypatch.setattr(rc, 'ci_status', lambda r, h: {'state': 'PASS', 'conclusion': 'success'})
+    monkeypatch.setattr(rc, 'ci_status', lambda r, h, *_: {'state': 'PASS', 'conclusion': 'success'})
     monkeypatch.setattr(rc, 'publication_state',
                         lambda r, h: {'state': 'PASS', 'reason': 'nada'})
     chamadas = []
@@ -366,7 +366,7 @@ def test_ready_to_publish_is_derived_from_the_items(monkeypatch, raiz):
     monkeypatch.setattr(rc, 'sbom', lambda r: {'ok': True, 'components': 1})
     monkeypatch.setattr(rc, 'wheel_contents', lambda r: {'ok': True, 'files': 1})
     monkeypatch.setattr(rc, 'portable_smoke', lambda r: {'state': 'PASS', 'checks': [1]})
-    monkeypatch.setattr(rc, 'ci_status', lambda r, h: {'state': 'PASS', 'conclusion': 'success'})
+    monkeypatch.setattr(rc, 'ci_status', lambda r, h, *_: {'state': 'PASS', 'conclusion': 'success'})
     monkeypatch.setattr(rc, 'publication_state', lambda r, h: {'state': 'PASS', 'reason': ''})
 
     payload = rc.build(raiz)
@@ -386,6 +386,20 @@ def test_ci_status_matches_short_head_against_branch_listing(monkeypatch, tmp_pa
     monkeypatch.setattr(rc, '_run', lambda *a, **k: (0, saida))
     assert rc.ci_status(tmp_path, 'abcdef1')['state'] == 'PASS'
     assert rc.ci_status(tmp_path, 'abcdef1')['sha'] == 'abcdef1'
+
+
+def test_ci_status_uses_the_current_dedicated_branch(monkeypatch, tmp_path):
+    monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')
+    chamadas = []
+
+    def fake_run(args, root):
+        chamadas.append(args)
+        return 0, json.dumps([{'headSha': 'abcdef123456', 'conclusion': 'success'}])
+
+    monkeypatch.setattr(rc, '_run', fake_run)
+    assert rc.ci_status(tmp_path, 'abcdef1', 'codex/professional-v2')['state'] == 'PASS'
+    assert '--branch' in chamadas[0]
+    assert chamadas[0][chamadas[0].index('--branch') + 1] == 'codex/professional-v2'
 
 
 def test_publication_report_separates_draft_from_published(monkeypatch, tmp_path):
