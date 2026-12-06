@@ -929,6 +929,15 @@ class Bridge:
                         result['discovery'] = 'unavailable'
                 return result
 
+        # The providers screen intentionally calls this action with only the
+        # provider name.  Rehydrate the saved endpoint as well as the saved
+        # credential; otherwise the request becomes ``/models`` and the UI
+        # reports a misleading connection failure for stored API providers.
+        if provider_name:
+            provider = cfg.get_provider(provider_name) or {}
+            if not base_url:
+                base_url = provider.get('base_url') or ''
+
         if not api_key and provider_name:
             api_key = cfg.get_api_key(provider_name) or ''
             if not api_key:
