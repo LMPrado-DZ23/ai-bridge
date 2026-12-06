@@ -170,7 +170,7 @@ def _announce(url: str, *, dialog: bool = True) -> None:
         pass
 
 
-def _run_browser_fallback(bridge, reason: str) -> int:
+def _run_browser_fallback(bridge, reason: str, stop_event=None) -> int:
     """Última linha de defesa: servir a UI por HTTP local e abrir o navegador.
 
     Acontece quando `pywebview` não consegue abrir janela (falta o runtime .NET do
@@ -210,12 +210,16 @@ def _run_browser_fallback(bridge, reason: str) -> int:
         _say(f'AI Bridge rodando em {url}')
         _say('Feche esta janela (Ctrl+C) para encerrar.')
     try:
-        while True:
+        while stop_event is None or not stop_event.is_set():
             time.sleep(1)
     except KeyboardInterrupt:
         single_instance.clear_state()
         host.stop()
         return 0
+    finally:
+        if stop_event is not None:
+            single_instance.clear_state()
+            host.stop()
 
 
 def main():
@@ -287,6 +291,29 @@ def main():
         background_color='#0c0c10',
     )
 
+    # A frozen pythonnet/WebView2 backend can remain alive without ever
+    # exposing a WinForms handle. Keep the proxy usable by opening the same UI
+    # in the system browser after a bounded wait; normal native startup cancels
+    # this watchdog as soon as the window is shown.
+    native_stop = threading.Event()
+    try:
+        timeout = float(os.environ.get('AI_BRIDGE_NATIVE_START_TIMEOUT', '30'))
+    except ValueError:
+        timeout = 30.0
+
+    def _native_ready():
+        native_stop.set()
+
+    window.events.before_show += _native_ready
+
+    def _native_watchdog():
+        if native_stop.wait(max(1.0, timeout)):
+            return
+        _run_browser_fallback(bridge, 'tempo limite da janela nativa', native_stop)
+
+    threading.Thread(target=_native_watchdog, daemon=True,
+                     name='ai-bridge-native-watchdog').start()
+
     bridge.set_window(window)
 
     # ── System tray ───────────────────────────────────────────────────────────
@@ -344,6 +371,7 @@ def main():
                 pass
         return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
+    native_stop.set()
     if tray:
         tray.stop()
 
