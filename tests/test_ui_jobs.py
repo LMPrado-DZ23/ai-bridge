@@ -356,9 +356,11 @@ def test_providers_screen_shows_diagnostics():
 
 
 def test_providers_screen_does_not_call_oauth_session_an_api_model_test():
-    """OAuth session validation must not claim that /models returned models."""
+    """OAuth status is distinct from API-key status and may include discovery."""
     assert "test.verification === 'oauth_session'" in JS
-    assert 'Sessão OAuth válida · endpoint de modelos não testado' in JS
+    assert 'Sessão OAuth válida' in JS
+    assert 'test.message ||' in JS
+    assert 'models_count' in JS
 
 
 def test_model_lists_dedupe_discovered_and_configured_ids():
