@@ -204,6 +204,14 @@ def test_frozen_gui_prefers_matching_webview2_loader(monkeypatch, tmp_path):
     assert entry.os.environ['PATH'].startswith(str(native) + entry.os.pathsep)
 
 
+def test_frozen_gui_attempts_native_window_by_default():
+    source = Path('entry.py').read_text(encoding='utf-8')
+    assert "modo navegador padrão no executável congelado" not in source
+    assert "AI_BRIDGE_FORCE_NATIVE" not in source
+    assert "'pedido com --browser'" in source
+    assert "'tempo limite da janela nativa'" in source
+
+
 def test_release_documents_both_binaries():
     """GUI sem console e CLI em binário próprio: o documento precisa dizer os dois."""
     text = (ROOT / 'docs' / 'RELEASE.md').read_text(encoding='utf-8')
