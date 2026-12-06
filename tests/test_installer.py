@@ -125,6 +125,25 @@ def test_successful_build_reports_hash(builder, tmp_path, capsys):
     assert 'instalador:' in out
 
 
+def test_output_path_is_absolute_for_nsis(builder, tmp_path):
+    (tmp_path / 'AI-Bridge.exe').write_bytes(b'MZ')
+
+    class Done:
+        returncode = 0
+
+    commands = []
+
+    def fake_run(command, cwd=None):
+        commands.append(command)
+        output = Path(command[-2].split('=', 1)[1])
+        output.write_bytes(b'installer-bytes')
+        return Done()
+
+    relative = tmp_path / 'nested' / 'AI-Bridge-Setup.exe'
+    assert builder.build(tmp_path, relative, which=lambda name: 'makensis', run=fake_run) == builder.EXIT_OK
+    assert any(str(relative.resolve()) in item for item in commands[0])
+
+
 def test_failed_makensis_exits_5(builder, tmp_path, capsys):
     (tmp_path / 'AI-Bridge.exe').write_bytes(b'MZ')
 
@@ -168,6 +187,21 @@ def test_spec_does_not_bundle_the_cli_or_a_console_window():
 def test_gui_bundle_includes_the_webview2_backend():
     spec = (ROOT / 'build.spec').read_text(encoding='utf-8')
     assert "'webview.platforms.edgechromium'" in spec
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows loader search path')
+def test_frozen_gui_prefers_matching_webview2_loader(monkeypatch, tmp_path):
+    import entry
+
+    native = tmp_path / 'webview' / 'lib' / 'runtimes' / 'win-x64' / 'native'
+    native.mkdir(parents=True)
+    monkeypatch.setattr(entry.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(entry.sys, '_MEIPASS', str(tmp_path), raising=False)
+    monkeypatch.setenv('PATH', 'C:\\Windows\\System32')
+
+    entry._prepare_webview2_loader_path()
+
+    assert entry.os.environ['PATH'].startswith(str(native) + entry.os.pathsep)
 
 
 def test_release_documents_both_binaries():

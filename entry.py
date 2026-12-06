@@ -41,6 +41,34 @@ def _brand_icon_path() -> Path:
     return base / 'ai_bridge' / 'ui' / 'assets' / 'icons' / 'ai-bridge.ico'
 
 
+def _prepare_webview2_loader_path() -> None:
+    """Prefer the WebView2 native loader matching the frozen process arch.
+
+    pywebview adds all three NuGet runtime directories (ARM64, x64 and x86)
+    to ``PATH``. In a PyInstaller bundle that order can make Windows probe an
+    incompatible loader before the native one, delaying or preventing the
+    WinForms/WebView2 window from being created. Put the matching directory
+    first while leaving the source and non-Windows paths untouched.
+    """
+    if sys.platform != 'win32' or not getattr(sys, 'frozen', False):
+        return
+    import platform
+
+    machine = platform.machine().lower()
+    if 'arm64' in machine:
+        arch = 'win-arm64'
+    elif machine in {'amd64', 'x86_64', 'x64'}:
+        arch = 'win-x64'
+    else:
+        arch = 'win-x86'
+    native = Path(sys._MEIPASS) / 'webview' / 'lib' / 'runtimes' / arch / 'native'  # type: ignore[attr-defined]
+    if native.is_dir():
+        current = os.environ.get('PATH', '')
+        prefix = str(native)
+        if not current.lower().startswith(prefix.lower() + os.pathsep.lower()):
+            os.environ['PATH'] = prefix + os.pathsep + current
+
+
 def _work_area() -> tuple[int, int] | None:
     """Área útil da tela (sem a barra de tarefas), para não abrir fora do monitor."""
     if sys.platform != 'win32':
@@ -213,6 +241,7 @@ def main():
 
     native_reason = ''
     try:
+        _prepare_webview2_loader_path()
         import webview  # type: ignore[import]
     except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
         bridge = Bridge()

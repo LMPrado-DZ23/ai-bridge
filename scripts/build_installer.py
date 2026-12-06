@@ -83,8 +83,10 @@ def build(dist: Path, out: Path | None = None, *, which=shutil.which, run=subpro
 
     short, full = nsis_versions(app_version())
     command = [tool, f'-DAPP_VERSION={short}', f'-DAPP_VERSION4={full}']
-    if out:
-        command.append(f'-DOUTFILE={Path(out)}')
+    output_path = Path(out).resolve() if out else None
+    if output_path:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        command.append(f'-DOUTFILE={output_path}')
     command.append(str(SCRIPT))
 
     print(' '.join(command))
@@ -93,7 +95,7 @@ def build(dist: Path, out: Path | None = None, *, which=shutil.which, run=subpro
         print(f'ERRO: makensis terminou com código {completed.returncode}', file=sys.stderr)
         return EXIT_BUILD_FAILED
 
-    artefact = Path(out) if out else Path(dist) / 'AI-Bridge-Setup.exe'
+    artefact = output_path or (Path(dist) / 'AI-Bridge-Setup.exe')
     if not artefact.is_file():
         print(f'ERRO: instalador não foi gerado em {artefact}', file=sys.stderr)
         return EXIT_BUILD_FAILED
