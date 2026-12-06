@@ -218,6 +218,12 @@ pyinstaller build_cli.spec             # dist/ai-bridge-cli.exe  (console)
 python scripts/build_installer.py      # dist/AI-Bridge-Setup.exe
 python scripts/build_release_candidate.py --out release   # portátil + SBOM + checksums</code></pre>
 <p>Requer <strong>NSIS 3</strong> (<code>winget install NSIS.NSIS</code>). Sem ele, o script termina com <code>exit 4</code> e a instrução de instalação — nunca gera artefato pela metade. Instalação por usuário (<code>%LOCALAPPDATA%\Programs</code>), atalhos, desinstalador e autostart opcional; as configurações em <code>~/.ai-bridge</code> são preservadas.</p>
+<h3>Porta configurada ocupada</h3>
+<p>O AI Bridge usa <code>127.0.0.1:38771</code> por padrão. Se outro processo — por exemplo, um proxy do DeepSeek Harness — já estiver escutando nessa porta, o aplicativo não encerra nem assume o processo existente: ele sobe em uma porta livre e mostra um alerta com a porta efetiva. Use essa porta nos clientes conectados enquanto o outro proxy estiver ativo, ou encerre o processo concorrente pelo próprio aplicativo que o iniciou. Para diagnosticar no PowerShell:</p>
+<pre><code>Get-NetTCPConnection -LocalPort 38771 -State Listen |
+  Select-Object LocalPort,OwningProcess
+Get-Process -Id &lt;OwningProcess&gt;</code></pre>
+<p>O rodapé e a tela inicial sempre exibem a porta efetiva. Não force <code>38771</code> nem altere o processo concorrente; isso pode desconectar outro harness local.</p>
 <h2>MCP (opcional)</h2>
 <pre><code>pip install &quot;dz23aibridge[mcp]&quot;
 ai-bridge mcp serve          # stdout é exclusivamente protocolo

@@ -292,6 +292,23 @@ instrução de instalação — nunca gera artefato pela metade. Instalação po
 (`%LOCALAPPDATA%\Programs`), atalhos, desinstalador e autostart opcional; as configurações
 em `~/.ai-bridge` são preservadas.
 
+### Porta configurada ocupada
+
+O AI Bridge usa `127.0.0.1:38771` por padrão. Se outro processo — por exemplo, um proxy do
+DeepSeek Harness — já estiver escutando nessa porta, o aplicativo não encerra nem assume o
+processo existente: ele sobe em uma porta livre e mostra um alerta com a porta efetiva.
+Use essa porta nos clientes conectados enquanto o outro proxy estiver ativo, ou encerre o
+processo concorrente pelo próprio aplicativo que o iniciou. Para diagnosticar no PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 38771 -State Listen |
+  Select-Object LocalPort,OwningProcess
+Get-Process -Id <OwningProcess>
+```
+
+O rodapé e a tela inicial sempre exibem a porta efetiva. Não force `38771` nem altere o
+processo concorrente; isso pode desconectar outro harness local.
+
 ## MCP (opcional)
 
 ```powershell
