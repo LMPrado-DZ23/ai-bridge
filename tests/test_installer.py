@@ -204,6 +204,23 @@ def test_frozen_gui_prefers_matching_webview2_loader(monkeypatch, tmp_path):
     assert entry.os.environ['PATH'].startswith(str(native) + entry.os.pathsep)
 
 
+def test_frozen_gui_exposes_dotnet_runtime(monkeypatch, tmp_path):
+    import entry
+
+    root = tmp_path / 'dotnet'
+    root.mkdir()
+    (root / 'dotnet.exe').write_bytes(b'fake')
+    monkeypatch.setattr(entry.sys, 'platform', 'win32')
+    monkeypatch.setattr(entry.sys, 'frozen', True, raising=False)
+    monkeypatch.setenv('PATH', 'C:\\Windows\\System32')
+    monkeypatch.delenv('DOTNET_ROOT', raising=False)
+    monkeypatch.delenv('PYTHONNET_RUNTIME', raising=False)
+    monkeypatch.setattr(entry, 'Path', lambda value: root)
+    entry._prepare_dotnet_runtime()
+    assert entry.os.environ['DOTNET_ROOT'] == str(root)
+    assert entry.os.environ['PYTHONNET_RUNTIME'] == 'coreclr'
+
+
 def test_frozen_gui_attempts_native_window_by_default():
     source = Path('entry.py').read_text(encoding='utf-8')
     assert "modo navegador padrão no executável congelado" not in source

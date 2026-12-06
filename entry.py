@@ -69,6 +69,31 @@ def _prepare_webview2_loader_path() -> None:
             os.environ['PATH'] = prefix + os.pathsep + current
 
 
+def _prepare_dotnet_runtime() -> None:
+    """Make the installed .NET Desktop runtime discoverable in frozen builds.
+
+    pythonnet can load CoreCLR from a standard installation even when the
+    ``dotnet`` command is not on PATH during a source run.  A windowed
+    PyInstaller process has a more isolated environment, so make the same
+    installation explicit before pywebview imports its WinForms backend.
+    """
+    if sys.platform != 'win32':
+        return
+    candidates = (
+        Path(r'C:\Program Files\dotnet'),
+        Path(r'C:\Program Files (x86)\dotnet'),
+    )
+    for root in candidates:
+        if (root / 'dotnet.exe').is_file():
+            os.environ.setdefault('DOTNET_ROOT', str(root))
+            os.environ.setdefault('PYTHONNET_RUNTIME', 'coreclr')
+            current = os.environ.get('PATH', '')
+            prefix = str(root)
+            if not current.lower().startswith(prefix.lower() + os.pathsep.lower()):
+                os.environ['PATH'] = prefix + os.pathsep + current
+            return
+
+
 def _work_area() -> tuple[int, int] | None:
     """Área útil da tela (sem a barra de tarefas), para não abrir fora do monitor."""
     if sys.platform != 'win32':
@@ -245,6 +270,7 @@ def main():
 
     native_reason = ''
     try:
+        _prepare_dotnet_runtime()
         _prepare_webview2_loader_path()
         import webview  # type: ignore[import]
     except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
