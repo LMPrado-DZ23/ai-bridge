@@ -487,7 +487,7 @@ async function renderProviders() {
       ? '<span class="ab-badge ab-badge--off">sem sessão</span>' : '';
     const test = _providerTests[p.name];
     const status = test?.ok && test.verification === 'oauth_session'
-      ? `<span class="ab-provider-status ab-provider-status--ok">Sessão OAuth válida · endpoint de modelos não testado</span>`
+      ? `<span class="ab-provider-status ab-provider-status--ok">${escHtml(test.message || 'Sessão OAuth válida')}</span>`
       : test?.ok
       ? `<span class="ab-provider-status ab-provider-status--ok">API testada · ${test.models_count ?? modelCount} modelo(s) retornado(s)</span>`
       : test

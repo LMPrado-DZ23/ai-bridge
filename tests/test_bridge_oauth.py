@@ -89,6 +89,41 @@ def test_test_provider_validates_oauth_session(bridge, monkeypatch):
     assert res['account_id'] == 'acc-1'
 
 
+def test_test_provider_discovers_oauth_models_when_backend_exposes_catalog(bridge, monkeypatch):
+    provider = {**OAUTH_PROVIDER, 'name': 'Claude',
+                'auth': {'kind': 'oauth', 'source': 'claude'},
+                'protocol': 'anthropic'}
+    monkeypatch.setattr(config, 'get_provider', lambda name: provider)
+    monkeypatch.setattr(oauth, 'resolve', lambda provider, force_refresh=False: oauth.ResolvedAuth(
+        headers={'Authorization': 'Bearer x'}, base_url='https://api.anthropic.com/v1',
+        protocol='anthropic', source='claude', account_id='acc-1'))
+    monkeypatch.setattr(bridge_mod.discovery, 'fetch_models', lambda *args: {
+        'ok': True, 'models': [{'id': 'claude-haiku-real'}], 'total': 1,
+    })
+
+    res = bridge.test_provider('', '', 'Claude')
+
+    assert res['ok'] is True
+    assert res['models'] == ['claude-haiku-real']
+    assert res['models_count'] == 1
+    assert 'modelo(s) descoberto(s)' in res['message']
+
+
+def test_test_provider_keeps_codex_oauth_without_models_probe(bridge, monkeypatch):
+    monkeypatch.setattr(config, 'get_provider', lambda name: OAUTH_PROVIDER)
+    monkeypatch.setattr(oauth, 'resolve', lambda provider, force_refresh=False: oauth.ResolvedAuth(
+        headers={'Authorization': 'Bearer x'}, base_url='https://chatgpt.com/backend-api/codex',
+        protocol='responses', source='codex', account_id='acc-1'))
+    monkeypatch.setattr(bridge_mod.discovery, 'fetch_models',
+                        lambda *args: pytest.fail('Codex não deve sondar /models'))
+
+    res = bridge.test_provider('', '', 'Codex')
+
+    assert res['ok'] is True
+    assert res['verification'] == 'oauth_session'
+    assert 'models' not in res
+
+
 def test_test_provider_reports_missing_session(bridge, monkeypatch):
     monkeypatch.setattr(config, 'get_provider', lambda name: OAUTH_PROVIDER)
 

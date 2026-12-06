@@ -21,6 +21,7 @@ from . import launchers
 from . import oauth
 from . import oauth_login
 from . import eventlog
+from . import discovery
 
 # Instalação facilitada: o instalador oficial pode demorar (npm/pip).
 INSTALL_TIMEOUT_SECONDS = 600.0
@@ -859,7 +860,7 @@ class Bridge:
                     return {'ok': False, 'error': str(exc), 'auth_required': True}
                 except Exception as exc:  # noqa: BLE001 - surfaced in the UI
                     return {'ok': False, 'error': str(exc)}
-                return {
+                result = {
                     'ok': True,
                     'oauth': True,
                     'verification': 'oauth_session',
@@ -869,6 +870,27 @@ class Bridge:
                     'account_id': resolved.account_id,
                     'message': 'Sessão OAuth válida (token renovado se necessário).',
                 }
+                # Alguns backends OAuth (Anthropic, por exemplo) expõem um
+                # catálogo oficial. Outros, como o backend do Codex, não.
+                # Descoberta é oportunista e nunca transforma ausência de
+                # /models em falha de autenticação.
+                if str((provider.get('auth') or {}).get('source', '')).lower() != 'codex':
+                    try:
+                        found = discovery.fetch_models(
+                            resolved.base_url, resolved.headers, provider_name,
+                        )
+                    except Exception:  # noqa: BLE001 - OAuth já foi validado
+                        found = {'ok': False}
+                    if found.get('ok'):
+                        ids = [m.get('id') for m in found.get('models', []) if m.get('id')]
+                        result['models'] = ids
+                        result['models_count'] = len(ids)
+                        result['message'] = (
+                            f"Sessão OAuth válida — {len(ids)} modelo(s) descoberto(s)."
+                        )
+                    else:
+                        result['discovery'] = 'unavailable'
+                return result
 
         if not api_key and provider_name:
             api_key = cfg.get_api_key(provider_name) or ''
