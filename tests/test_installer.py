@@ -218,7 +218,8 @@ def test_frozen_gui_exposes_dotnet_runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(entry, 'Path', lambda value: root)
     entry._prepare_dotnet_runtime()
     assert entry.os.environ['DOTNET_ROOT'] == str(root)
-    assert entry.os.environ['PYTHONNET_RUNTIME'] == 'coreclr'
+    assert entry.os.environ['PATH'].startswith(str(root) + entry.os.pathsep)
+    assert 'PYTHONNET_RUNTIME' not in entry.os.environ
 
 
 def test_frozen_gui_attempts_native_window_by_default():
