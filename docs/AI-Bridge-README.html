@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
-<title>AI Bridge — README (2026-12-01)</title>
+<title>AI Bridge — README (2026-12-05)</title>
 <style>
 @page { size: A4; margin: 16mm 14mm; }
 :root { --ink:#111; --muted:#555; --line:#d8d8d8; --accent:#5b4bd6; }
@@ -40,7 +40,7 @@ ul { margin: 0 0 8pt 18pt; }
 <blockquote>Proxy local que conecta Claude Code, Claude Desktop e Codex Desktop a <strong>qualquer provedor de IA</strong> — por API key, variável de ambiente ou <strong>OAuth reaproveitando o login da CLI</strong>.</blockquote>
 <p><a href="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml"><img src="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a> <a href="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml"><img src="https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg" alt="Build" /></a></p>
 <figure><img src="images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card &#x27;usar um login que já existe&#x27;" /><figcaption>AI Bridge — tela inicial com destinos e o card &#x27;usar um login que já existe&#x27;</figcaption></figure>
-<p class="meta"><strong>Versão para revisão em PDF:</strong> [docs/AI-Bridge-README-2026-11-30.pdf](docs/AI-Bridge-README-2026-11-3</p>
+<p class="meta"><strong>Versão para revisão em PDF:</strong> [docs/AI-Bridge-README-2026-12-01.pdf](docs/AI-Bridge-README-2026-12-0</p>
 <p>(12 páginas, imagens embutidas; gerada de <code>README.md</code> por <code>scripts/readme_to_pdf.py</code>).&lt;/sub&gt;</p>
 <p class="meta">Telas capturadas em <strong>2026-11-30</strong>, commit <code>c309397</code>, da UI real servida pe</p>
 <p>(mesmo HTML/CSS/JS do executável, renderizado em Chromium). A janela nativa depende de WebView2/pythonnet e não abre neste ambiente; o app cai para o modo navegador — ver <a href="docs/engineering/HOMOLOGATION.md">docs/engineering/HOMOLOGATION.md</a>.&lt;/sub&gt;</p>
@@ -65,7 +65,8 @@ Outros clientes ─────────────(OpenAI Chat)────
 <h3>Monitoramento — tráfego real medido</h3>
 <figure><img src="images/04-monitoramento.png" alt="Monitoramento com requisições, erros, top provedor e latência" /><figcaption>Monitoramento com requisições, erros, top provedor e latência</figcaption></figure>
 <p>Contadores, latência e eventos recentes <strong>sem prompts, tokens ou credenciais</strong>. Sem requisição, latência e top provedor ficam em <code>—</code> com aviso — não em <code>0 ms</code>.</p>
-<h2>Estado desta versão (2026-12-01, commit <code>772ccbb</code>)</h2>
+<h2>Estado desta versão (2026-12-05, HEAD verificável por <code>git rev-parse HEAD</code>)</h2>
+<p>&lt;!-- current-head: branch-tip; current-ci: workflow --&gt;</p>
 <p>Publicado e verificado são coisas diferentes, e vale não confundi-las:</p>
 <table>
 <thead><tr>
@@ -73,9 +74,9 @@ Outros clientes ─────────────(OpenAI Chat)────
 <th>Estado</th>
 </tr></thead><tbody>
 <tr><td><strong>Release <code>latest</code></strong></td><td>build de <strong>2026-11-06</strong>, anterior a este ciclo (sem as telas e comandos abaixo)</td></tr>
-<tr><td><strong>Esta branch</strong> (<code>feat/agent-orchestration</code>)</td><td>snapshot de 2026-11-30: 139 commits sobre <code>main</code>, 1089 testes, dois binários, <strong>não publicado</strong></td></tr>
+<tr><td><strong>Esta branch</strong> (<code>codex/professional-v2</code>)</td><td>snapshot de 2026-12-05: CI verde no run associado ao HEAD, binários locais, <strong>não publicado</strong>; substitui o snapshot de 2026-11-30</td></tr>
 <tr><td><strong>PyPI</strong></td><td>nada publicado (<code>dz23aibridge</code> responde 404)</td></tr>
-<tr><td><strong>Instalador NSIS</strong></td><td>script pronto, não construído (falta <code>makensis</code>)</td></tr>
+<tr><td><strong>Instalador NSIS</strong></td><td>gerado e instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes</td></tr>
 </tbody></table>
 <h2>Estado verificado</h2>
 <table>
@@ -83,11 +84,16 @@ Outros clientes ─────────────(OpenAI Chat)────
 <th>Item</th>
 <th>Valor medido</th>
 </tr></thead><tbody>
-<tr><td>Testes</td><td><strong>1089 passed, 2 skipped</strong> (offline, sem rede e sem credenciais reais)</td></tr>
-<tr><td>CI</td><td>8 jobs verdes (3 SOs × 2 versões de Python)</td></tr>
-<tr><td>Commits nesta branch</td><td><strong>139</strong> sobre <code>main</code></td></tr>
-<tr><td>Agentes</td><td><strong>10 encontrados</strong> de 19 no catálogo</td></tr>
-<tr><td>Modelos por sessão</td><td><strong>12</strong> do Codex (<code>models_cache.json</code>), <strong>25</strong> do Claude (binário da CLI)</td></tr>
+<tr><td>Testes</td><td>CI verde no run associado ao HEAD; a matriz e a cobertura local ficam registradas nas evidências privadas desta execução</td></tr>
+<tr><td>CI</td><td>workflow da branch verde; confirme o run associado ao HEAD com <code>gh run list --branch codex/professional-v2</code></td></tr>
+<tr><td>Commits nesta branch</td><td>branch dedicada sobre <code>feat/agent-orchestration</code>; HEAD atual verificável com <code>git rev-parse HEAD</code></td></tr>
+</tbody></table>
+<p>&lt;!-- current-head: branch-tip; current-ci: workflow --&gt;</p>
+<table>
+<thead><tr>
+<th>Agentes</th>
+<th><strong>10 encontrados</strong> de 19 no catálogo</th>
+</tr></thead><tbody>
 <tr><td>Execução</td><td>política ativa até <strong>2026-12-07</strong> → <strong>2 executáveis</strong> (<code>codex</code>, <code>claude</code>)</td></tr>
 <tr><td>Artefatos</td><td><code>AI-Bridge.exe</code>, <code>ai-bridge-cli.exe</code>, portátil, wheel, sdist, SBOM, checksums</td></tr>
 </tbody></table>
@@ -264,12 +270,17 @@ ai-bridge results show &lt;id&gt;
 ai-bridge results export &lt;id&gt; --out r.json
 ai-bridge results delete &lt;id&gt; | --older-than 7 | --all</code></pre>
 <p>No app: <strong>Tarefas → Resultados guardados</strong>. Regras: redação de segredos antes de gravar, AES-GCM em repouso com chave 0600 fora do banco, retenção em dias, cota total e por item (cota cheia <strong>recusa</strong>, não descarta), exclusão individual ou em lote. Consulta também por MCP (<code>bridge_results_list</code>, <code>bridge_result_get</code>, <code>bridge_result_delete</code>) e pelo escopo <code>results:read</code>. Sem consentimento nada é gravado. ADR-0002.</p>
+<p>A API autenticada expõe o que o escopo promete: <code>GET /v1/results</code> (lista, <code>?limit=N</code>) e <code>GET /v1/results/&lt;id&gt;</code> (conteúdo decifrado com verificação de hash). Sem o escopo → 403; com o armazenamento desligado → 409 <code>results_disabled</code>.</p>
 <h2>Plugin do Claude Code (R3, opcional)</h2>
 <pre><code>ai-bridge plugin build --out .\plugin-ai-bridge      # gera e inspeciona
 ai-bridge plugin install                              # ~/.claude/plugins/ai-bridge
 ai-bridge plugin validate                             # usa o validador do próprio host
 ai-bridge plugin uninstall</code></pre>
 <p>Onze comandos (<code>setup</code>, <code>doctor</code>, <code>status</code>, <code>result</code>, <code>cancel</code>, <code>delegate</code>, <code>review</code>, <code>adversarial-review</code>, <code>consensus</code>, <code>rescue</code>, <code>transfer</code>) são <strong>wrappers da CLI</strong> — o plugin não duplica orquestração e o host também alcança o MCP embutido. Hooks de <code>SessionStart</code>/ <code>Stop</code> só com <code>--hooks</code>; o review gate (<code>ai-bridge gate check</code>) exige limites de iteração, tempo e orçamento e nunca falha a sessão do host. Estado: validação pelo host <strong>PASS</strong>; execução de um comando dentro de sessão real <strong>não executada</strong>.</p>
+<h2>Tipos de sessão (R2)</h2>
+<pre><code>ai-bridge sessions kinds              # nativa, supervisor, handoff, nova execução
+ai-bridge sessions kinds --agent codex</code></pre>
+<p>O produto distingue os quatro caminhos e <strong>nunca</strong> apresenta reconstrução de contexto como retomada nativa. Hoje <code>native_resume</code> é <code>false</code> para todos os agentes: nenhum declara retomada oficial verificada neste host. Handoff e nova execução a partir de contexto são comprovados; &quot;retomar&quot; a sessão interna do agente não é.</p>
 <h2>Homologação (R5)</h2>
 <pre><code>ai-bridge homologate run --out relatorio.json</code></pre>
 <p>Mede tudo o que não custa (versão, sha256 do binário, <code>--help</code>, viabilidade do plano) e tenta a submissão <strong>sem aprovação</strong> só para registrar o motivo do bloqueio. Última medição neste host: <code>testados=11 · homologados=0 · bloqueados=6 · sem_adaptador=5</code>. Nenhum agente é declarado homologado sem tarefa real executada.</p>
@@ -281,7 +292,7 @@ winget install Microsoft.EdgeWebView2Runtime</code></pre>
 <p>Causa raiz medida e detalhada em <code>docs/engineering/TROUBLESHOOTING.md</code>. Abrir no navegador <strong>não</strong> homologa a janela nativa.</p>
 <h2>Checklist de release (R7)</h2>
 <pre><code>.\\.venv\\Scripts\\python.exe scripts\\release_check.py</code></pre>
-<p>Verifica branch, árvore limpa, tag no HEAD, hashes contra <code>SHA256SUMS.txt</code>, SBOM, docs citando o build, CI do HEAD e ausência de publicação desta sessão. Imprime <code>pronto para publicar: não</code> enquanto houver <code>NOT_RUN</code>/<code>BLOCKED_BY_EXTERNAL</code>. Nada publica.</p>
+<p>Verifica branch, árvore limpa, tag no HEAD, hashes contra <code>SHA256SUMS.txt</code>, SBOM, <strong>conteúdo do wheel</strong>, <strong>execução do CLI dentro do zip portátil</strong>, docs citando o build, CI do HEAD e ausência de publicação desta sessão. Com <code>--with-tests</code> roda também a suíte e registra a contagem real. Imprime <code>pronto para publicar: não</code> enquanto houver <code>NOT_RUN</code>/<code>BLOCKED_BY_EXTERNAL</code>. Nada publica.</p>
 <h2>Segurança</h2>
 <ul><li>Chaves nunca vão para <code>~/.ai-bridge/config.json</code>; ficam no keyring, em variável de</li></ul>
 <p>ambiente ou no arquivo da própria CLI (OAuth).</p>
@@ -297,9 +308,9 @@ winget install Microsoft.EdgeWebView2Runtime</code></pre>
 </tr></thead><tbody>
 <tr><td><strong>Primeira chamada real ao provedor</strong></td><td>validei o *formato* do request (cabeçalhos e corpo conferidos por upstream local), mas nenhuma inferência real foi feita com sua sessão — isso consome cota do proprietário</td></tr>
 <tr><td><strong>Execução de agente até o fim</strong></td><td>o job enfileira, o supervisor roda, mas o processo falha com <code>permission</code> porque o ambiente desta sessão não pode escrever em <code>~/.codex</code></td></tr>
-<tr><td><strong>Instalador NSIS</strong></td><td>script pronto, não construído (falta <code>makensis</code> nesta máquina)</td></tr>
+<tr><td><strong>Instalador NSIS</strong></td><td><code>dist/AI-Bridge-Setup.exe</code> gerado com NSIS e smoke de instalação/desinstalação aprovado; assinatura e matriz Win10/Win11 pendentes</td></tr>
 <tr><td><strong>Publicação</strong></td><td>PyPI sem publicação; release <code>latest</code> aponta para build anterior</td></tr>
-<tr><td><strong>Janela nativa</strong></td><td>pywebview 6.2.1 incompatível com o runtime .NET disponível; o app cai para modo navegador</td></tr>
+<tr><td><strong>Janela nativa</strong></td><td>smoke local aprovado (geometria, minimizar/restaurar, maximizar, resize e tray); screenshots, DPI e acessibilidade pendentes</td></tr>
 </tbody></table>
 <h2>Documentação</h2>
 <ul><li><a href="docs/engineering/HOMOLOGATION.md">docs/engineering/HOMOLOGATION.md</a> — cada verificação</li></ul>
