@@ -520,6 +520,52 @@ def _require_object(protocol: str):
     return data, None
 
 
+def _estimate_anthropic_input_tokens(data: dict) -> int:
+    """Estimate Anthropic input tokens without making an inference request.
+
+    The proxy translates Anthropic Messages requests for providers that do not
+    expose Anthropic's tokenizer.  Claude Desktop only needs a conservative,
+    protocol-compatible count to decide when to compact a conversation, so a
+    deterministic JSON-size estimate is preferable to returning 404 or
+    consuming provider quota.  This is intentionally not advertised as the
+    destination model's exact tokenizer count.
+    """
+    counted = {
+        key: value for key, value in data.items()
+        if key not in {'model', 'max_tokens', 'stream'}
+    }
+    serialized = json.dumps(counted, ensure_ascii=False, separators=(',', ':'),
+                            default=str)
+    return max(1, (len(serialized) + 3) // 4)
+
+
+@app.route('/v1/messages/count_tokens', methods=['POST'])
+def messages_count_tokens():
+    """Return a local, protocol-compatible input token estimate.
+
+    Anthropic clients call this endpoint before compaction.  Routing it to an
+    OpenAI-compatible provider would be both inaccurate and needlessly costly;
+    validating the configured target and counting the request locally keeps
+    compaction available for every AI Bridge provider.
+    """
+    data, error = _require_object('anthropic')
+    if error is not None:
+        return error
+    model = data.get('model', '')
+    provider, _actual_model = _select_target(model, _explicit_provider())
+    if provider is None:
+        return jsonify({
+            'type': 'error',
+            'error': {'type': 'not_found_error',
+                      'message': f'Model not found in AI Bridge: {model}'},
+        }), 404
+    try:
+        _resolve(provider)
+    except (oauth.MissingCredentials, oauth.DestinationError) as exc:
+        return _auth_error(exc)
+    return jsonify({'input_tokens': _estimate_anthropic_input_tokens(data)})
+
+
 @app.route('/v1/messages', methods=['POST'])
 def messages():
     data, error = _require_object('anthropic')

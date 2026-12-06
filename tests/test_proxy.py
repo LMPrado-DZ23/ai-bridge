@@ -126,6 +126,38 @@ def test_messages_model_not_found(client):
     assert 'ghost-model' in body['error']['message']
 
 
+def test_messages_count_tokens_returns_local_estimate_without_inference(client):
+    auth = MagicMock(protocol='openai', headers={'Authorization': 'Bearer test'},
+                     base_url='https://api.test.example/v1')
+    payload = {
+        'model': 'TestProvider/test-model',
+        'system': 'Be concise',
+        'messages': [{'role': 'user', 'content': 'Count this request'}],
+        'tools': [{'name': 'lookup', 'input_schema': {'type': 'object'}}],
+    }
+
+    with patch('ai_bridge.proxy.cfg.get_provider_for_model', return_value=FAKE_PROVIDER), \
+         patch('ai_bridge.proxy.cfg.get_model_id', return_value='test-model'), \
+         patch('ai_bridge.proxy._resolve', return_value=auth), \
+         patch('ai_bridge.proxy.httpx.post') as mock_post:
+        resp = client.post('/v1/messages/count_tokens', json=payload)
+
+    assert resp.status_code == 200
+    assert isinstance(resp.get_json()['input_tokens'], int)
+    assert resp.get_json()['input_tokens'] > 0
+    mock_post.assert_not_called()
+
+
+def test_messages_count_tokens_requires_messages(client):
+    with patch('ai_bridge.proxy.cfg.get_provider_for_model', return_value=FAKE_PROVIDER), \
+         patch('ai_bridge.proxy.cfg.get_model_id', return_value='test-model'):
+        resp = client.post('/v1/messages/count_tokens',
+                           json={'model': 'TestProvider/test-model'})
+
+    assert resp.status_code == 400
+    assert resp.get_json()['error']['type'] == 'invalid_request_error'
+
+
 def test_messages_text_response(client):
     mock_resp = MagicMock()
     mock_resp.status_code = 200
