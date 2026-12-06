@@ -49,3 +49,9 @@ POST .../chat/completions (tool_choice=function) → HTTP 200 → tool call e ar
 Essa evidência valida descoberta, inferência sintética, streaming SSE e tool calling
 para o DeepSeek. Ela não promove automaticamente outras APIs ou clientes: cada
 provedor/protocolo continua separado na matriz.
+
+O fluxo de subagente do Codex CLI também foi executado em um workspace descartável,
+com política temporária e aprovação explícita: `runtime.submit` enfileirou o job e o
+supervisor terminou em `succeeded`, sem alteração de arquivos. Isso valida somente o
+modo `delegate`; o MCP do ambiente real continua separado e bloqueado pela política
+de workspace/contexto.
