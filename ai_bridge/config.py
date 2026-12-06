@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -385,6 +386,32 @@ def remove_provider(name: str):
     data = load()
     data['providers'] = [p for p in data.get('providers', []) if p['name'] != name]
     save(data)
+
+
+def set_provider_test(name: str, result: dict) -> bool:
+    """Persist a redacted, bounded result from the UI's connection test."""
+    if not isinstance(result, dict):
+        return False
+    data = load()
+    provider = next((p for p in data.get('providers', []) if p.get('name') == name), None)
+    if provider is None:
+        return False
+    record = {
+        'ok': bool(result.get('ok')),
+        'tested_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+    }
+    verification = str(result.get('verification') or '').strip()
+    if verification:
+        record['verification'] = verification[:40]
+    count = result.get('models_count')
+    if isinstance(count, int) and count >= 0:
+        record['models_count'] = count
+    message = str(result.get('message') or result.get('error') or '').strip()
+    if message:
+        record['message'] = message[:220]
+    provider['last_test'] = record
+    save(data)
+    return True
 
 
 def get_active_model() -> str:

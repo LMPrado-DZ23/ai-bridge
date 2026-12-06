@@ -485,14 +485,23 @@ async function renderProviders() {
         : '<span class="ab-badge ab-badge--api">API key</span>';
     const session = (isOauth && !auth.connected)
       ? '<span class="ab-badge ab-badge--off">sem sessão</span>' : '';
-    const test = _providerTests[p.name];
+    const test = _providerTests[p.name] || (p.last_test && {
+      ok: p.last_test.ok,
+      verification: p.last_test.verification,
+      models_count: p.last_test.models_count,
+      message: p.last_test.message,
+      error: p.last_test.ok ? '' : p.last_test.message,
+      tested_at: p.last_test.tested_at,
+    });
     const status = test?.ok && test.verification === 'oauth_session'
       ? `<span class="ab-provider-status ab-provider-status--ok">${escHtml(test.message || 'Sessão OAuth válida')}</span>`
       : test?.ok
       ? `<span class="ab-provider-status ab-provider-status--ok">API testada · ${test.models_count ?? modelCount} modelo(s) retornado(s)</span>`
       : test
         ? `<span class="ab-provider-status ab-provider-status--error">Teste falhou · ${escHtml(test.error || 'erro não informado')}</span>`
-        : '<span class="ab-provider-status ab-provider-status--unknown">Não testada nesta sessão</span>';
+      : '<span class="ab-provider-status ab-provider-status--unknown">Não testada</span>';
+    const testedAt = test?.tested_at
+      ? `<span class="ab-hint">último teste: ${escHtml(test.tested_at)}</span>` : '';
     const meta = [p.base_url || '', `${modelCount} modelo${modelCount === 1 ? '' : 's'} cadastrado${modelCount === 1 ? '' : 's'}`]
       .filter(Boolean).join(' · ');
     const modelList = Array.from(new Set((p.models || []).map(m => m.label || m.id || m).filter(Boolean)));
@@ -515,7 +524,7 @@ async function renderProviders() {
       <div class="ab-provider-item__info">
         <div class="ab-provider-item__name">${escHtml(p.name)} ${badge} ${session}</div>
         <div class="ab-provider-item__sub">${escHtml(meta)}</div>
-        <div class="ab-provider-item__status">${status}</div>
+        <div class="ab-provider-item__status">${status} ${testedAt}</div>
         <div class="ab-provider-models" title="Modelos cadastrados">${modelList.length ? modelList.map(m => `<span>${escHtml(m)}</span>`).join('') : '<span>nenhum modelo cadastrado — use Editar → Testar conexão → importar</span>'}</div>
         ${diagLine}
       </div>
@@ -535,6 +544,7 @@ async function renderProviders() {
       btn.disabled = true; btn.textContent = 'Testando…';
       const result = await api('test_provider', '', '', name);
       _providerTests[name] = result || { ok: false, error: 'O servidor local não respondeu.' };
+      await api('record_provider_test', name, _providerTests[name]);
       btn.disabled = false; btn.textContent = 'Testar API';
       await renderProviders();
     });

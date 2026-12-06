@@ -111,6 +111,13 @@ def test_provider_screen_refreshes_when_external_config_changes():
     assert "await renderProviders()" in js
 
 
+def test_provider_test_status_is_persisted_without_credentials():
+    js = (ROOT / "ai_bridge" / "ui" / "app.js").read_text(encoding="utf-8")
+    bridge = (ROOT / "ai_bridge" / "bridge.py").read_text(encoding="utf-8")
+    assert "record_provider_test" in js
+    assert "record_provider_test" in bridge
+
+
 def test_tray_menu_has_status_item():
     entry = (Path(__file__).resolve().parents[1] / "entry.py").read_text(encoding="utf-8")
     assert "Abrir AI Bridge" in entry

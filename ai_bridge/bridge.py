@@ -625,6 +625,7 @@ class Bridge:
                         oauth.get_source(str((p.get('auth') or {}).get('source', 'codex'))).default_protocol
                         if oauth.is_oauth(p) else 'chat'
                     ),
+                    'last_test': p.get('last_test') or None,
                 }
                 for p in providers
             ]
@@ -1786,6 +1787,14 @@ class Bridge:
     def get_catalog(self) -> dict:
         """Menu de provedores para a UI: assinaturas OAuth, API keys e custom."""
         return {'ok': True, 'catalog': CATALOG}
+
+    def record_provider_test(self, name: str, result: dict) -> dict:
+        """Persist only the redacted result shown by the provider screen."""
+        try:
+            saved = cfg.set_provider_test(str(name or ''), result)
+        except Exception as exc:  # noqa: BLE001 - UI reports persistence failure
+            return {'ok': False, 'error': f'Não foi possível salvar o diagnóstico: {exc}'}
+        return {'ok': saved}
 
     # ── Agentes (descoberta read-only) ───────────────────────────────────────
 

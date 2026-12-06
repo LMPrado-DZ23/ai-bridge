@@ -70,6 +70,25 @@ def test_get_providers_normalizes_legacy_duplicate_models(isolated, monkeypatch)
     assert len(config.load()['providers'][0]['models']) == 3
 
 
+def test_provider_test_record_is_redacted_and_bounded(isolated, monkeypatch):
+    monkeypatch.setattr(config, '_KEYRING_AVAILABLE', False)
+    config.save({'providers': [{'name': 'API', 'models': []}]})
+
+    assert config.set_provider_test('API', {
+        'ok': True,
+        'verification': 'oauth_session',
+        'models_count': 3,
+        'message': 'ok',
+        'api_key': 'não deve ser salvo',
+    }) is True
+
+    record = config.load()['providers'][0]['last_test']
+    assert record['ok'] is True
+    assert record['models_count'] == 3
+    assert 'api_key' not in record
+    assert 'não deve ser salvo' not in json.dumps(record, ensure_ascii=False)
+
+
 def test_two_saves_do_not_collide(isolated):
     config.save({'n': 1})
     config.save({'n': 2})
