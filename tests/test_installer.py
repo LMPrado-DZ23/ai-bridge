@@ -165,6 +165,11 @@ def test_spec_does_not_bundle_the_cli_or_a_console_window():
     assert 'console=False' in spec
 
 
+def test_gui_bundle_includes_the_webview2_backend():
+    spec = (ROOT / 'build.spec').read_text(encoding='utf-8')
+    assert "'webview.platforms.edgechromium'" in spec
+
+
 def test_release_documents_both_binaries():
     """GUI sem console e CLI em binário próprio: o documento precisa dizer os dois."""
     text = (ROOT / 'docs' / 'RELEASE.md').read_text(encoding='utf-8')

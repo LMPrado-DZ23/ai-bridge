@@ -28,6 +28,7 @@ a = Analysis(
         'httpx',
         'httpcore',
         'webview',
+        'webview.platforms.edgechromium',
         'webview.platforms.winforms',
         'webview.platforms.gtk',
         'webview.platforms.cocoa',
