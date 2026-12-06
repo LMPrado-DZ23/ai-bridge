@@ -89,6 +89,27 @@ def test_provider_test_record_is_redacted_and_bounded(isolated, monkeypatch):
     assert 'não deve ser salvo' not in json.dumps(record, ensure_ascii=False)
 
 
+def test_get_providers_rejects_malformed_persisted_test_status(isolated, monkeypatch):
+    monkeypatch.setattr(config, '_KEYRING_AVAILABLE', False)
+    config.save({'providers': [{'name': 'API', 'models': [], 'last_test': 'não é um objeto'}]})
+
+    assert config.get_providers()[0]['last_test'] is None
+
+
+def test_escaped_model_migration_repairs_ids_and_active_model(isolated, monkeypatch):
+    monkeypatch.setattr(config, '_KEYRING_AVAILABLE', False)
+    config.save({'providers': [{
+        'name': 'API', 'models': [{'id': r'model-a\nmodel-b', 'label': r'model-a\nmodel-b'}],
+    }], 'active_model': r'API/model-a\nmodel-b'})
+
+    provider = config.get_providers()[0]
+
+    assert [model['id'] for model in provider['models']] == ['model-a', 'model-b']
+    assert config.load()['active_model'] == 'API/model-a'
+    assert any(item.name.startswith('config.json.ai-bridge-models-backup')
+               for item in isolated.iterdir())
+
+
 def test_two_saves_do_not_collide(isolated):
     config.save({'n': 1})
     config.save({'n': 2})

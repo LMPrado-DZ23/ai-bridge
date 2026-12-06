@@ -244,6 +244,21 @@ def _normalize_models(models) -> list:
     return normalized
 
 
+def _normalize_last_test(value) -> Optional[dict]:
+    """Expose only the bounded diagnostic shape accepted by the UI."""
+    if not isinstance(value, dict):
+        return None
+    record = {'ok': value.get('ok') is True}
+    for key, limit in (('tested_at', 40), ('verification', 40), ('message', 220)):
+        item = value.get(key)
+        if item is not None:
+            record[key] = str(item)[:limit]
+    count = value.get('models_count')
+    if isinstance(count, int) and count >= 0:
+        record['models_count'] = count
+    return record
+
+
 # ─── Public API ─────────────────────────────────────────────────────────────
 
 def get_providers() -> list:
@@ -279,6 +294,7 @@ def get_providers() -> list:
     for provider in providers:
         public = _public(provider)
         public['models'] = _normalize_models(public.get('models'))
+        public['last_test'] = _normalize_last_test(public.get('last_test'))
         result.append(public)
     return result
 
