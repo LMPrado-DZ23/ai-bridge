@@ -84,6 +84,34 @@ def test_test_provider_returns_model_count(monkeypatch):
     assert result["models_count"] == 2
 
 
+def test_test_provider_persists_models_for_saved_provider(monkeypatch):
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {
+        "data": [{"id": "fresh-model", "name": "Fresh Model"},
+                 {"id": "fresh-model"}],
+    }
+    provider = {
+        'name': 'DeepSeek', 'base_url': 'https://api.example.com/v1',
+        'auth': {'kind': 'api_key'}, 'protocol': 'chat',
+        'env_key': 'DEEPSEEK_API_KEY', 'models': [{'id': 'retired-model'}],
+    }
+    captured = {}
+    monkeypatch.setattr("ai_bridge.bridge.httpx.get", lambda *args, **kwargs: response)
+    monkeypatch.setattr("ai_bridge.bridge.cfg.get_provider", lambda name: provider)
+    monkeypatch.setattr("ai_bridge.bridge.cfg.add_provider",
+                        lambda *args, **kwargs: captured.update(args=args, kwargs=kwargs))
+    monkeypatch.setattr(Bridge, '_sync_connected_targets', lambda self: None)
+
+    result = Bridge().test_provider('', 'test-key', 'DeepSeek')
+
+    assert result['ok'] is True
+    assert result['models_saved'] == 1
+    assert captured['args'][0] == 'DeepSeek'
+    assert captured['args'][3] == [{'id': 'fresh-model', 'name': 'Fresh Model'}]
+    assert captured['kwargs']['env_key'] == 'DEEPSEEK_API_KEY'
+
+
 def test_test_provider_requires_api_key():
     result = Bridge().test_provider("https://example.com/v1", "")
 

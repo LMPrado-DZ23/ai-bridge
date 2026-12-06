@@ -100,12 +100,18 @@ def test_test_provider_discovers_oauth_models_when_backend_exposes_catalog(bridg
     monkeypatch.setattr(bridge_mod.discovery, 'fetch_models', lambda *args: {
         'ok': True, 'models': [{'id': 'claude-haiku-real'}], 'total': 1,
     })
+    saved = {}
+    monkeypatch.setattr(config, 'add_provider',
+                        lambda *args, **kwargs: saved.update(args=args, kwargs=kwargs))
 
     res = bridge.test_provider('', '', 'Claude')
 
     assert res['ok'] is True
     assert res['models'] == ['claude-haiku-real']
     assert res['models_count'] == 1
+    assert res['models_saved'] == 1
+    assert saved['args'][0] == 'Claude'
+    assert saved['args'][3] == [{'id': 'claude-haiku-real'}]
     assert 'modelo(s) descoberto(s)' in res['message']
 
 

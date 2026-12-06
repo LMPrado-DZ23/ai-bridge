@@ -810,6 +810,39 @@ class Bridge:
         if codex_mod.is_connected():
             codex_mod.disconnect()
 
+    def _persist_discovered_models(self, provider: dict, models: list,
+                                   resolved_base_url: str = '') -> int:
+        """Replace a provider's stale preset list with a successful catalog.
+
+        A successful discovery is the authoritative model list for that
+        endpoint.  Persisting it keeps the provider card and Claude/Codex
+        catalogs from advertising retired aliases or duplicate presets while
+        preserving the existing auth, protocol and environment-key metadata.
+        """
+        if not provider or not models:
+            return 0
+        unique_models = []
+        seen_ids = set()
+        for model in models:
+            model_id = model if isinstance(model, str) else (model or {}).get('id')
+            model_id = str(model_id or '').strip()
+            if model_id and model_id not in seen_ids:
+                seen_ids.add(model_id)
+                unique_models.append(model)
+        if not unique_models:
+            return 0
+        cfg.add_provider(
+            provider['name'],
+            provider.get('base_url') or resolved_base_url,
+            '',
+            unique_models,
+            auth=provider.get('auth'),
+            protocol=provider.get('protocol'),
+            env_key=provider.get('env_key'),
+        )
+        self._sync_connected_targets()
+        return len(unique_models)
+
     def test_provider(self, base_url: str, api_key: str, provider_name: str = None) -> dict:
         """Test connectivity. If api_key is blank and provider_name is given, uses the stored key.
 
@@ -883,8 +916,12 @@ class Bridge:
                         found = {'ok': False}
                     if found.get('ok'):
                         ids = [m.get('id') for m in found.get('models', []) if m.get('id')]
+                        saved = self._persist_discovered_models(
+                            provider, found.get('models', []), resolved.base_url,
+                        )
                         result['models'] = ids
                         result['models_count'] = len(ids)
+                        result['models_saved'] = saved
                         result['message'] = (
                             f"Sessão OAuth válida — {len(ids)} modelo(s) descoberto(s)."
                         )
@@ -911,7 +948,14 @@ class Bridge:
             if resp.status_code == 200:
                 data = resp.json()
                 ids = [m.get('id', '') for m in data.get('data', [])]
-                return {'ok': True, 'models': ids[:30], 'models_count': len(ids)}
+                models = [m for m in data.get('data', []) if isinstance(m, dict) and m.get('id')]
+                saved = 0
+                if provider_name:
+                    provider = cfg.get_provider(provider_name)
+                    if provider:
+                        saved = self._persist_discovered_models(provider, models, base_url)
+                return {'ok': True, 'models': ids[:30], 'models_count': len(ids),
+                        'models_saved': saved}
 
             # Surface a useful provider diagnostic without ever echoing the
             # submitted API key back into the UI.
