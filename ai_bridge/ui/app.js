@@ -1879,7 +1879,18 @@ function selectedModelLines() {
 
 async function refresh() {
   const res = await api('state');
-  if (res) _state = res;
+  const before = JSON.stringify((_state.providers || []).map(p => [
+    p.name, p.base_url, p.auth?.kind, p.auth?.connected,
+    (p.models || []).map(m => m.id),
+  ]));
+  if (res) {
+    _state = res;
+    const after = JSON.stringify((_state.providers || []).map(p => [
+      p.name, p.base_url, p.auth?.kind, p.auth?.connected,
+      (p.models || []).map(m => m.id),
+    ]));
+    if (_currentScreen === 'providers' && before !== after) await renderProviders();
+  }
   renderSidebar();
 }
 

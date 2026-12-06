@@ -48,6 +48,28 @@ def test_add_provider_deduplicates_imported_models(isolated, monkeypatch):
     ]
 
 
+def test_get_providers_normalizes_legacy_duplicate_models(isolated, monkeypatch):
+    monkeypatch.setattr(config, '_KEYRING_AVAILABLE', False)
+    config.save({'providers': [{
+        'name': 'API',
+        'base_url': 'https://example.test/v1',
+        'models': [
+            {'id': 'model-a', 'label': 'Model A'},
+            {'id': 'model-a', 'label': 'Model A (antigo)'},
+            {'id': 'model-b', 'label': 'Model B'},
+        ],
+    }]})
+
+    provider = config.get_providers()[0]
+
+    assert provider['models'] == [
+        {'id': 'model-a', 'label': 'Model A'},
+        {'id': 'model-b', 'label': 'Model B'},
+    ]
+    # Read normalization is intentionally non-destructive until a later save.
+    assert len(config.load()['providers'][0]['models']) == 3
+
+
 def test_two_saves_do_not_collide(isolated):
     config.save({'n': 1})
     config.save({'n': 2})

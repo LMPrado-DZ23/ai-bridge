@@ -105,6 +105,12 @@ def test_add_provider_button_is_wired():
     assert "btn-add-sidebar" in js and "go('add')" in js
 
 
+def test_provider_screen_refreshes_when_external_config_changes():
+    js = (ROOT / "ai_bridge" / "ui" / "app.js").read_text(encoding="utf-8")
+    assert "_currentScreen === 'providers'" in js
+    assert "await renderProviders()" in js
+
+
 def test_tray_menu_has_status_item():
     entry = (Path(__file__).resolve().parents[1] / "entry.py").read_text(encoding="utf-8")
     assert "Abrir AI Bridge" in entry

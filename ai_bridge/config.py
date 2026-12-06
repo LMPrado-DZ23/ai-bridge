@@ -218,6 +218,31 @@ def _migrate_escaped_model_lines(data: dict) -> bool:
     return changed
 
 
+def _normalize_models(models) -> list:
+    """Return one clean model entry per upstream ID for UI and routing.
+
+    Older imports were able to persist duplicate model rows even though new
+    saves are deduplicated.  Normalize at the read boundary as well, so a
+    legacy config cannot produce duplicate cards or picker options.
+    """
+    normalized = []
+    seen = set()
+    for model in models or []:
+        if isinstance(model, str):
+            model = {'id': model, 'label': model}
+        if not isinstance(model, dict):
+            continue
+        model_id = str(model.get('id', '')).strip()
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        normalized.append({
+            'id': model_id,
+            'label': str(model.get('label') or model_id).strip() or model_id,
+        })
+    return normalized
+
+
 # ─── Public API ─────────────────────────────────────────────────────────────
 
 def get_providers() -> list:
@@ -249,7 +274,12 @@ def get_providers() -> list:
             return {**provider, 'api_key': '', 'cookie': _get_key(_cookie_key(provider['name']))}
         return {**provider, 'api_key': _get_key(provider['name']), 'cookie': ''}
 
-    return [_public(p) for p in providers]
+    result = []
+    for provider in providers:
+        public = _public(provider)
+        public['models'] = _normalize_models(public.get('models'))
+        result.append(public)
+    return result
 
 
 def get_provider(name: str) -> Optional[dict]:
