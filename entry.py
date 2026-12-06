@@ -256,14 +256,20 @@ def main():
             pass
         return _run_browser_fallback(bridge, native_reason or f'{type(exc).__name__}: {exc}')
 
+    # The frozen pythonnet/WebView2 backend can block inside ``webview.start``
+    # before Python worker threads get a scheduling point.  A timer-based
+    # fallback therefore cannot recover reliably from that specific failure.
+    # Keep native mode available for source/development runs and explicit
+    # diagnostics, but make the packaged application usable by default.  The
+    # browser mode uses the same proxy, Bridge API, token and UI assets.
     bridge = Bridge()
     bridge.reconcile_proxy_clients()
-
-    # Jobs de uma sessão anterior que morreram no meio viram `interrupted`.
     try:
         bridge.recover_jobs()
     except Exception:
         pass
+    if getattr(sys, 'frozen', False) and os.environ.get('AI_BRIDGE_FORCE_NATIVE') != '1':
+        return _run_browser_fallback(bridge, 'modo navegador padrão no executável congelado')
 
     # "--tray" abre direto na bandeja (sem janela), para atalho do menu Iniciar.
     start_hidden = any(arg in sys.argv for arg in ('--tray', '--hidden'))
