@@ -15,7 +15,7 @@ deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD
 |---|---|---|
 | E2E da tela Agentes | **PASS parcial** | `scripts/agents_screen_e2e.py` → exit 0; foco `btn-agents`, `aria-busy=false`, 30 cartões, estados de autenticação/teste separados e `overlaps=true` |
 | E2E do formulário de provedor | **PASS** | `scripts/ui_form_e2e.py` → exit 0; catálogo, 2 modelos descobertos, conexão OK e salvamento/remoção concluídos |
-| Teclado e layout mínimo | **PASS parcial** | foco de navegação e largura sem overflow verificados em janela 760×900; matriz DPI 100/125/150/200 e contraste WCAG ainda não medidos |
+| Teclado e layout mínimo | **PASS parcial** | foco de navegação e largura sem overflow verificados em pywebview 760×900 e viewport Playwright 800×600/1024×768/1440×900; snapshots e métricas em `.codex-run/g6-ui-2026-12-12/`; matriz DPI nativo 100/125/150/200 e contraste WCAG ainda não medidos |
 | Instalador upgrade/rollback | **PASS** | `.codex-run/installer-cycle-2026-12-12/upgrade-rollback.json`; `0.9.0 → 1.0.0 → 0.9.0`, uninstall exit 0 e digest de configuração preservado |
 | CI do HEAD | **PASS** | run `49032656157`, lint/G11, package e matrizes Windows/macOS/Ubuntu success |
 | Release | **NOT_RELEASE_READY** | live de clientes/provedores, DPI/contraste, máquina limpa externa, assinatura/SmartScreen e desktop Linux/macOS continuam pendentes |
