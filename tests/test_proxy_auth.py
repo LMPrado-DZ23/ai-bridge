@@ -292,6 +292,28 @@ def test_corrupt_token_store_does_not_reseed_bootstrap(tmp_path, monkeypatch):
     assert target.read_text(encoding='utf-8') == '{broken'
 
 
+def test_bootstrap_is_atomic_under_concurrent_startup(tmp_path, monkeypatch):
+    """Inicialização concorrente deve provisionar exatamente um token default."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ai_bridge import fs_security, proxy_auth
+
+    target = tmp_path / 'tokens.json'
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(target))
+    monkeypatch.setattr(fs_security, 'restrict_to_owner',
+                        lambda path: {'ok': True, 'path': str(path)})
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        resultados = list(pool.map(lambda _: proxy_auth.ensure_bootstrap(), range(16)))
+
+    criados = [item for item in resultados if item is not None]
+    registros = json.loads(target.read_text(encoding='utf-8'))['tokens']
+    assert len(criados) == 1
+    assert len(registros) == 1
+    assert registros[0]['name'] == 'default'
+    assert (tmp_path / 'proxy-token.txt').read_text(encoding='utf-8').strip() == criados[0]['secret']
+
+
 def test_touch_does_not_rewrite_the_store_on_every_request(tmp_path, monkeypatch):
     """Cada request autenticado reescrevia o cofre e rodava icacls (80-130 ms)."""
     from ai_bridge import proxy_auth

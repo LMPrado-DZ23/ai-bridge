@@ -447,9 +447,11 @@ def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_ev
             err = json.dumps({'type': 'error',
                               'error': {'type': 'overloaded_error', 'message': 'Request timed out'}})
             yield f'event: {error_event}\ndata: {err}\n\n'
-        except Exception as exc:  # noqa: BLE001 - surfaced to the client as an SSE error
+        except Exception as exc:  # noqa: BLE001 - surfaced as a sanitized SSE error
+            log.warning('upstream stream interrompido: %s', _redact_log(str(exc)))
             err = json.dumps({'type': 'error',
-                              'error': {'type': 'api_error', 'message': str(exc)}})
+                              'error': {'type': 'api_error',
+                                        'message': 'falha ao ler o stream do destino'}})
             yield f'event: {error_event}\ndata: {err}\n\n'
 
     return Response(
@@ -657,8 +659,10 @@ def messages():
                 except httpx.TimeoutException:
                     err = json.dumps({'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'Request timed out'}})
                     yield f"event: error\ndata: {err}\n\n"
-                except httpx.ConnectError as e:
-                    err = json.dumps({'type': 'error', 'error': {'type': 'api_error', 'message': str(e)}})
+                except httpx.ConnectError:
+                    err = json.dumps({'type': 'error', 'error': {
+                        'type': 'api_error',
+                        'message': 'não foi possível conectar ao destino'}})
                     yield f"event: error\ndata: {err}\n\n"
                 except Exception as exc:  # noqa: BLE001 - o cliente precisa de um fim
                     # Qualquer outra falha (protocolo, leitura, bug na tradução)
@@ -666,7 +670,8 @@ def messages():
                     # o cliente exibiria a resposta parcial como se fosse final.
                     log.warning('stream interrompido: %s', _redact_log(str(exc)))
                     err = json.dumps({'type': 'error',
-                                      'error': {'type': 'api_error', 'message': str(exc)}})
+                                      'error': {'type': 'api_error',
+                                                'message': 'falha ao processar o stream do destino'}})
                     yield f"event: error\ndata: {err}\n\n"
 
             return Response(

@@ -195,6 +195,64 @@ def test_stream_stops_above_the_byte_cap():
     assert len(body) < proxy.MAX_STREAM_BYTES * 2
 
 
+def test_upstream_stream_sanitizes_exception_text(monkeypatch):
+    """Exceções do destino não podem virar dados SSE sem redação."""
+    from ai_bridge import oauth, proxy
+
+    def explode(*args, **kwargs):
+        raise RuntimeError('upstream leaked sk-ant-FAKESECRET1234567890')
+
+    monkeypatch.setattr(proxy, '_http_stream', explode)
+    auth = oauth.ResolvedAuth(headers={}, base_url='https://x', protocol='anthropic')
+    response = proxy._upstream_stream('https://x/messages', {}, auth, 'error')
+    body = b''.join(
+        part if isinstance(part, bytes) else part.encode('utf-8')
+        for part in response.response
+    ).decode('utf-8', 'replace')
+
+    assert 'event: error' in body
+    assert 'FAKESECRET' not in body
+    assert 'falha ao ler o stream do destino' in body
+
+
+def test_messages_stream_sanitizes_translation_exception(monkeypatch):
+    """Falha de tradução no stream informa erro estável, sem texto da exceção."""
+    from ai_bridge import oauth, proxy
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+
+    class FakeStream:
+        status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def iter_lines(self):
+            raise RuntimeError('translation leaked sk-probe-FAKESECRET123456')
+
+        def read(self):
+            return b''
+
+    monkeypatch.setattr(proxy.httpx, 'stream', lambda *a, **k: FakeStream())
+    response = proxy.app.test_client().post(
+        '/v1/messages',
+        data=json.dumps({'model': 'm', 'stream': True,
+                         'messages': [{'role': 'user', 'content': 'oi'}]}),
+        content_type='application/json')
+    body = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert 'event: error' in body
+    assert 'FAKESECRET' not in body
+    assert 'falha ao processar o stream do destino' in body
+
+
 def test_malformed_message_returns_400_not_500(monkeypatch):
     """Cliente mandou `messages: [{}]`: erro do pedido, não do servidor."""
     from ai_bridge import oauth, proxy

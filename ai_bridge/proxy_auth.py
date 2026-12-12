@@ -147,9 +147,9 @@ def _public(record: dict) -> dict:
     return {key: value for key, value in record.items() if key != 'hash'}
 
 
-def create(name: str, scopes=None, expires_at: float | None = None,
-           note: str = '') -> dict:
-    """Cria um token e devolve o segredo UMA vez, junto do registro público."""
+def _new_token(name: str, scopes=None, expires_at: float | None = None,
+               note: str = '') -> tuple[str, dict]:
+    """Monta um token sem I/O; o chamador deve estar sob o lock do cofre."""
     clean = str(name or '').strip()[:40]
     if not clean:
         raise ValueError('token precisa de um nome')
@@ -171,15 +171,28 @@ def create(name: str, scopes=None, expires_at: float | None = None,
         'last_used_at': None,
         'note': str(note or '')[:120],
     }
+    return secret, record
+
+
+def _append_token(data: dict, name: str, scopes=None, expires_at: float | None = None,
+                  note: str = '') -> dict:
+    """Anexa um token a um snapshot já bloqueado e grava-o atomicamente."""
+    if data.get('_corrupt'):
+        raise RuntimeError('cofre de tokens inválido; restaure ou remova-o explicitamente')
+    secret, record = _new_token(name, scopes, expires_at, note)
+    data.pop('_corrupt', None)
+    data['schema'] = SCHEMA
+    data['tokens'].append(record)
+    _write(data)
+    return {'secret': secret, 'token': _public(record)}
+
+
+def create(name: str, scopes=None, expires_at: float | None = None,
+           note: str = '') -> dict:
+    """Cria um token e devolve o segredo UMA vez, junto do registro público."""
     with _LOCK, _file_lock():
         data = _read()
-        if data.get('_corrupt'):
-            raise RuntimeError('cofre de tokens inválido; restaure ou remova-o explicitamente')
-        data.pop('_corrupt', None)
-        data['schema'] = SCHEMA
-        data['tokens'].append(record)
-        _write(data)
-    return {'secret': secret, 'token': _public(record)}
+        return _append_token(data, name, scopes, expires_at, note)
 
 
 def listing() -> list[dict]:
@@ -398,31 +411,37 @@ def ensure_bootstrap() -> dict | None:
     Instalação com tokens (todos revogados, por exemplo) **não** é reinstalada: o
     proprietário teve uma intenção ao revogar, e semear outro token a desfaria.
     """
-    if enforced():
-        return None
-    criado = create('default', scopes=list(SCOPES),
-                    note='criado automaticamente no primeiro start do proxy')
-    destino = tokens_file().parent / 'proxy-token.txt'
-    from . import fs_security
+    # O teste e a criação precisam compartilhar a mesma transação do cofre. Sem
+    # isso, duas instâncias que iniciam juntas criam tokens default órfãos e só
+    # uma delas deixa o segredo correspondente em proxy-token.txt.
+    with _LOCK, _file_lock():
+        data = _read()
+        if data.get('_corrupt') or data.get('tokens'):
+            return None
+        criado = _append_token(
+            data, 'default', scopes=list(SCOPES),
+            note='criado automaticamente no primeiro start do proxy')
+        destino = tokens_file().parent / 'proxy-token.txt'
+        from . import fs_security
 
-    try:
-        fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-            handle.write(criado['secret'] + '\n')
-    except OSError:
-        return criado
-    restricao = fs_security.restrict_to_owner(destino)
-    if not restricao.get('ok'):
-        # Não deixa o segredo em arquivo que qualquer usuário lê.
         try:
-            destino.unlink()
+            fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+                handle.write(criado['secret'] + '\n')
         except OSError:
-            pass
-        criado['secret_file'] = ''
-        criado['secret_file_error'] = restricao.get('error') or 'restrição falhou'
-    else:
-        criado['secret_file'] = str(destino)
-    return criado
+            return criado
+        restricao = fs_security.restrict_to_owner(destino)
+        if not restricao.get('ok'):
+            # Não deixa o segredo em arquivo que qualquer usuário lê.
+            try:
+                destino.unlink()
+            except OSError:
+                pass
+            criado['secret_file'] = ''
+            criado['secret_file_error'] = restricao.get('error') or 'restrição falhou'
+        else:
+            criado['secret_file'] = str(destino)
+        return criado
 
 
 # ── tokens de cliente (usados pelos destinos: Claude Code, Desktop, Codex) ───
