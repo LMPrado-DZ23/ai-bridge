@@ -141,7 +141,7 @@ def test_broken_path_does_not_crash_detection(monkeypatch, tmp_path):
     """Windows sem PATH faz shutil.which estourar; a detecção não pode derrubar o app."""
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs, '_PLATFORM', 'win32')
 
     def which_quebrado(nome):
         raise AttributeError("'NoneType' object has no attribute 'NeedCurrentDirectoryForExePath'")
