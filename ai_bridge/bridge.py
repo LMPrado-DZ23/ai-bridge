@@ -22,6 +22,7 @@ from . import oauth
 from . import oauth_login
 from . import eventlog
 from . import discovery
+from . import provider_catalog
 
 # Instalação facilitada: o instalador oficial pode demorar (npm/pip).
 INSTALL_TIMEOUT_SECONDS = 600.0
@@ -813,36 +814,14 @@ class Bridge:
 
     def _persist_discovered_models(self, provider: dict, models: list,
                                    resolved_base_url: str = '') -> int:
-        """Replace a provider's stale preset list with a successful catalog.
-
-        A successful discovery is the authoritative model list for that
-        endpoint.  Persisting it keeps the provider card and Claude/Codex
-        catalogs from advertising retired aliases or duplicate presets while
-        preserving the existing auth, protocol and environment-key metadata.
-        """
-        if not provider or not models:
-            return 0
-        unique_models = []
-        seen_ids = set()
-        for model in models:
-            model_id = model if isinstance(model, str) else (model or {}).get('id')
-            model_id = str(model_id or '').strip()
-            if model_id and model_id not in seen_ids:
-                seen_ids.add(model_id)
-                unique_models.append(model)
-        if not unique_models:
-            return 0
-        cfg.add_provider(
-            provider['name'],
-            provider.get('base_url') or resolved_base_url,
-            '',
-            unique_models,
-            auth=provider.get('auth'),
-            protocol=provider.get('protocol'),
-            env_key=provider.get('env_key'),
+        """Persist a successful catalog without coupling the service to Bridge."""
+        return provider_catalog.persist_discovered_models(
+            provider,
+            models,
+            resolved_base_url,
+            add_provider=cfg.add_provider,
+            sync_targets=self._sync_connected_targets,
         )
-        self._sync_connected_targets()
-        return len(unique_models)
 
     def test_provider(self, base_url: str, api_key: str, provider_name: str = None) -> dict:
         """Test connectivity. If api_key is blank and provider_name is given, uses the stored key.
