@@ -22,6 +22,10 @@ from pathlib import Path
 
 SCHEMA = 'ai_bridge.fs_security/v1'
 _ICACLS_TIMEOUT = 30
+# Capture the host platform once.  Reading ``sys.platform`` at call time makes
+# one test that emulates another module's platform mutate the process-wide
+# ``sys`` object and accidentally change secret handling elsewhere.
+_PLATFORM = sys.platform
 
 
 def _owner() -> str:
@@ -59,10 +63,9 @@ def _aces(texto: str) -> list[str]:
 def _use_icacls() -> bool:
     """Windows **com** icacls disponível.
 
-    Não basta olhar `sys.platform`: testes e emulação trocam a plataforma, e existem
-    Windows sem icacls no PATH. Sem o binário, cai para chmod em vez de estourar.
+    Windows sem icacls no PATH falha fechado; POSIX usa chmod.
     """
-    if sys.platform != 'win32':
+    if _PLATFORM != 'win32':
         return False
     try:
         return bool(shutil.which('icacls'))
@@ -77,7 +80,7 @@ def restrict_to_owner(caminho: str | Path) -> dict:
     alvo = Path(caminho)
     if not alvo.exists():
         return {'ok': False, 'schema': SCHEMA, 'error': f'{alvo} não existe'}
-    if sys.platform == 'win32' and not _use_icacls():
+    if _PLATFORM == 'win32' and not _use_icacls():
         return {'ok': False, 'schema': SCHEMA, 'method': 'unavailable',
                 'error': 'icacls indisponível; não é possível garantir ACL exclusiva no Windows'}
     if _use_icacls():
@@ -102,7 +105,7 @@ def owner_only(caminho: str | Path) -> dict:
     alvo = Path(caminho)
     if not alvo.exists():
         return {'ok': False, 'schema': SCHEMA, 'error': 'arquivo ausente'}
-    if sys.platform == 'win32' and not _use_icacls():
+    if _PLATFORM == 'win32' and not _use_icacls():
         return {'ok': False, 'schema': SCHEMA, 'method': 'unavailable',
                 'error': 'icacls indisponível; ACL não verificável no Windows'}
     if not _use_icacls():

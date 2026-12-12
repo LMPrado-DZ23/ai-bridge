@@ -16,7 +16,7 @@ def test_posix_uses_chmod(monkeypatch, tmp_path):
     """O host pode ser Windows; o que se testa é a chamada e o veredito, não os bits reais."""
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(fs.sys, 'platform', 'linux')
+    monkeypatch.setattr(fs, '_PLATFORM', 'linux')
     chamadas = []
     monkeypatch.setattr(fs.os, 'chmod', lambda caminho, modo: chamadas.append(modo))
     resultado = fs.restrict_to_owner(arquivo)
@@ -27,7 +27,7 @@ def test_posix_uses_chmod(monkeypatch, tmp_path):
 def test_posix_owner_only_reads_mode_bits(monkeypatch, tmp_path):
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(fs.sys, 'platform', 'linux')
+    monkeypatch.setattr(fs, '_PLATFORM', 'linux')
 
     class Stat:
         def __init__(self, modo):
@@ -49,7 +49,7 @@ def test_windows_calls_icacls_with_inheritance_removal(monkeypatch, tmp_path):
         chamadas.append(comando)
         return 0, 'arquivo processado'
 
-    monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs, '_PLATFORM', 'win32')
     monkeypatch.setattr(fs.shutil, 'which', lambda nome: r'C:\\Windows\\System32\\icacls.exe')
     monkeypatch.setattr(fs, '_owner', lambda: 'PC\\dono')
     monkeypatch.setattr(fs, '_run', fake_run)
@@ -65,7 +65,7 @@ def test_windows_calls_icacls_with_inheritance_removal(monkeypatch, tmp_path):
 def test_windows_failure_is_reported_not_hidden(monkeypatch, tmp_path):
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs, '_PLATFORM', 'win32')
     monkeypatch.setattr(fs.shutil, 'which', lambda nome: r'C:\\Windows\\System32\\icacls.exe')
     monkeypatch.setattr(fs, '_owner', lambda: 'PC\\dono')
     monkeypatch.setattr(fs, '_run', lambda comando: (1, 'acesso negado'))
@@ -77,7 +77,7 @@ def test_windows_failure_is_reported_not_hidden(monkeypatch, tmp_path):
 def test_owner_only_rejects_shared_acl(monkeypatch, tmp_path):
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs, '_PLATFORM', 'win32')
     monkeypatch.setattr(fs.shutil, 'which', lambda nome: r'C:\\Windows\\System32\\icacls.exe')
     monkeypatch.setattr(fs, '_owner', lambda: 'PC\\dono')
 
@@ -129,7 +129,7 @@ def test_windows_without_icacls_fails_closed(monkeypatch, tmp_path):
     """Sem icacls, chmod não é uma ACL suficiente no Windows."""
     arquivo = tmp_path / 'segredo'
     arquivo.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(fs.sys, 'platform', 'win32')
+    monkeypatch.setattr(fs, '_PLATFORM', 'win32')
     monkeypatch.setattr(fs.shutil, 'which', lambda nome: None)
 
     resultado = fs.restrict_to_owner(arquivo)
