@@ -12,6 +12,11 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Endurecimento de transporte e autenticação:** provedores remotos configurados
+  em `http://` são recusados antes de qualquer requisição; HTTP continua permitido
+  para serviços loopback, como Ollama local. Configurações inválidas de rate limit
+  usam o padrão seguro e nonces iguais são isolados por credencial.
+
 - **Empacotamento Windows onedir** para GUI e CLI: Python.NET, clr_loader e WebView2
   permanecem com seus DLLs/runtime no diretório instalado, evitando a falha de inicialização
   observada no modo one-file; NSIS e portátil foram ajustados e homologados localmente.

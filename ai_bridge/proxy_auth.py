@@ -250,7 +250,13 @@ def extract_token(headers) -> str:
 
 
 def _rate_limit(token_id: str) -> None:
-    limite = int(os.environ.get(RATE_LIMIT_ENV) or DEFAULT_RATE_LIMIT)
+    raw_limit = os.environ.get(RATE_LIMIT_ENV)
+    try:
+        limite = int(raw_limit) if raw_limit else DEFAULT_RATE_LIMIT
+    except (TypeError, ValueError):
+        limite = DEFAULT_RATE_LIMIT
+    if limite < 1:
+        limite = DEFAULT_RATE_LIMIT
     agora = time.time()
     with _LOCK:
         janela = [ts for ts in _RATE.get(token_id, []) if agora - ts < RATE_WINDOW_SECONDS]
@@ -278,7 +284,7 @@ def _audit(reason: str, token_name: str = '', extra: dict | None = None) -> None
         pass
 
 
-def _check_nonce(headers) -> None:
+def _check_nonce(headers, token_id: str = '') -> None:
     nonce = (headers.get('X-Bridge-Nonce') or '').strip()
     if not nonce:
         return
@@ -287,9 +293,10 @@ def _check_nonce(headers) -> None:
         vencidos = [k for k, ts in _NONCES.items() if agora - ts > NONCE_TTL_SECONDS]
         for chave in vencidos:
             _NONCES.pop(chave, None)
-        if nonce in _NONCES:
+        key = f'{token_id}:{nonce}'
+        if key in _NONCES:
             raise AuthError('replay', 'nonce repetido', status=401)
-        _NONCES[nonce] = agora
+        _NONCES[key] = agora
 
 
 def scope_for_path(path: str) -> str:
@@ -325,7 +332,7 @@ def authenticate(headers, path: str) -> dict | None:
         raise AuthError('insufficient_scope',
                         f'credencial sem escopo {necessario!r}', status=403)
     _rate_limit(record['id'])
-    _check_nonce(headers)
+    _check_nonce(headers, record['id'])
     _touch(record['id'])
     return _public(record)
 

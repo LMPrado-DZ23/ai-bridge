@@ -138,6 +138,7 @@ def safe_base_url(value) -> str:
     if not lowered.startswith(ALLOWED_SCHEMES):
         raise DestinationError(
             f'destino precisa começar com http:// ou https://: {text[:60]}')
+    from ipaddress import ip_address
     from urllib.parse import urlsplit
 
     parts = urlsplit(text)
@@ -147,6 +148,21 @@ def safe_base_url(value) -> str:
         raise DestinationError('destino não pode conter query ou fragmento')
     if not parts.hostname:
         raise DestinationError(f'destino sem host: {text[:60]}')
+    # Clear-text HTTP is intentionally limited to local services (for example
+    # Ollama).  A remote HTTP endpoint could receive bearer/API credentials in
+    # transit; remote providers must use TLS.
+    if parts.scheme.lower() == 'http':
+        host = parts.hostname.rstrip('.').lower()
+        loopback = host == 'localhost'
+        if not loopback:
+            try:
+                loopback = ip_address(host).is_loopback
+            except ValueError:
+                loopback = False
+        if not loopback:
+            raise DestinationError(
+                'HTTP sem TLS só é permitido para serviços loopback; '
+                'use https:// para destinos remotos')
     return text
 
 

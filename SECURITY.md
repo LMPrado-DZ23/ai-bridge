@@ -25,6 +25,8 @@ documentada em até 30 dias para falhas de severidade alta.
 | Proxy só em loopback + validação de `Host` | `proxy.py` | `tests/test_security.py` |
 | Erros do provedor sem vazar a chave na UI | `bridge.py` (`test_provider`: `[chave ocultada]`) | `tests/test_bridge.py` |
 | OAuth: `state` de uso único, callback em loopback, TTL | `oauth_login.py` | `tests/test_oauth.py`, `tests/test_bridge_oauth.py` |
+| Destinos sem TLS | `oauth.py` | HTTP só é aceito em loopback; destinos remotos exigem HTTPS |
+| Replay e configuração de rate limit | `proxy_auth.py` | nonce isolado por token; valor inválido usa limite seguro padrão |
 | Abertura de URL com allowlist (esquema + host + path, sem `userinfo`) | `bridge.py` (`_is_allowed_browser_url`) | `tests/test_url_guard.py` |
 | Saída de agente é dado, nunca markup | `ui/app.js` (`escHtml`) | `tests/test_ui_agents.py` + teste em DOM real |
 | Saída de agente limitada e árvore de processos encerrada de fato | `agents.py` | `tests/test_f1_hardening.py` |

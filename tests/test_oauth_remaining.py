@@ -17,6 +17,28 @@ def test_safe_url_and_jwt_malformed_inputs():
     assert oauth._dig({}, "a.b", "fallback") == "fallback"
 
 
+@pytest.mark.parametrize('value', (
+    'http://localhost:11434/v1',
+    'http://127.0.0.1:11434/v1',
+    'http://[::1]:11434/v1',
+))
+def test_safe_url_allows_loopback_http(value):
+    assert oauth.safe_base_url(value) == value
+
+
+@pytest.mark.parametrize('value', (
+    'http://remote.example/v1',
+    'http://192.0.2.10/v1',
+))
+def test_safe_url_rejects_remote_http(value):
+    with pytest.raises(oauth.DestinationError, match='HTTP sem TLS'):
+        oauth.safe_base_url(value)
+
+
+def test_safe_url_allows_remote_https():
+    assert oauth.safe_base_url('https://provider.example/v1') == 'https://provider.example/v1'
+
+
 def test_base_source_refresh_failure_modes(monkeypatch):
     source = oauth.OAuthSource()
     assert source.refresh(oauth.Token("a")) is None

@@ -125,6 +125,24 @@ def test_rate_limit_returns_429(unauth_client, monkeypatch):
     assert codigos[-1] == 429
 
 
+def test_invalid_rate_limit_uses_safe_default(monkeypatch):
+    proxy_auth._RATE.clear()
+    monkeypatch.setenv('AI_BRIDGE_RATE_LIMIT', 'not-an-int')
+    proxy_auth._rate_limit('configuracao-invalida')
+    monkeypatch.setenv('AI_BRIDGE_RATE_LIMIT', '0')
+    proxy_auth._rate_limit('configuracao-zero')
+
+
+def test_nonce_isolated_between_tokens(unauth_client):
+    primeiro = proxy_auth.create('nonce-um', scopes=['models:read'])
+    segundo = proxy_auth.create('nonce-dois', scopes=['models:read'])
+    nonce = 'same-client-nonce'
+    assert unauth_client.get('/v1/models', headers={
+        'X-Bridge-Token': primeiro['secret'], 'X-Bridge-Nonce': nonce}).status_code not in (401, 429)
+    assert unauth_client.get('/v1/models', headers={
+        'X-Bridge-Token': segundo['secret'], 'X-Bridge-Nonce': nonce}).status_code not in (401, 429)
+
+
 def test_replayed_nonce_is_rejected(unauth_client):
     criado = proxy_auth.create('com-nonce', scopes=['models:read'])
     cabecalho = {'X-Bridge-Token': criado['secret'], 'X-Bridge-Nonce': 'n-1'}
