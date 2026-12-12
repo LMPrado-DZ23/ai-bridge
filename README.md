@@ -78,7 +78,7 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-05, HEAD verificável por `git rev-parse HEAD`)
+## Estado desta versão (2026-12-12, HEAD verificável por `git rev-parse HEAD`)
 <!-- current-head: branch-tip; current-ci: workflow -->
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
@@ -86,7 +86,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`codex/professional-v2`) | snapshot de 2026-12-05: CI verde no run associado ao HEAD, binários locais, **não publicado**; substitui o snapshot de 2026-11-30 |
+| **Esta branch** (`codex/professional-v2`) | commit local `60717b6`: suíte, lint, arquitetura e instalador verificados localmente; CI remoto do HEAD ainda não executado; **não publicado**; substitui o snapshot de 2026-11-30 |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | gerado e instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
 
@@ -94,8 +94,8 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | CI verde no run associado ao HEAD; a matriz e a cobertura local ficam registradas nas evidências privadas desta execução |
-| CI | workflow da branch verde; confirme o run associado ao HEAD com `gh run list --branch codex/professional-v2` |
+| Testes | `1378 passed, 2 skipped` localmente; segurança `107 passed`; protocolos `127 passed` |
+| CI | pendente para o commit final; confirme com `gh run list --branch codex/professional-v2` após o push autorizado |
 | Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD atual verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->
 | Agentes | **10 encontrados** de 19 no catálogo |
@@ -240,7 +240,7 @@ python -m venv .venv
 Testes:
 
 ```bash
-python -m pytest tests -q     # 1089 passed, 2 skipped (snapshot 2026-11-30; o CI mostra a contagem viva)
+    python -m pytest tests -q     # contagem esperada no run atual: 1378 passed, 2 skipped
 ```
 
 ## Fallback entre provedores (opt-in)
@@ -281,6 +281,7 @@ Exit codes: `0` sucesso · `1` erro · `2` uso inválido · `3` não encontrado 
 ## Instalador (Windows)
 
 ```powershell
+pip install -r requirements-build.txt
 pyinstaller build.spec                 # dist/AI-Bridge.exe      (janela)
 pyinstaller build_cli.spec             # dist/ai-bridge-cli.exe  (console)
 python scripts/build_installer.py      # dist/AI-Bridge-Setup.exe
@@ -289,7 +290,7 @@ python scripts/build_release_candidate.py --out release   # portátil + SBOM + c
 
 Requer **NSIS 3** (`winget install NSIS.NSIS`). Sem ele, o script termina com `exit 4` e a
 instrução de instalação — nunca gera artefato pela metade. Instalação por usuário
-(`%LOCALAPPDATA%\Programs`), atalhos, desinstalador e autostart opcional; as configurações
+(`%LOCALAPPDATA%\Programs`), atalhos, desinstalador e autostart **opt-in**; as configurações
 em `~/.ai-bridge` são preservadas.
 
 ### Porta configurada ocupada
