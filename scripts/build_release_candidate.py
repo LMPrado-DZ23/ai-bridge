@@ -123,7 +123,8 @@ def build_portable(root: Path, out: Path, version: str) -> Path:
         '\r\n'
         '== AINDA NAO PROVADO ==\r\n'
         'Execucao real de agente depende de politica + aprovacao e de host com home\r\n'
-        'gravavel; o instalador NSIS nao foi construido. Ver docs/RELEASE_CANDIDATE.md.\r\n'
+        'gravavel; o instalador NSIS e gerado separadamente em dist\\AI-Bridge-Setup.exe. '
+        'Ver docs/RELEASE_CANDIDATE.md.\r\n'
         '\r\n'
         'Se o binario reclamar de diretorio temporario, rode com TEMP apontando para\r\n'
         'uma pasta gravavel (ver docs/engineering/TROUBLESHOOTING.md, item 5).\r\n',

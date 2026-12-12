@@ -86,7 +86,7 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`codex/professional-v2`) | commit local `60717b6`: suíte, lint, arquitetura e instalador verificados localmente; CI remoto do HEAD ainda não executado; **não publicado**; substitui o snapshot de 2026-11-30 |
+| **Esta branch** (`codex/professional-v2`) | commit `9139a7f`: suíte/lint/arquitetura e empacotamento verificados; CI remoto verde no run `49015371276`; branch de homologação, artefatos ainda não publicados, sem release/tag/merge na `main` |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | gerado e instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
 
