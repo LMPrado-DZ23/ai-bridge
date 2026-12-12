@@ -1,5 +1,29 @@
 # SECURITY_AUDIT — F0/F1 e audit do runner experimental
 
+## Verificação corrente — 2026-12-12 — HEAD `084ba98`
+
+Esta seção é a fonte de verdade para o estado atual. As rodadas históricas abaixo
+foram preservadas para rastreabilidade e não devem ser lidas como o estado vigente.
+
+| Controle | Evidência corrente | Estado |
+|---|---|---|
+| Autenticação própria do proxy (R1) | `pytest tests/test_proxy_auth.py tests/test_proxy.py tests/test_proxy_hardening.py tests/test_proxy_streaming_contract.py -q --basetemp .codex-run/security-current-tests` → **85 passed** | **PASS no contrato HTTP** |
+| Token por instalação, hash no cofre, revogação/rotação/expiração | `ai_bridge/proxy_auth.py`; testes de cofre, isolamento, escopo, replay e rate limit | **PASS no contrato** |
+| Sem credencial / escopo insuficiente | testes HTTP → 401/403; `/health` permanece aberto | **PASS no contrato** |
+| SAST/lint | `ruff check --select E4,E7,E9,F ai_bridge tests scripts entry.py` → **All checks passed** | **PASS** |
+| Higiene arquitetural (G11) | `scripts/architecture_check.py --json` → 51 módulos, 114 arestas, zero ciclos, zero artefatos gerados rastreados | **PASS** |
+| Homologação live por cliente | execução live segue desligada por política/conta externa; não foi simulada | **BLOCKED_BY_EXTERNAL / NOT_TESTED** |
+
+O PASS de R1 acima é de contrato automatizado. Ele não substitui a homologação
+live de Claude Desktop, Claude Code e Codex Desktop, que continua explicitamente
+pendente na matriz de compatibilidade. Nenhuma credencial real foi registrada
+nesta evidência.
+
+EVIDENCE: `git rev-parse HEAD` → `084ba98` (HEAD auditado).
+EVIDENCE: suíte focalizada de proxy → 85 aprovados, zero falhas.
+EVIDENCE: `scripts/architecture_check.py --json` → `ok=true`, zero ciclos.
+EVIDENCE: Ruff seletivo → `All checks passed`.
+
 Escopo: gateway existente, credenciais, e os módulos experimentais
 `ai_bridge/agents.py` / `ai_bridge/agent_jobs.py` presentes na branch
 `feat/agent-orchestration`.
