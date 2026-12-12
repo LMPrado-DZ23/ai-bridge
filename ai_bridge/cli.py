@@ -876,11 +876,23 @@ def cmd_config_export(args) -> int:
     from . import config
 
     data = config.load()
+
+    def _public_provider(item):
+        if not isinstance(item, dict):
+            return {}
+        allowed = {'name', 'base_url', 'models', 'protocol', 'env_key'}
+        clean = {key: item[key] for key in allowed if key in item}
+        auth = item.get('auth')
+        if isinstance(auth, dict):
+            auth_allowed = {'kind', 'source', 'client_id', 'redirect_uri'}
+            clean['auth'] = {key: auth[key] for key in auth_allowed if key in auth}
+        return clean
+
     payload = {
         'schema': 'ai_bridge.config/v1',
         'exported_at': __import__('datetime').datetime.now(
             __import__('datetime').timezone.utc).isoformat().replace('+00:00', 'Z'),
-        'providers': data.get('providers') or [],
+        'providers': [_public_provider(item) for item in data.get('providers') or []],
         'targets': data.get('targets') or [],
         'settings': data.get('settings') or {},
     }

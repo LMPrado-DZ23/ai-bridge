@@ -86,9 +86,9 @@ def _read() -> dict:
     try:
         data = json.loads(path.read_text('utf-8'))
     except (OSError, ValueError):
-        return {'schema': SCHEMA, 'tokens': []}
+        return {'schema': SCHEMA, 'tokens': [], '_corrupt': path.exists()}
     if not isinstance(data, dict) or not isinstance(data.get('tokens'), list):
-        return {'schema': SCHEMA, 'tokens': []}
+        return {'schema': SCHEMA, 'tokens': [], '_corrupt': True}
     return data
 
 
@@ -142,6 +142,7 @@ def create(name: str, scopes=None, expires_at: float | None = None,
     }
     with _LOCK:
         data = _read()
+        data.pop('_corrupt', None)
         data['schema'] = SCHEMA
         data['tokens'].append(record)
         _write(data)
@@ -347,7 +348,8 @@ def enforced() -> bool:
     # Qualquer registro (mesmo revogado/expirado) significa "já inicializado": sem isso,
     # revogar todos os tokens fazia o próximo start semear um `default` com todos os
     # escopos, desfazendo o lockdown sem o dono pedir.
-    return bool(listing())
+    data = _read()
+    return bool(data.get('_corrupt') or data.get('tokens'))
 
 
 def ensure_bootstrap() -> dict | None:

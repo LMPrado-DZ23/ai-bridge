@@ -41,6 +41,22 @@ def test_export_then_import_roundtrips(sandbox, tmp_path, capsys):
     assert [p['name'] for p in config.get_providers()] == ['a']
 
 
+def test_export_strips_all_credential_fields(sandbox, tmp_path, capsys):
+    _, target = sandbox
+    config.save({'providers': [{
+        'name': 'a', 'base_url': 'https://a', 'api_key': 'sk-secret',
+        'auth': {'kind': 'oauth', 'client_secret': 'oauth-secret',
+                 'token_url': 'https://a/token'}, 'models': [],
+    }]})
+    exported = tmp_path / 'safe.json'
+    assert cli.main(['config', 'export', '--out', str(exported)]) == cli.EXIT_OK
+    capsys.readouterr()
+    raw = exported.read_text(encoding='utf-8')
+    assert 'sk-secret' not in raw
+    assert 'oauth-secret' not in raw
+    assert 'client_secret' not in raw
+
+
 def test_import_skips_existing_without_force_and_backs_up(sandbox, tmp_path, capsys):
     root, target = sandbox
     config.save({'providers': [{'name': 'a', 'base_url': 'https://antigo'}],

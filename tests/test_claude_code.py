@@ -116,6 +116,18 @@ def test_invalid_settings_json_is_preserved(tmp_path, monkeypatch):
     assert settings.read_text(encoding="utf-8") == "{not valid json"
 
 
+def test_connect_snapshots_before_settings_write(tmp_path, monkeypatch):
+    settings, state = _setup(tmp_path, monkeypatch, {"env": {"KEEP": "yes"}})
+    original = claude_code._write_settings
+    monkeypatch.setattr(claude_code, "_write_settings",
+                        lambda data: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        claude_code.connect(38771, [{"model": "demo/model"}])
+    assert state.is_file()
+    assert json.loads(settings.read_text(encoding="utf-8"))["env"] == {"KEEP": "yes"}
+    monkeypatch.setattr(claude_code, "_write_settings", original)
+
+
 def test_claude_code_models_use_documented_picker_fields(monkeypatch):
     monkeypatch.setattr(config, "all_picker_models", lambda: [
         {"value": "DeepSeek/deepseek-flash", "label": "DeepSeek Flash · DeepSeek"},

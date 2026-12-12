@@ -113,9 +113,10 @@ def connect(port: int, models: list):
     state["port"] = port
     state["model_count"] = len(models)
 
-    # Write the settings first; if the write fails, the old state file remains valid.
-    _write_settings(data)
+    # Persist the snapshot first. If settings fail, disconnect still knows how to
+    # restore the original state; no connection is reported without a backup.
     _write_state(state)
+    _write_settings(data)
 
 
 def disconnect():

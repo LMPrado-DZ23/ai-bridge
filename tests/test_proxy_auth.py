@@ -264,6 +264,16 @@ def test_revoking_every_token_does_not_reseed_bootstrap(tmp_path, monkeypatch):
     assert criado['secret'] not in (tmp_path / 'tokens.json').read_text(encoding='utf-8')
 
 
+def test_corrupt_token_store_does_not_reseed_bootstrap(tmp_path, monkeypatch):
+    from ai_bridge import proxy_auth
+
+    target = tmp_path / 'tokens.json'
+    target.write_text('{broken', encoding='utf-8')
+    monkeypatch.setenv(proxy_auth.TOKENS_ENV, str(target))
+    assert proxy_auth.ensure_bootstrap() is None
+    assert target.read_text(encoding='utf-8') == '{broken'
+
+
 def test_touch_does_not_rewrite_the_store_on_every_request(tmp_path, monkeypatch):
     """Cada request autenticado reescrevia o cofre e rodava icacls (80-130 ms)."""
     from ai_bridge import proxy_auth

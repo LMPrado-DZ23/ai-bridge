@@ -154,11 +154,13 @@ def save(data: dict):
 
 def _set_key(name: str, api_key: str):
     if not _KEYRING_AVAILABLE:
-        return
+        return False
     try:
         keyring.set_password(_KEYRING_SERVICE, name, api_key)
+        return True
     except Exception as e:
         log.warning('keyring: could not save key for %r: %s', name, e)
+        return False
 
 
 def _get_key(name: str) -> str:
@@ -185,9 +187,11 @@ def _migrate_legacy_keys(data: dict) -> bool:
     migrated = False
     for p in data.get('providers', []):
         if 'api_key' in p:
-            key = p.pop('api_key')
-            if key:
-                _set_key(p['name'], key)
+            key = p.get('api_key')
+            if key and _set_key(p['name'], key) is False:
+                log.error('keyring indisponível; chave legada preservada para evitar perda')
+                continue
+            p.pop('api_key', None)
             migrated = True
     return migrated
 
