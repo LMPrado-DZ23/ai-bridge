@@ -48,5 +48,5 @@ Job Object nativo no Windows (hoje `taskkill /T`), estratégia segura para
 |---|---|
 | ~~`routing.py` não integrado~~ | **resolvido**: o proxy usa `routing.resolve_order` + `attempts_allowed` em `_post_json_resilient`; padrão = 1 tentativa, fallback opt-in só em falha transitória. |
 | Job Object nativo no Windows | hoje `taskkill /T`; um neto que fuja do grupo pode sobreviver. |
-| SSE do adaptador Responses | sintético: entrega o texto ao final, não incremental. |
+| SSE do adaptador Responses | **resolvido no HEAD atual**: tradução incremental durante a leitura do SSE upstream, com eventos terminais e falha de upstream preservando um único `response_id`; cobertura em `tests/test_codex_responses.py` e `tests/test_proxy.py`. |
 | Token no proxy local | inexistente por desenho; o limite é o usuário, não o processo. |

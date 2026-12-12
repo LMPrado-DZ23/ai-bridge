@@ -89,17 +89,19 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 ## R6 — Instalador, atualização, rollback e desktop por sistema
 
 - **Estado:** **implementado (parcial)** — causa raiz do pywebview diagnosticada e exposta
-  no `doctor`; atualização/desinstalação medidas em venv descartável com config preservado;
-  portátil, wheel, sdist, SBOM e SHA-256 prontos. Pendem: NSIS (`BLOCKED_BY_EXTERNAL`),
-  rollback entre versões (`NOT_RUN`), janela nativa (`NOT_RUN`) e desktop Linux/macOS
+  no `doctor`; instalador NSIS e portátil construídos, instalados e reinstalados no
+  Windows atual com configuração preservada; CLI `doctor`, janela nativa e MCP local
+  responderam. Pendem: upgrade entre versões e rollback (`NOT_RUN`), máquina limpa
+  externa, assinatura/SmartScreen, Windows Defender observado e desktop Linux/macOS
   (`NOT_RUN`).
 - **Aceite:** instalador Windows construído e testado (instalar, atualizar preservando
   `~/.ai-bridge`, desinstalar, rollback), e app desktop aberto de verdade em Windows,
   Linux e macOS — cada um só depois da execução correspondente.
 - **Teste:** instalação/atualização/desinstalação em máquina descartável; abertura do app
   nativo em cada SO com screenshot e versão registrados.
-- **Dependência:** `makensis` disponível, hosts macOS/Linux para execução real e R1
-  aceito (instalador não deve distribuir proxy sem autenticação).
+- **Dependência:** hosts macOS/Linux para execução real, máquina Windows limpa ou VM
+  descartável para o ciclo completo e R1 aceito (instalador não deve distribuir proxy
+  sem autenticação).
 
 ## Instalação facilitada (R4/R6)
 
