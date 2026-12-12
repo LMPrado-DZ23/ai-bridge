@@ -11,12 +11,12 @@ AI Bridge,1.0.0,Ollama,UNKNOWN,chat,reasoning e streaming,sim,VERIFIED_CONTRACT,
 AI Bridge,1.0.0,OpenAI,UNKNOWN,chat,API key e descoberta de modelos,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Anthropic,UNKNOWN,anthropic,API key e Messages,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Google Gemini,UNKNOWN,chat,API key e descoberta de modelos,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
-AI Bridge,1.0.0,Groq,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Groq,UNKNOWN,chat,descoberta de modelos via API key,sim,VERIFIED_LIVE,docs/COMPATIBILITY.md,2026-12-12,GET /openai/v1/models real autorizado; 11 modelos retornados; inferência/streaming/tools não executados nesta rodada
 AI Bridge,1.0.0,Mistral,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,OpenRouter,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Together,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Ollama local,UNKNOWN,chat,endpoint local,sim,NOT_TESTED,docs/COMPATIBILITY.md,2026-12-05,executar somente com Ollama instalado e autorizado
-AI Bridge,1.0.0,Ollama Cloud,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
+AI Bridge,1.0.0,Ollama Cloud,UNKNOWN,chat,descoberta de modelos via API key,sim,VERIFIED_LIVE,docs/COMPATIBILITY.md,2026-12-12,GET /v1/models real autorizado; 27 modelos retornados; inferência/streaming/tools não executados nesta rodada
 AI Bridge,1.0.0,Xiaomi MiMo,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Kimi/Moonshot,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada
 AI Bridge,1.0.0,Zhipu GLM,UNKNOWN,chat,API key,sim,BLOCKED,docs/engineering/HOMOLOGATION.md,2026-12-05,nenhuma API key configurada

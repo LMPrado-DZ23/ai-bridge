@@ -36,6 +36,12 @@ Se o provedor não suportar, a UI e a documentação devem dizer **limitação**
 
 ## Verificação live corrente
 
+Em 2026-12-12, o diagnóstico do executável instalado repetiu a descoberta de
+modelos sem enviar prompts: DeepSeek retornou 2 modelos, Groq retornou 11 e
+Ollama Cloud retornou 27. Essas linhas agora aparecem como `VERIFIED_LIVE` apenas
+para a capacidade de descoberta; nenhuma delas promove automaticamente chat,
+streaming ou tool calling.
+
 Em 2026-12-05, o botão de teste foi reproduzido pelo bridge com a credencial já
 configurada localmente para DeepSeek, sem registrar ou exibir a chave:
 
