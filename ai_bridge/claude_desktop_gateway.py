@@ -16,7 +16,6 @@ _META_FILE = _CONFIG_LIBRARY / "_meta.json"
 _APP_CONFIG = _LOCAL / "Claude-3p" / "claude_desktop_config.json"
 _BACKUP_DIR = Path.home() / ".ai-bridge" / "backups"
 _BACKUP_FILE = _BACKUP_DIR / "claude-desktop-config-library.json"
-_LOCAL_API_KEY = "ai-bridge-local"
 
 
 def _read_json(path: Path, label: str, default=None):
@@ -67,17 +66,21 @@ def _load_state():
 
 
 def _is_ai_bridge_entry(entry: dict) -> bool:
-    """A entrada é nossa? Marca explícita, ou legado (chave antiga)."""
+    """A entrada é nossa? Marca explícita ou token presente no cofre local.
+
+    A antiga chave literal ``ai-bridge-local`` não é mais uma prova de
+    propriedade: qualquer processo local poderia reproduzi-la. Configurações
+    novas carregam a marca e um token aleatório; configurações legadas só são
+    reconhecidas quando o token ainda existe no cofre e não foi revogado.
+    """
     if not isinstance(entry, dict):
         return False
-    if entry.get("aiBridgeManaged") is True:
-        return True
     base = str(entry.get("inferenceGatewayBaseUrl") or "")
     if not base.startswith("http://127.0.0.1:"):
         return False
-    if entry.get("inferenceGatewayApiKey") == _LOCAL_API_KEY:
-        return True
-    # Entrada criada já com token do R1, antes da marca existir.
+    # A marca é apenas metadado. A posse é provada pelo token aleatório do R1,
+    # presente no cofre e ainda não revogado; assim qualquer processo local que
+    # conheça o schema não consegue se passar pelo Bridge com uma constante.
     from . import proxy_auth
 
     chave = str(entry.get("inferenceGatewayApiKey") or "")

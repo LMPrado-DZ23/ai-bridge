@@ -61,16 +61,21 @@ def find_makensis() -> str:
 
 
 def native_window_smoke(raiz: Path) -> dict:
-    evidencia = raiz / '.codex-run' / '2026-12-05' / 'desktop-smoke-final.json'
-    if not evidencia.is_file():
+    # Runs are immutable and each source change makes older evidence stale. Prefer
+    # the newest run artifact instead of hard-coding the historical 2026-12-05 run.
+    candidatos = sorted((raiz / '.codex-run').glob('*/desktop-smoke*.json'),
+                        key=lambda caminho: caminho.stat().st_mtime,
+                        reverse=True)
+    evidencia = candidatos[0] if candidatos else None
+    if evidencia is None or not evidencia.is_file():
         return {'state': 'NOT_RUN', 'detail': 'executar scripts/desktop_smoke.py'}
     try:
         payload = json.loads(evidencia.read_text(encoding='utf-8'))
     except (OSError, json.JSONDecodeError) as exc:
-        return {'state': 'FAIL', 'detail': f'evidência inválida: {exc}'}
-    return ({'state': 'PASS', 'detail': 'desktop-smoke-final.json: ok=true'}
+        return {'state': 'FAIL', 'detail': f'evidência inválida ({evidencia.name}): {exc}'}
+    return ({'state': 'PASS', 'detail': f'{evidencia.name}: ok=true'}
             if payload.get('ok') is True else
-            {'state': 'FAIL', 'detail': 'desktop-smoke-final.json: ok!=true'})
+            {'state': 'FAIL', 'detail': f'{evidencia.name}: ok!=true'})
 
 
 def git_state(raiz: Path) -> dict:

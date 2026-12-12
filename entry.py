@@ -8,18 +8,6 @@ from pathlib import Path
 logging.basicConfig(level=logging.WARNING)
 
 
-def _startup_trace(message: str) -> None:
-    """Write opt-in, secret-free startup phases for packaged-app diagnosis."""
-    target = os.environ.get('AI_BRIDGE_STARTUP_LOG')
-    if not target:
-        return
-    try:
-        with open(target, 'a', encoding='utf-8') as stream:
-            stream.write(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} {message}\n')
-    except OSError:
-        pass
-
-
 def _ui_url() -> str:
     if getattr(sys, 'frozen', False):
         base = Path(sys._MEIPASS)  # type: ignore[attr-defined]
@@ -260,7 +248,6 @@ def _run_browser_fallback(bridge, reason: str, stop_event=None) -> int:
 def main():
     # O executável é GUI (console=False): sem stdout confiável. A CLI vive no
     # pacote pip (`ai-bridge ...`), não neste binário — ver docs/RELEASE.md.
-    _startup_trace('main.enter')
     from ai_bridge import proxy
     from ai_bridge.bridge import Bridge
 
@@ -268,7 +255,6 @@ def main():
 
     # Start proxy before creating the window so the port is ready
     proxy.start()
-    _startup_trace('proxy.ready')
 
     # `--browser` força o modo navegador mesmo quando a janela nativa existe.
     if '--browser' in sys.argv:
@@ -284,15 +270,7 @@ def main():
     try:
         _prepare_dotnet_runtime()
         _prepare_webview2_loader_path()
-        _startup_trace('runtime.prepared')
         import webview  # type: ignore[import]
-        _startup_trace('webview.imported')
-        try:
-            import webview.platforms.winforms  # type: ignore[import]
-            _startup_trace('winforms.imported')
-        except BaseException as exc:
-            detail = str(exc).replace('\r', ' ').replace('\n', ' ')[:500]
-            _startup_trace(f'winforms.error {type(exc).__name__}: {detail}')
     except Exception as exc:  # noqa: BLE001 - cai para o modo navegador
         bridge = Bridge()
         bridge.reconcile_proxy_clients()
@@ -337,7 +315,6 @@ def main():
         hidden=start_hidden,
         background_color='#0c0c10',
     )
-    _startup_trace('window.created')
 
     # A frozen pythonnet/WebView2 backend can remain alive without ever
     # exposing a WinForms handle. Keep the proxy usable by opening the same UI
@@ -413,15 +390,11 @@ def main():
         gui_name = os.environ.get('PYWEBVIEW_GUI')
         if not gui_name and sys.platform == 'win32':
             gui_name = 'winforms'
-        _startup_trace(f'webview.start gui={gui_name or "auto"}')
         start_options = {'debug': ('--debug' in sys.argv)}
         if gui_name:
             start_options['gui'] = gui_name
         webview.start(**start_options)
-        _startup_trace('webview.stopped')
     except Exception as exc:  # noqa: BLE001 - ex.: pythonnet sem runtime .NET
-        detail = str(exc).replace('\r', ' ').replace('\n', ' ')[:500]
-        _startup_trace(f'webview.error {type(exc).__name__}: {detail}')
         if tray:
             try:
                 tray.stop()

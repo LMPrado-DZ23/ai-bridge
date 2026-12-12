@@ -211,6 +211,33 @@ def test_gateway_detection_rejects_applied_id_not_registered_in_entries(tmp_path
     assert not claude_desktop_gateway.is_configured(38771)
 
 
+def test_gateway_detection_never_trusts_the_legacy_fixed_key(tmp_path, monkeypatch):
+    library, meta_file, app_config, _, backup_file = _prepare_gateway_test(tmp_path, monkeypatch)
+    entry_id = "legacy-fixed-key"
+    (library / f"{entry_id}.json").write_text(json.dumps({
+        "inferenceProvider": "gateway",
+        "inferenceGatewayBaseUrl": "http://127.0.0.1:38771",
+        "inferenceGatewayApiKey": "ai-bridge-local",
+    }), encoding="utf-8")
+    meta_file.write_text(json.dumps({"appliedId": entry_id, "entries": [entry_id]}), encoding="utf-8")
+
+    assert not claude_desktop_gateway.is_configured(38771)
+
+
+def test_gateway_detection_never_trusts_management_marker_without_active_token(tmp_path, monkeypatch):
+    library, meta_file, app_config, _, backup_file = _prepare_gateway_test(tmp_path, monkeypatch)
+    entry_id = "marker-without-token"
+    (library / f"{entry_id}.json").write_text(json.dumps({
+        "inferenceProvider": "gateway",
+        "inferenceGatewayBaseUrl": "http://127.0.0.1:38771",
+        "inferenceGatewayApiKey": "not-in-the-vault",
+        "aiBridgeManaged": True,
+    }), encoding="utf-8")
+    meta_file.write_text(json.dumps({"appliedId": entry_id, "entries": [entry_id]}), encoding="utf-8")
+
+    assert not claude_desktop_gateway.is_configured(38771)
+
+
 # ─── id vindo do backup (revisão adversarial) ──────────────────────────────
 
 def test_entry_path_rejects_traversal_in_backup_id():

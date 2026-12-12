@@ -61,6 +61,9 @@ jobs:
       - name: Release checklist (repo-local, blocking)
         run: python scripts/release_check.py --ci
 
+      - name: Architecture and repository hygiene (G11)
+        run: python scripts/architecture_check.py
+
       - name: Format check (informational, pre-existing debt)
         run: ruff format --check ai_bridge/ tests/
         continue-on-error: true

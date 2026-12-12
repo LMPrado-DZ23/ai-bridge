@@ -29,6 +29,20 @@ def test_artifacts_match_checksums(raiz):
     assert resumo['files'][alvo.name]['ok'] is True
 
 
+def test_native_window_uses_newest_run_evidence(raiz):
+    old = raiz / '.codex-run' / '2026-12-05' / 'desktop-smoke-final.json'
+    new = raiz / '.codex-run' / '2026-12-12' / 'desktop-smoke-installed.json'
+    old.parent.mkdir(parents=True)
+    new.parent.mkdir(parents=True)
+    old.write_text(json.dumps({'ok': False}), encoding='utf-8')
+    new.write_text(json.dumps({'ok': True}), encoding='utf-8')
+    # Filesystems can have coarse timestamps; make the intended ordering explicit.
+    import os
+    os.utime(old, (1, 1))
+    os.utime(new, (2, 2))
+    assert rc.native_window_smoke(raiz)['state'] == 'PASS'
+
+
 def test_artifacts_detect_tampering(raiz):
     alvo = raiz / 'release' / 'x.zip'
     alvo.write_bytes(b'original')

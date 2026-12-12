@@ -108,6 +108,11 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAutostart} "Inicia o AI Bridge na bandeja junto com o Windows (reversível pelo próprio app)."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
+; Autostart é opt-in: a instalação padrão não altera HKCU\...\Run.
+Function .onInit
+  SectionSetFlags ${SecAutostart} 0
+FunctionEnd
+
 ; ── Desinstalação ──────────────────────────────────────────────────────────
 Section "Uninstall"
   SetShellVarContext current

@@ -24,7 +24,7 @@ echo.
 
 :: Instala dependências
 echo [1/3] Instalando dependencias...
-pip install -r requirements.txt --quiet
+pip install -r requirements-build.txt --quiet
 if errorlevel 1 (
     echo [ERRO] Falha ao instalar dependencias.
     pause

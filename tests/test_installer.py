@@ -54,6 +54,12 @@ def test_uninstall_removes_autostart_and_shortcuts():
     assert 'DeleteRegValue HKCU "${RUN_KEY}" "AI Bridge"' in uninstall
 
 
+def test_autostart_is_opt_in_by_default():
+    text = NSI.read_text(encoding='utf-8')
+    assert 'Function .onInit' in text
+    assert 'SectionSetFlags ${SecAutostart} 0' in text
+
+
 def test_referenced_assets_exist():
     text = NSI.read_text(encoding='utf-8')
     assert '${ROOT}\\dist\\${APP_EXE}' in text
