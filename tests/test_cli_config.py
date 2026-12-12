@@ -57,6 +57,18 @@ def test_export_strips_all_credential_fields(sandbox, tmp_path, capsys):
     assert 'client_secret' not in raw
 
 
+def test_export_drops_credential_bearing_token_url(sandbox, tmp_path, capsys):
+    config.save({'providers': [{
+        'name': 'a', 'base_url': 'https://a', 'models': [],
+        'auth': {'kind': 'oauth', 'token_url':
+                 'https://a/token?api_key=fixture-secret'},
+    }]})
+    assert cli.main(['config', 'export']) == cli.EXIT_OK
+    raw = capsys.readouterr().out
+    assert 'fixture-secret' not in raw
+    assert 'token_url' not in raw
+
+
 def test_import_skips_existing_without_force_and_backs_up(sandbox, tmp_path, capsys):
     root, target = sandbox
     config.save({'providers': [{'name': 'a', 'base_url': 'https://antigo'}],
