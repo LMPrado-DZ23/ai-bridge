@@ -76,6 +76,13 @@ def write_state(*, port: int, token: str, mode: str = 'browser',
                          | getattr(os, 'O_BINARY', 0), 0o600)
     with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
         handle.write(payload)
+    from . import fs_security
+
+    restricao = fs_security.restrict_to_owner(temp)
+    if not restricao.get('ok'):
+        temp.unlink(missing_ok=True)
+        raise RuntimeError('não foi possível restringir o estado ao dono: '
+                           + str(restricao.get('error') or 'motivo desconhecido'))
     temp.replace(target)
     return target
 

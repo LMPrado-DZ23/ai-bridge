@@ -23,6 +23,7 @@ import os
 import secrets
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 TOKEN_PREFIX = 'ab_'
@@ -79,6 +80,36 @@ def _salt_bytes(salt: str) -> bytes:
 
 def _digest(salt: str, token: str) -> str:
     return hashlib.sha256(_salt_bytes(salt) + token.encode('utf-8')).hexdigest()
+
+
+@contextmanager
+def _file_lock():
+    """Serialize token-store transactions across proxy/CLI processes."""
+    path = tokens_file().with_name('proxy-tokens.lock')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b'0')
+                os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
 
 
 def _read() -> dict:
@@ -140,7 +171,7 @@ def create(name: str, scopes=None, expires_at: float | None = None,
         'last_used_at': None,
         'note': str(note or '')[:120],
     }
-    with _LOCK:
+    with _LOCK, _file_lock():
         data = _read()
         if data.get('_corrupt'):
             raise RuntimeError('cofre de tokens inválido; restaure ou remova-o explicitamente')
@@ -170,7 +201,7 @@ def listing() -> list[dict]:
 def revoke(name_or_id: str) -> bool:
     """Revoga por nome ou id. Devolve False quando não encontra."""
     alvo = str(name_or_id or '').strip()
-    with _LOCK:
+    with _LOCK, _file_lock():
         data = _read()
         mudou = False
         for record in data.get('tokens') or []:
@@ -311,7 +342,7 @@ def _touch(token_id: str) -> None:
     entre requisições concorrentes.
     """
     agora = time.time()
-    with _LOCK:
+    with _LOCK, _file_lock():
         ultimo = _TOUCH.get(token_id) or 0.0
         if agora - ultimo < TOUCH_INTERVAL_SECONDS:
             return

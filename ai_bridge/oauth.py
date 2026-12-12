@@ -141,6 +141,8 @@ def safe_base_url(value) -> str:
     parts = urlsplit(text)
     if parts.username or parts.password:
         raise DestinationError('destino não pode conter usuário/senha na URL')
+    if parts.query or parts.fragment:
+        raise DestinationError('destino não pode conter query ou fragmento')
     if not parts.hostname:
         raise DestinationError(f'destino sem host: {text[:60]}')
     return text
@@ -178,6 +180,13 @@ def _atomic_write(path: Path, data: dict):
         os.chmod(tmp, CREDENTIAL_MODE)   # POSIX: umask não pode ampliar
     except OSError:
         pass
+    from . import fs_security
+
+    restricao = fs_security.restrict_to_owner(tmp)
+    if not restricao.get('ok'):
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError('não foi possível restringir o arquivo OAuth ao dono: '
+                           + str(restricao.get('error') or 'motivo desconhecido'))
     tmp.replace(path)
 
 
