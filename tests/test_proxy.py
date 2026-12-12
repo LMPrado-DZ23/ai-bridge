@@ -576,13 +576,11 @@ def test_responses_api_non_streaming(client):
 
 
 def test_responses_api_stream_emits_response_events(client):
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = OAI_TEXT_RESPONSE
+    mock_stream = MockStreamCtx(status_code=200, lines=_text_stream_lines())
 
     with patch('ai_bridge.proxy.cfg.get_provider_for_model', return_value=FAKE_PROVIDER), \
          patch('ai_bridge.proxy.cfg.get_model_id', return_value='test-model'), \
-         patch('ai_bridge.proxy.httpx.post', return_value=mock_resp):
+         patch('ai_bridge.proxy.httpx.stream', return_value=mock_stream) as stream:
         resp = client.post('/v1/responses', json={
             'model': 'TestProvider/test-model',
             'input': 'Hello',
@@ -593,3 +591,4 @@ def test_responses_api_stream_emits_response_events(client):
     assert resp.mimetype == 'text/event-stream'
     assert 'response.output_text.delta' in resp.get_data(as_text=True)
     assert 'response.completed' in resp.get_data(as_text=True)
+    assert stream.call_args.kwargs['json']['stream'] is True

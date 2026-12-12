@@ -12,6 +12,11 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Responses streaming incremental:** provedores Chat Completions agora são
+  traduzidos para eventos Responses durante a leitura do SSE upstream, incluindo
+  deltas de texto, argumentos de ferramentas, uso e evento terminal; o bridge não
+  espera mais o JSON completo antes do primeiro evento.
+
 - **Endurecimento de transporte e autenticação:** provedores remotos configurados
   em `http://` são recusados antes de qualquer requisição; HTTP continua permitido
   para serviços loopback, como Ollama local. Configurações inválidas de rate limit

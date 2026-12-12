@@ -42,6 +42,12 @@ Ollama Cloud retornou 27. Essas linhas agora aparecem como `VERIFIED_LIVE` apena
 para a capacidade de descoberta; nenhuma delas promove automaticamente chat,
 streaming ou tool calling.
 
+O adaptador Responses para provedores Chat Completions também foi corrigido em
+2026-12-12: com `stream=true`, o bridge agora abre o stream upstream e traduz os
+fragmentos de texto e chamadas de ferramenta enquanto chegam. A suíte local cobre
+fragmentação, `[DONE]`, `finish_reason` e o evento terminal; isto valida o contrato
+do adaptador, não uma chamada live a um provedor externo.
+
 Em 2026-12-05, o botão de teste foi reproduzido pelo bridge com a credencial já
 configurada localmente para DeepSeek, sem registrar ou exibir a chave:
 

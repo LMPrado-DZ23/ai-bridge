@@ -846,8 +846,32 @@ def responses():
 
     url = auth.base_url.rstrip('/') + '/chat/completions'
     try:
-        # The adapter returns a valid Responses event sequence for streaming clients.
-        # Upstream inference completes first because the current translator is non-streaming.
+        if data.get('stream'):
+            stream_context = _http_stream(
+                'POST', url, json={**chat_request, 'stream': True},
+                headers=auth.headers, timeout=httpx.Timeout(30.0, read=300.0))
+            upstream = stream_context.__enter__()
+            if upstream.status_code != 200:
+                body = upstream.read()
+                stream_context.__exit__(None, None, None)
+                if isinstance(body, bytes):
+                    body = body.decode('utf-8', errors='replace')
+                return _sse_failure(body[:500], status=upstream.status_code)
+
+            def generate_responses_stream():
+                try:
+                    yield from responses_api.stream_from_chat(upstream.iter_lines(), model)
+                except Exception as exc:  # noqa: BLE001 - preserve terminal SSE on interruption
+                    log.warning('Responses stream interrompido: %s', _redact_log(str(exc)))
+                    yield from responses_api.stream_from_chat([], model)
+                finally:
+                    stream_context.__exit__(None, None, None)
+
+            return Response(
+                generate_responses_stream(), content_type='text/event-stream',
+                headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'},
+            )
+
         resp = _post_json_resilient(provider, auth, '/chat/completions', chat_request)
         if resp.status_code != 200:
             if data.get('stream'):
@@ -862,12 +886,6 @@ def responses():
             return jsonify({'error': {'type': 'upstream_error',
                                       'message': 'destino respondeu 200 sem JSON'}}), 502
         response_data = responses_api.from_chat_response(upstream_json, model)
-        if data.get('stream'):
-            return Response(
-                responses_api.as_sse(response_data),
-                content_type='text/event-stream',
-                headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'},
-            )
         return jsonify(response_data)
     except httpx.TimeoutException:
         if data.get('stream'):

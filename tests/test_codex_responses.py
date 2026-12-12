@@ -110,6 +110,22 @@ def test_responses_result_translates_text_and_tool_calls():
     assert any("response.completed" in event for event in events)
 
 
+def test_responses_stream_translates_incremental_chat_chunks():
+    chunks = [
+        'data: ' + json.dumps({'choices': [{'delta': {'content': 'hello'},
+                                             'finish_reason': None}]}),
+        'data: ' + json.dumps({'choices': [{'delta': {'content': ' world'},
+                                             'finish_reason': None}]}),
+        'data: ' + json.dumps({'choices': [{'delta': {}, 'finish_reason': 'stop'}]}),
+        'data: [DONE]',
+    ]
+    events = list(responses_api.stream_from_chat(chunks, 'Test/model'))
+    assert 'response.created' in events[0]
+    assert sum('response.output_text.delta' in event for event in events) == 2
+    assert 'hello' in ''.join(event for event in events if 'output_text.delta' in event)
+    assert 'response.completed' in events[-1]
+
+
 def test_escaped_model_list_is_repaired_with_backup(tmp_path, monkeypatch):
     config_file = tmp_path / "config.json"
     config_file.write_text(json.dumps({
