@@ -1,6 +1,6 @@
 # HOMOLOGATION — primeira execução real de agente (2026-11-29)
 
-> **Atualização corrente — 2026-12-12 — HEAD `c1be972`:** os fluxos offline de UI
+> **Atualização corrente — 2026-12-12 — código `8103bfd` (este documento pode seguir em commit documental):** os fluxos offline de UI
 > foram executados novamente. `agents_screen_e2e.py` terminou com exit 0, confirmou
 > foco por teclado, `aria-busy=false`, 30 cartões e ausência de overflow; `ui_form_e2e.py`
 > terminou com exit 0, descobriu 2 modelos, confirmou conexão e salvamento. Isso não

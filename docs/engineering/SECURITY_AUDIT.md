@@ -1,6 +1,6 @@
 # SECURITY_AUDIT — F0/F1 e audit do runner experimental
 
-## Verificação corrente — 2026-12-12 — HEAD `c1be972`
+## Verificação corrente — 2026-12-12 — código `8103bfd` (HEAD documental segue este baseline)
 
 Esta seção é a fonte de verdade para o estado atual. As rodadas históricas abaixo
 foram preservadas para rastreabilidade e não devem ser lidas como o estado vigente.
@@ -19,7 +19,7 @@ live de Claude Desktop, Claude Code e Codex Desktop, que continua explicitamente
 pendente na matriz de compatibilidade. Nenhuma credencial real foi registrada
 nesta evidência.
 
-EVIDENCE: `git rev-parse HEAD` → `c1be972` (HEAD auditado).
+EVIDENCE: `git rev-parse HEAD` → `8103bfd` (baseline de código auditado; commit documental posterior não altera código).
 EVIDENCE: suíte focalizada de proxy → 85 aprovados, zero falhas.
 EVIDENCE: `scripts/architecture_check.py --json` → `ok=true`, zero ciclos.
 EVIDENCE: Ruff seletivo → `All checks passed`.
