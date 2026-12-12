@@ -15,7 +15,7 @@ Comando para reproduzir com motivos:
 | Arquivo | Teste | Motivo | Impacto | Pré-requisito | Procedimento |
 |---|---|---|---|---|---|
 | `tests/test_workspaces.py:239` | `test_store_directory_is_private` | permissão POSIX (0700) não existe no Windows; a ACL é outra | nenhum: no Windows o arquivo `workspaces.json` é protegido por ACL de perfil, não por bits | Linux ou macOS | roda no job `test (ubuntu-latest)` e `test (macos-latest)` |
-| `tests/test_launchers.py:184` | teste de launcher específico de POSIX | `_launch_cli` só abre terminal no Windows; em POSIX o comportamento é recusar com mensagem | nenhum: o caminho POSIX é justamente "não configurado" | Linux ou macOS | roda no job `test (ubuntu-latest)` |
+| `tests/test_launchers.py:312` | teste de launcher específico de POSIX | `_launch_cli` só abre terminal no Windows; em POSIX o comportamento é recusar com mensagem | nenhum: o caminho POSIX é justamente "não configurado" | Linux ou macOS | roda no job `test (ubuntu-latest)` |
 
 ## Linux/macOS — 6 skips
 

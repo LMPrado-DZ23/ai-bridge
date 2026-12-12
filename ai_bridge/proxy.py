@@ -396,6 +396,17 @@ def _post_json_resilient(provider: dict, auth: oauth.ResolvedAuth, endpoint: str
 MAX_STREAM_BYTES = 64 * 1024 * 1024
 
 
+def _upstream_status_message(status: int) -> str:
+    """Mensagem SSE estável; o corpo do destino nunca é devolvido ao cliente."""
+    return f'destino respondeu HTTP {int(status)}'
+
+
+def _log_upstream_body(status: int, body: bytes | str) -> None:
+    """Registra diagnóstico redigido sem copiar o corpo para o protocolo cliente."""
+    text = body.decode('utf-8', errors='replace') if isinstance(body, bytes) else str(body)
+    log.warning('destino respondeu HTTP %s: %s', status, _redact_log(text[:800]))
+
+
 
 def _sse_failure(message: str, *, status: int = 500):
     """Erro para quem pediu stream: SSE com evento terminal, nunca JSON cru."""
@@ -425,9 +436,11 @@ def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_ev
             with _http_stream('POST', url, json=payload, headers=auth.headers,
                               timeout=httpx.Timeout(30.0, read=600.0)) as r:
                 if r.status_code != 200:
-                    body = r.read().decode('utf-8', errors='replace')
+                    body = r.read()
+                    _log_upstream_body(r.status_code, body)
                     err = json.dumps({'type': 'error',
-                                      'error': {'type': 'api_error', 'message': body[:800]}})
+                                      'error': {'type': 'api_error',
+                                                'message': _upstream_status_message(r.status_code)}})
                     yield f'event: {error_event}\ndata: {err}\n\n'
                     return
                 sent = 0
@@ -649,9 +662,11 @@ def messages():
                     ) as r:
                         if r.status_code != 200:
                             body = r.read()
+                            _log_upstream_body(r.status_code, body)
                             err = json.dumps({
                                 'type': 'error',
-                                'error': {'type': 'api_error', 'message': body.decode('utf-8', errors='replace')},
+                                'error': {'type': 'api_error',
+                                          'message': _upstream_status_message(r.status_code)},
                             })
                             yield f"event: error\ndata: {err}\n\n"
                             return
@@ -962,7 +977,11 @@ def chat_completions():
                     ) as r:
                         if r.status_code != 200:
                             body = r.read()
-                            yield f"data: {json.dumps({'error': {'message': body.decode('utf-8', errors='replace')}})}\n\n"
+                            _log_upstream_body(r.status_code, body)
+                            failure = {'error': {
+                                'type': 'api_error',
+                                'message': _upstream_status_message(r.status_code)}}
+                            yield f"data: {json.dumps(failure)}\n\n"
                             yield 'data: [DONE]\n\n'
                             return
                         saw_done = False
@@ -992,7 +1011,11 @@ def chat_completions():
                             # Sem [DONE] o cliente OpenAI fica esperando para sempre.
                             yield 'data: [DONE]\n\n'
                 except Exception as exc:
-                    yield f"data: {json.dumps({'error': {'message': str(exc)}})}\n\n"
+                    log.warning('chat stream interrompido: %s', _redact_log(str(exc)))
+                    failure = {'error': {
+                        'type': 'api_error',
+                        'message': 'falha ao processar o stream do destino'}}
+                    yield f"data: {json.dumps(failure)}\n\n"
                     yield 'data: [DONE]\n\n'
 
             return Response(

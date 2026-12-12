@@ -40,8 +40,11 @@ documentada em até 30 dias para falhas de severidade alta.
   de arquivos nem rede. A execução está desativada na interface e o binário
   publicado não contém o runner.
 - **`localhost` não é um controle de segurança por si só.** O proxy valida
-  `Host` e não aceita nomes de máquina, mas não há autenticação local por token
-  (avaliado em `docs/engineering/SECURITY_AUDIT.md`).
+  `Host` e não aceita nomes de máquina, e exige um token próprio do AI Bridge
+  em cada rota protegida. O token tem escopo, expiração, revogação, rate limit e
+  proteção contra replay; `/health` e o callback OAuth são as exceções abertas.
+  A implementação e os testes estão em `ai_bridge/proxy_auth.py` e
+  `tests/test_proxy_auth.py`.
 - **Wrappers `.cmd/.bat/.ps1` são recusados**, não executados: a descoberta os
   marca como `wrapper_rejected`.
 - **Prompt ainda trafega em `argv`** no runner experimental (limitação

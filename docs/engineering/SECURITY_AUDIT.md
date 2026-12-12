@@ -1,6 +1,6 @@
 # SECURITY_AUDIT — F0/F1 e audit do runner experimental
 
-## Verificação corrente — 2026-12-12 — HEAD `084ba98`
+## Verificação corrente — 2026-12-12 — HEAD `c1be972`
 
 Esta seção é a fonte de verdade para o estado atual. As rodadas históricas abaixo
 foram preservadas para rastreabilidade e não devem ser lidas como o estado vigente.
@@ -19,7 +19,7 @@ live de Claude Desktop, Claude Code e Codex Desktop, que continua explicitamente
 pendente na matriz de compatibilidade. Nenhuma credencial real foi registrada
 nesta evidência.
 
-EVIDENCE: `git rev-parse HEAD` → `084ba98` (HEAD auditado).
+EVIDENCE: `git rev-parse HEAD` → `c1be972` (HEAD auditado).
 EVIDENCE: suíte focalizada de proxy → 85 aprovados, zero falhas.
 EVIDENCE: `scripts/architecture_check.py --json` → `ok=true`, zero ciclos.
 EVIDENCE: Ruff seletivo → `All checks passed`.
@@ -260,9 +260,9 @@ Evidência: `resolve({'base_url': 'file:///etc/passwd'})` → `DestinationError`
 POST com destino `file://` → **400** `invalid_request_error`; stream de 128 MiB
 gera `event: error` com `limite de 64 MiB` e encerra.
 
-**Residual conhecido**: o proxy local não exige token (qualquer processo do mesmo
-usuário alcança `127.0.0.1`). Já registrado como risco; mitigação passa por token
-de sessão na UI, fora do escopo desta rodada.
+**Nota histórica (pré-R1)**: este residual pertence ao estado anterior à
+autenticação própria do proxy. No estado corrente, `proxy_auth.authenticate()`
+exige token nas rotas protegidas; consulte a verificação corrente no topo.
 
 ## Rodada 13 — OAuth: renovação concorrente (2026-11-30)
 
@@ -400,9 +400,9 @@ não abra o gate por acidente.
 | C9 | helpers de registro mortos e silenciosos | baixo | 14 |
 | C14 | `failed` sem motivo no histórico | baixo | 16 |
 
-**Residual conhecido e declarado**: o proxy local não exige token de sessão
-(qualquer processo do mesmo usuário alcança `127.0.0.1`). Mitigar muda o contrato
-com clientes locais; está registrado, não escondido.
+**Nota histórica (pré-R1)**: este residual pertence ao estado anterior à ativação
+do cofre de tokens. O mecanismo corrente usa token próprio, escopo, expiração,
+revogação, rate limit e proteção contra replay; consulte a verificação corrente.
 
 ## Rodada 18 — invariantes de tradução: dois turnos silenciados (2026-11-30)
 

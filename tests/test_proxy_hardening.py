@@ -253,6 +253,56 @@ def test_messages_stream_sanitizes_translation_exception(monkeypatch):
     assert 'falha ao processar o stream do destino' in body
 
 
+def test_sse_status_errors_do_not_forward_upstream_body(monkeypatch):
+    """Corpos HTTP de erro do provedor ficam no log redigido, nunca no SSE."""
+    from ai_bridge import oauth, proxy
+
+    class ErrorStream:
+        status_code = 502
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'provider leaked sk-ant-FAKESECRET1234567890'
+
+        def iter_lines(self):
+            return iter(())
+
+        def iter_bytes(self):
+            return iter(())
+
+    provider = {'name': 'p', 'base_url': 'https://x', 'protocol': 'openai'}
+    auth = oauth.ResolvedAuth(headers={}, base_url='https://x', protocol='anthropic')
+    monkeypatch.setattr(proxy, '_http_stream', lambda *a, **k: ErrorStream())
+    passthrough = proxy._upstream_stream('https://x/messages', {}, auth, 'error')
+    passthrough_body = passthrough.get_data(as_text=True)
+    assert 'HTTP 502' in passthrough_body
+    assert 'FAKESECRET' not in passthrough_body
+
+    monkeypatch.setattr(proxy, '_select_target', lambda model, wanted: (provider, model))
+    monkeypatch.setattr(proxy, '_resolve', lambda *a, **k: oauth.ResolvedAuth(
+        headers={}, base_url='https://x', protocol='openai'))
+    messages = proxy.app.test_client().post(
+        '/v1/messages',
+        data=json.dumps({'model': 'm', 'stream': True,
+                         'messages': [{'role': 'user', 'content': 'oi'}]}),
+        content_type='application/json')
+    chat = proxy.app.test_client().post(
+        '/v1/chat/completions',
+        data=json.dumps({'model': 'm', 'stream': True,
+                         'messages': [{'role': 'user', 'content': 'oi'}]}),
+        content_type='application/json')
+    for response in (messages, chat):
+        body = response.get_data(as_text=True)
+        assert response.status_code == 200
+        assert 'HTTP 502' in body
+        assert 'FAKESECRET' not in body
+
+
 def test_malformed_message_returns_400_not_500(monkeypatch):
     """Cliente mandou `messages: [{}]`: erro do pedido, não do servidor."""
     from ai_bridge import oauth, proxy
