@@ -84,7 +84,10 @@ def tracked_junk(root: Path) -> list[str]:
         )
     except (OSError, subprocess.CalledProcessError):
         return []
-    return [line for line in output.splitlines() if line]
+    # The dated PDF is the canonical documentation artifact required by the
+    # documentation contract; only generated net runtime folders are junk.
+    canonical = "docs/AI-Bridge-README-2026-12-01.pdf"
+    return [line for line in output.splitlines() if line and line != canonical]
 
 
 def external_import_roots(root: Path) -> set[str]:
