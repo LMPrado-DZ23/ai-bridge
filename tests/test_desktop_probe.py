@@ -35,6 +35,36 @@ def test_ready_requires_pythonnet_and_webview2(monkeypatch):
         assert any('WebView2' in motivo for motivo in payload['reasons'])
 
 
+def test_pythonnet_state_uses_official_loader(monkeypatch):
+    class FakePythonnet:
+        def __init__(self):
+            self.loaded = False
+
+        def load(self):
+            self.loaded = True
+
+    fake = FakePythonnet()
+    monkeypatch.setitem(sys.modules, 'pythonnet', fake)
+    state = dp.pythonnet_state()
+    assert state['loads'] is True
+    assert fake.loaded is True
+
+
+def test_frozen_windows_defaults_pythonnet_to_coreclr(monkeypatch):
+    class FakePythonnet:
+        def load(self):
+            assert os.environ['PYTHONNET_RUNTIME'] == 'coreclr'
+
+    import os
+
+    monkeypatch.setattr(dp.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(dp.sys, 'platform', 'win32')
+    monkeypatch.delenv('PYTHONNET_RUNTIME', raising=False)
+    monkeypatch.setitem(sys.modules, 'pythonnet', FakePythonnet())
+    state = dp.pythonnet_state()
+    assert state['loads'] is True
+
+
 def test_summary_is_actionable(monkeypatch):
     monkeypatch.setattr(dp, 'dotnet_runtime', lambda: {'found': False, 'path': ''})
     monkeypatch.setattr(dp, 'pythonnet_state',

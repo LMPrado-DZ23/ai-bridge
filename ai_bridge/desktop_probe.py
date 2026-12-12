@@ -77,7 +77,18 @@ def pythonnet_state() -> dict:
     estado = {'pythonnet': _versao('pythonnet'), 'clr_loader': _versao('clr-loader'),
               'pywebview': _versao('pywebview'), 'loads': False, 'error': ''}
     try:
-        import clr      # noqa: F401
+        # O executável congelado não consegue inicializar o loader netfx com a
+        # DLL Python.Runtime ao lado do bundle. O CoreCLR instalado pelo
+        # Windows/.NET Desktop Runtime é compatível e continua sobrescrevível
+        # por PYTHONNET_RUNTIME definido pelo usuário.
+        if sys.platform == 'win32' and getattr(sys, 'frozen', False):
+            os.environ.setdefault('PYTHONNET_RUNTIME', 'coreclr')
+        # Use a API oficial do Python.NET. O shim legado ``clr.py`` pode não
+        # ser importável em bundles PyInstaller, embora o runtime esteja
+        # corretamente embarcado.
+        import pythonnet
+
+        pythonnet.load()
         estado['loads'] = True
     except Exception as exc:      # noqa: BLE001 - o erro é o diagnóstico
         estado['error'] = f'{type(exc).__name__}: {exc}'

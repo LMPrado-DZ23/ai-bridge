@@ -10,7 +10,13 @@ console de verdade.
 Build: pyinstaller build_cli.spec
 """
 
+from PyInstaller.utils.hooks import collect_submodules
+
+
 block_cipher = None
+
+PYTHONNET_IMPORTS = collect_submodules('pythonnet')
+CLR_LOADER_IMPORTS = collect_submodules('clr_loader')
 
 a = Analysis(
     ['cli_entry.py'],
@@ -49,13 +55,13 @@ a = Analysis(
         'keyring.backends.macOS',
         'keyring.backends.SecretService',
         'keyring.backends.fail',
-    ],
+    ] + PYTHONNET_IMPORTS + CLR_LOADER_IMPORTS,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     # Sem GUI neste binário: nada de webview/tray/PIL para manter o tamanho baixo.
     excludes=['tkinter', 'matplotlib', 'numpy', 'PyQt5', 'PyQt6',
-              'webview', 'pystray', 'PIL', 'clr', 'clr_loader'],
+              'webview', 'pystray', 'PIL'],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

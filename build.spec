@@ -4,7 +4,15 @@ PyInstaller spec for AI Bridge.
 Build: pyinstaller build.spec
 """
 
+from PyInstaller.utils.hooks import collect_submodules
+
+
 block_cipher = None
+
+# pythonnet carrega clr_loader por importação dinâmica; declarar somente os
+# módulos de topo deixa o bundle sem o loader em builds congelados.
+PYTHONNET_IMPORTS = collect_submodules('pythonnet')
+CLR_LOADER_IMPORTS = collect_submodules('clr_loader')
 
 a = Analysis(
     ['entry.py'],
@@ -62,7 +70,7 @@ a = Analysis(
         'ai_bridge.eventlog',
         'ai_bridge.routing',
         'ai_bridge.compat',
-    ],
+    ] + PYTHONNET_IMPORTS + CLR_LOADER_IMPORTS,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
