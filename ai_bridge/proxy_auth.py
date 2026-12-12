@@ -142,6 +142,8 @@ def create(name: str, scopes=None, expires_at: float | None = None,
     }
     with _LOCK:
         data = _read()
+        if data.get('_corrupt'):
+            raise RuntimeError('cofre de tokens inválido; restaure ou remova-o explicitamente')
         data.pop('_corrupt', None)
         data['schema'] = SCHEMA
         data['tokens'].append(record)

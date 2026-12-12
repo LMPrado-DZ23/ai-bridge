@@ -112,11 +112,14 @@ def connect(port: int, models: list):
     }
     state["port"] = port
     state["model_count"] = len(models)
+    state["settings_applied"] = False
 
     # Persist the snapshot first. If settings fail, disconnect still knows how to
     # restore the original state; no connection is reported without a backup.
     _write_state(state)
     _write_settings(data)
+    state["settings_applied"] = True
+    _write_state(state)
 
 
 def disconnect():
@@ -165,7 +168,7 @@ def state() -> ClaudeState:
         if saved:
             port = saved.get("port")
             return ClaudeState(
-                connected=bool(port),
+                connected=bool(port) and saved.get("settings_applied", True),
                 port=port,
                 model_count=int(saved.get("model_count", 0)),
             )

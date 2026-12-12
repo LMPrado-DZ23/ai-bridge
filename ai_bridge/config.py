@@ -276,13 +276,19 @@ def get_providers() -> list:
         providers = data.get('providers', [])
 
     if _migrate_escaped_model_lines(data):
-        current = _config_file()
-        if current.is_file():
-            backup = current.with_name('config.json.ai-bridge-models-backup.json')
-            if not backup.exists():
-                shutil.copy2(current, backup)
-        save(data)
-        providers = data.get('providers', [])
+        # Do not create a second plaintext backup while a legacy key is still
+        # present because the keyring was unavailable. The model repair will be
+        # exposed in memory and persisted on a later safe migration.
+        if any('api_key' in p for p in data.get('providers', [])):
+            providers = data.get('providers', [])
+        else:
+            current = _config_file()
+            if current.is_file():
+                backup = current.with_name('config.json.ai-bridge-models-backup.json')
+                if not backup.exists():
+                    shutil.copy2(current, backup)
+            save(data)
+            providers = data.get('providers', [])
 
     # OAuth providers carry no API key: the credential comes from oauth.resolve().
     def _public(provider: dict) -> dict:

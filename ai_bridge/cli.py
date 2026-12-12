@@ -874,6 +874,7 @@ def cmd_config_export(args) -> int:
     import json as _json
 
     from . import config
+    from . import oauth as _oauth
 
     data = config.load()
 
@@ -886,6 +887,8 @@ def cmd_config_export(args) -> int:
         if isinstance(auth, dict):
             auth_allowed = {'kind', 'source', 'client_id', 'redirect_uri'}
             clean['auth'] = {key: auth[key] for key in auth_allowed if key in auth}
+            if auth.get('token_url'):
+                clean['auth']['token_url'] = _oauth.safe_base_url(auth['token_url'])
         return clean
 
     payload = {
