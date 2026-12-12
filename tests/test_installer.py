@@ -301,3 +301,20 @@ def test_portable_build_refuses_a_stray_executable(tmp_path):
     with pytest.raises(SystemExit) as excinfo:
         module.build_portable(tmp_path, tmp_path / 'release', '1.0.0')
     assert 'inesperado' in str(excinfo.value)
+
+
+def test_portable_build_allows_the_release_installer_sidecar(tmp_path):
+    import importlib.util
+
+    script = ROOT / 'scripts' / 'build_release_candidate.py'
+    spec = importlib.util.spec_from_file_location('brc_sidecar', script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    dist = tmp_path / 'dist'
+    dist.mkdir()
+    (dist / 'AI-Bridge.exe').write_bytes(b'gui')
+    (dist / 'ai-bridge-cli.exe').write_bytes(b'cli')
+    (dist / 'AI-Bridge-Setup.exe').write_bytes(b'installer')
+    archive = module.build_portable(tmp_path, tmp_path / 'release', '1.0.0')
+    assert archive.is_file()

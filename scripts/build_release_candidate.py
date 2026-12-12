@@ -69,9 +69,14 @@ def build_portable(root: Path, out: Path, version: str) -> Path:
 
     # Build de diagnóstico (console) já foi parar na mão do usuário uma vez: o
     # pacote não pode ser montado com executável extra em dist/.
+    # O instalador pertence ao mesmo diretório de build, mas não deve ser
+    # duplicado dentro do pacote portátil. Outros executáveis continuam sendo
+    # rejeitados para evitar empacotar builds de diagnóstico por engano.
+    allowed_release_sidecars = {'AI-Bridge-Setup.exe'}
     extra = sorted(item.name for item in dist.iterdir()
                    if item.is_file() and item.suffix.lower() == '.exe'
-                   and item.name not in required)
+                   and item.name not in required
+                   and item.name not in allowed_release_sidecars)
     if extra:
         raise SystemExit(f'executável inesperado em dist/: {extra} — remova antes de empacotar')
 
