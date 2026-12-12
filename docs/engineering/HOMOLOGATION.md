@@ -1,5 +1,12 @@
 # HOMOLOGATION — primeira execução real de agente (2026-11-29)
 
+> **Atualização corrente — 2026-12-12 — HEAD `e1830ea`:** os fluxos offline de UI
+> foram executados novamente. `agents_screen_e2e.py` terminou com exit 0, confirmou
+> foco por teclado, `aria-busy=false`, 30 cartões e ausência de overflow; `ui_form_e2e.py`
+> terminou com exit 0, descobriu 2 modelos, confirmou conexão e salvamento. Isso não
+> altera o estado da homologação live de agentes: o gateway continua com execução
+> desligada por política e nenhum agente foi declarado homologado sem execução real.
+
 Objetivo: provar o caminho completo `política → plano → processo → job` com um
 agente de verdade, em um repositório **descartável**, sob limites apertados.
 
