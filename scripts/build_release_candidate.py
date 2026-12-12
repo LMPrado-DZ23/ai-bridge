@@ -62,8 +62,13 @@ def build_packages(root: Path, out: Path) -> list[Path]:
 def build_portable(root: Path, out: Path, version: str) -> Path:
     """Pacote portátil: dois executáveis + documentos, sem instalador."""
     dist = root / 'dist'
+    gui_dir = dist / 'AI-Bridge'
+    legacy_gui = dist / 'AI-Bridge.exe'
+    gui_source = gui_dir if (gui_dir / 'AI-Bridge.exe').is_file() else dist
     required = ['AI-Bridge.exe', 'ai-bridge-cli.exe']
-    missing = [name for name in required if not (dist / name).is_file()]
+    missing = [name for name in required
+               if not ((gui_source / name).is_file() if name == 'AI-Bridge.exe'
+                       else (dist / name).is_file())]
     if missing:
         raise SystemExit(f'binários ausentes em dist/: {missing} — rode os pyinstaller antes')
 
@@ -84,8 +89,15 @@ def build_portable(root: Path, out: Path, version: str) -> Path:
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    for name in required:
-        shutil.copy2(dist / name, folder / name)
+    if gui_source == gui_dir:
+        for path in gui_source.rglob('*'):
+            if path.is_file():
+                target = folder / path.relative_to(gui_source)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, target)
+    else:
+        shutil.copy2(legacy_gui, folder / 'AI-Bridge.exe')
+    shutil.copy2(dist / 'ai-bridge-cli.exe', folder / 'ai-bridge-cli.exe')
     for doc in ('README.md', 'LICENSE', 'CHANGELOG.md'):
         if (root / doc).is_file():
             shutil.copy2(root / doc, folder / doc)

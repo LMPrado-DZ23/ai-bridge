@@ -86,15 +86,15 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`codex/professional-v2`) | commit `9139a7f`: suíte/lint/arquitetura e empacotamento verificados; CI remoto verde no run `49015371276`; branch de homologação, artefatos ainda não publicados, sem release/tag/merge na `main`; substitui o snapshot de 2026-11-30 |
+| **Esta branch** (`codex/professional-v2`) | branch de homologação; artefatos locais onedir/NSIS/portátil verificados, sem release/tag/merge na `main` |
 | **PyPI** | nada publicado (`dz23aibridge` responde 404) |
-| **Instalador NSIS** | gerado e instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
+| **Instalador NSIS** | gerado, instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
 
 ## Estado verificado
 
 | Item | Valor medido |
 |---|---|
-| Testes | `1378 passed, 2 skipped` localmente; segurança `107 passed`; protocolos `127 passed` |
+| Testes | `1387 passed, 2 skipped` localmente; os skips são POSIX-only no Windows |
 | CI | pendente para o commit final; confirme com `gh run list --branch codex/professional-v2` após o push autorizado |
 | Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD atual verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->

@@ -12,6 +12,10 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Empacotamento Windows onedir** para GUI e CLI: Python.NET, clr_loader e WebView2
+  permanecem com seus DLLs/runtime no diretório instalado, evitando a falha de inicialização
+  observada no modo one-file; NSIS e portátil foram ajustados e homologados localmente.
+
 - **Política de execução** (`ai_bridge.policy/v1`) com agentes, raízes, tetos e
   validade; aprovação humana por pedido. Sem política, execução permanece
   desligada.

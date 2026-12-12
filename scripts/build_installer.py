@@ -5,7 +5,7 @@ Falha com mensagem acionável quando falta peça — nunca gera artefato pela me
 | código | significado |
 |---|---|
 | 0 | instalador gerado |
-| 3 | `dist/AI-Bridge.exe` ausente (rode `pyinstaller build.spec`) |
+| 3 | `dist/AI-Bridge/AI-Bridge.exe` ausente (rode `pyinstaller build.spec`) |
 | 4 | `makensis` não encontrado (instale o NSIS 3) |
 | 5 | `makensis` falhou |
 
@@ -64,7 +64,14 @@ def find_makensis(which=shutil.which) -> str:
 
 def build(dist: Path, out: Path | None = None, *, which=shutil.which, run=subprocess.run,
           makensis: str | None = None) -> int:
-    exe = Path(dist) / 'AI-Bridge.exe'
+    gui_dir = Path(dist) / 'AI-Bridge'
+    exe = gui_dir / 'AI-Bridge.exe'
+    # Compatibilidade de diagnóstico: builds antigos one-file continuam sendo
+    # reconhecidos, mas o spec oficial gera o layout onedir acima.
+    legacy_exe = Path(dist) / 'AI-Bridge.exe'
+    if not exe.is_file() and legacy_exe.is_file():
+        gui_dir = Path(dist)
+        exe = legacy_exe
     if not exe.is_file():
         print(f'ERRO: {exe} não existe. Gere com: pyinstaller build.spec', file=sys.stderr)
         return EXIT_MISSING_EXE

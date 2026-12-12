@@ -8,6 +8,26 @@
 > com a proveniência da verificação corrente. O veredito permanece
 > **NOT_RELEASE_READY**: o instalador e o smoke nativo local passaram, mas ainda faltam fluxo live autorizado no cliente, matriz Windows completa, assinatura e evidência visual de UX.
 
+## Snapshot de homologação local — 2026-12-12
+
+Esta rodada substituiu o empacotamento one-file por **onedir** para manter Python.NET,
+WebView2 e seus DLLs em caminhos reais. Evidências reproduzidas no Windows 11 x64:
+
+```text
+pytest tests -q                         -> 1387 passed, 2 skipped
+ruff check --select E4,E7,E9,F ...      -> All checks passed
+CLI instalado doctor --json             -> exit 0; native_window_ready=True; pythonnet.loads=True
+Instalador NSIS                        -> exit 0; GUI/CLI/_internal presentes
+Janela instalada                       -> título AI Bridge; respondendo; UI carregada
+Desinstalação silenciosa               -> exit 0; pasta e chaves HKCU removidas
+Portátil extraído doctor --json         -> exit 0; native_window_ready=True
+SBOM                                    -> CycloneDX 1.5; 95 componentes
+```
+
+O instalador e o portátil foram construídos localmente; não houve publicação de release,
+tag ou merge na `main`. Assinatura, SmartScreen e homologação em máquina limpa externa
+continuam `BLOCKED_BY_EXTERNAL_DEPENDENCY`.
+
 Gerado em 2026-11-30 a partir de `feat/agent-orchestration`. **Nada foi publicado**:
 sem tag estável, sem GitHub Release, sem PyPI.
 

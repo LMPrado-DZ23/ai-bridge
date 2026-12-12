@@ -1,6 +1,6 @@
 ; AI Bridge — instalador Windows (NSIS 3 / Modern UI 2)
 ; Build: python scripts\build_installer.py  (lê a versão de ai_bridge/version.py)
-; Requer dist\AI-Bridge.exe gerado por `pyinstaller build.spec` e NSIS 3 instalado.
+; Requer dist\AI-Bridge\AI-Bridge.exe gerado por `pyinstaller build.spec` e NSIS 3 instalado.
 
 Unicode true
 !include "MUI2.nsh"
@@ -25,6 +25,7 @@ Name "${APP_NAME}"
 !ifndef ROOT
   !define ROOT "${__FILEDIR__}\.."
 !endif
+!define GUI_DIR "${ROOT}\dist\AI-Bridge"
 !ifdef OUTFILE
   OutFile "${OUTFILE}"
 !else
@@ -66,7 +67,8 @@ Section "AI Bridge (obrigatório)" SecCore
   ; Instalação por usuário: atalhos e registro em HKCU, não em all-users.
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "${ROOT}\dist\${APP_EXE}"
+  ; GUI onedir: todos os DLLs/runtime ficam visíveis ao lado do executável.
+  File /r "${GUI_DIR}\*"
   ; CLI opcional: só é embarcada se o binário de console foi construído.
   !if /FileExists "${ROOT}\dist\${CLI_EXE}"
     File "${ROOT}\dist\${CLI_EXE}"
@@ -129,7 +131,8 @@ Section "Uninstall"
   Delete "$INSTDIR\${CLI_EXE}"
   Delete "$INSTDIR\ai-bridge.ico"
   Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR"
+  ; O GUI onedir instala _internal/ com DLLs e módulos nativos.
+  RMDir /r "$INSTDIR"
 
   ; Configurações do usuário (~/.ai-bridge) são preservadas de propósito.
 SectionEnd

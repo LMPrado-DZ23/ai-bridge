@@ -10,19 +10,21 @@ console de verdade.
 Build: pyinstaller build_cli.spec
 """
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 
 block_cipher = None
 
 PYTHONNET_IMPORTS = collect_submodules('pythonnet')
 CLR_LOADER_IMPORTS = collect_submodules('clr_loader')
+PYTHONNET_DATAS, PYTHONNET_BINARIES, _ = collect_all('pythonnet')
+CLR_LOADER_DATAS, CLR_LOADER_BINARIES, _ = collect_all('clr_loader')
 
 a = Analysis(
     ['cli_entry.py'],
     pathex=[],
-    binaries=[],
-    datas=[],
+    binaries=PYTHONNET_BINARIES + CLR_LOADER_BINARIES,
+    datas=PYTHONNET_DATAS + CLR_LOADER_DATAS,
     hiddenimports=[
         'ai_bridge.cli',
         'ai_bridge.agent_registry',
@@ -73,8 +75,9 @@ pyz = PYZ(a.pure, cipher=block_cipher)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
+    [],
+    [],
+    [],
     a.datas,
     [],
     name='ai-bridge-cli',
@@ -85,9 +88,23 @@ exe = EXE(
     upx_exclude=[],
     runtime_tmpdir=None,
     console=True,
+    exclude_binaries=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+)
+
+# Manter o layout onedir evita que Python.NET tente inicializar a partir do
+# diretório temporário _MEI de um bundle one-file no Windows.
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=True,
+    name='ai-bridge-cli',
+    contents_directory='_cli_internal',
 )

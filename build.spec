@@ -4,7 +4,7 @@ PyInstaller spec for AI Bridge.
 Build: pyinstaller build.spec
 """
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 
 block_cipher = None
@@ -13,14 +13,16 @@ block_cipher = None
 # módulos de topo deixa o bundle sem o loader em builds congelados.
 PYTHONNET_IMPORTS = collect_submodules('pythonnet')
 CLR_LOADER_IMPORTS = collect_submodules('clr_loader')
+PYTHONNET_DATAS, PYTHONNET_BINARIES, _ = collect_all('pythonnet')
+CLR_LOADER_DATAS, CLR_LOADER_BINARIES, _ = collect_all('clr_loader')
 
 a = Analysis(
     ['entry.py'],
     pathex=[],
-    binaries=[],
+    binaries=PYTHONNET_BINARIES + CLR_LOADER_BINARIES,
     datas=[
         ('ai_bridge/ui', 'ai_bridge/ui'),
-    ],
+    ] + PYTHONNET_DATAS + CLR_LOADER_DATAS,
     hiddenimports=[
         # ciclo C: CLI, orquestração e contexto (importados sob demanda)
         'ai_bridge.context_exchange',
@@ -86,8 +88,8 @@ pyz = PYZ(a.pure, cipher=block_cipher)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
+    [],
+    [],
     a.datas,
     [],
     name='AI-Bridge',
@@ -99,9 +101,23 @@ exe = EXE(
     upx_exclude=[],
     runtime_tmpdir=None,
     console=False,
+    exclude_binaries=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+)
+
+# Python.NET/pywebview precisam dos DLLs e arquivos do runtime em caminhos
+# reais. Um bundle one-file extrai tudo para _MEI temporário e falha ao
+# inicializar Python.Runtime; o modo onedir mantém o layout suportado.
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=True,
+    name='AI-Bridge',
 )

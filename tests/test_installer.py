@@ -62,7 +62,7 @@ def test_autostart_is_opt_in_by_default():
 
 def test_referenced_assets_exist():
     text = NSI.read_text(encoding='utf-8')
-    assert '${ROOT}\\dist\\${APP_EXE}' in text
+    assert 'File /r "${GUI_DIR}\\*"' in text
     assert (ROOT / 'ai_bridge' / 'ui' / 'assets' / 'icons' / 'ai-bridge.ico').is_file()
 
 
