@@ -131,7 +131,6 @@ def test_windows_without_icacls_fails_closed(monkeypatch, tmp_path):
     arquivo.write_text('x', encoding='utf-8')
     monkeypatch.setattr(fs.sys, 'platform', 'win32')
     monkeypatch.setattr(fs.shutil, 'which', lambda nome: None)
-    monkeypatch.setattr(fs.os, 'chmod', lambda caminho, modo: chamadas.append(modo))
 
     resultado = fs.restrict_to_owner(arquivo)
     assert resultado['ok'] is False
