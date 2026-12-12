@@ -126,6 +126,27 @@ def test_responses_stream_translates_incremental_chat_chunks():
     assert 'response.completed' in events[-1]
 
 
+def test_responses_stream_protocol_failure_has_one_id_and_terminal_error():
+    class BrokenStream:
+        def __iter__(self):
+            yield 'data: ' + json.dumps({'choices': [{'delta': {'content': 'partial'},
+                                                        'finish_reason': None}]})
+            raise RuntimeError('upstream disconnected')
+
+    response_id = responses_api.new_response_id()
+    events = []
+    try:
+        events.extend(responses_api.stream_from_chat(BrokenStream(), 'Test/model', response_id))
+    except RuntimeError:
+        events.append(responses_api.stream_failure(
+            'Test/model', 'upstream stream interrupted', response_id))
+    assert sum('response.created' in event for event in events) == 1
+    assert 'response.incomplete' not in events[-1]
+    assert 'response.failed' in events[-1]
+    assert 'upstream stream interrupted' in responses_api.stream_failure(
+        'Test/model', 'upstream stream interrupted', response_id)
+
+
 def test_escaped_model_list_is_repaired_with_backup(tmp_path, monkeypatch):
     config_file = tmp_path / "config.json"
     config_file.write_text(json.dumps({

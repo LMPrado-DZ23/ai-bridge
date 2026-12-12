@@ -230,9 +230,23 @@ def _event(name: str, payload: dict) -> str:
     return f"event: {name}\ndata: {json.dumps(payload, separators=(',', ':'))}\n\n"
 
 
-def stream_from_chat(lines, requested_model: str):
+def new_response_id() -> str:
+    return "resp_" + uuid.uuid4().hex
+
+
+def stream_failure(requested_model: str, message: str, response_id: str) -> str:
+    """Emit the terminal failure for a Responses stream already opened."""
+    error = {"type": "server_error", "message": message}
+    response = {"id": response_id, "object": "response", "status": "failed",
+                "model": requested_model, "output": [], "output_text": "",
+                "error": error}
+    return _event("error", {"type": "error", "error": error}) + _event(
+        "response.failed", {"type": "response.failed", "response": response})
+
+
+def stream_from_chat(lines, requested_model: str, response_id: str | None = None):
     """Translate Chat Completions SSE incrementally to Responses SSE."""
-    response_id = "resp_" + uuid.uuid4().hex
+    response_id = response_id or new_response_id()
     yield _event("response.created", {
         "type": "response.created",
         "response": {"id": response_id, "object": "response",

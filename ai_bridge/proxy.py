@@ -847,6 +847,7 @@ def responses():
     url = auth.base_url.rstrip('/') + '/chat/completions'
     try:
         if data.get('stream'):
+            response_id = responses_api.new_response_id()
             stream_context = _http_stream(
                 'POST', url, json={**chat_request, 'stream': True},
                 headers=auth.headers, timeout=httpx.Timeout(30.0, read=300.0))
@@ -860,10 +861,12 @@ def responses():
 
             def generate_responses_stream():
                 try:
-                    yield from responses_api.stream_from_chat(upstream.iter_lines(), model)
+                    yield from responses_api.stream_from_chat(
+                        upstream.iter_lines(), model, response_id=response_id)
                 except Exception as exc:  # noqa: BLE001 - preserve terminal SSE on interruption
                     log.warning('Responses stream interrompido: %s', _redact_log(str(exc)))
-                    yield from responses_api.stream_from_chat([], model)
+                    yield responses_api.stream_failure(
+                        model, 'upstream stream interrupted', response_id)
                 finally:
                     stream_context.__exit__(None, None, None)
 
