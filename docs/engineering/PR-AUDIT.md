@@ -1,5 +1,27 @@
 # Auditoria adversarial do PR #2
 
+## Classificação corrente — 2026-12-12
+
+O comando `.\\.venv\\Scripts\\python.exe scripts\\pr_audit.py --json` foi repetido
+no HEAD da branch e terminou com exit 0. O campo `ok` do script é estruturalmente
+`true`; `secrets.ok=false` e `tests.ok=false` são sinais para revisão, não prova de
+segredo real ou de relaxamento de teste.
+
+Os achados correntes foram classificados assim:
+
+- padrões `sk-ant-*`, `sk-*`, `ghp_*`, `AKIA*` e PEM aparecem somente em fixtures e
+  asserts de redação/segurança; são marcadores sintéticos, não credenciais de uso;
+- os dois asserts removidos na série foram substituídos por asserções comportamentais
+  mais fortes, conforme a revisão histórica abaixo;
+- os skips novos são guardas explícitos de plataforma, disponibilidade de `git` ou
+  privilégio de symlink/junction, e os skips observados no Windows estão inventariados
+  em `SKIPPED_TESTS.md`;
+- `forbidden_files=[]`, `test_functions_removed=[]`, `merge_commits=[]`, árvore limpa e
+  nenhuma tag no HEAD foram confirmados na execução corrente.
+
+EVIDENCE: `scripts/pr_audit.py --json` → exit 0; revisão manual dos 16 padrões
+sintéticos e dos skips condicionais; nenhum segredo real ou arquivo de credencial.
+
 - **Data:** 2026-12-01
 - **HEAD auditado:** `ae0fbc1` (base `main`)
 - **Comando:** `.\\.venv\\Scripts\\python.exe scripts\\pr_audit.py` (ou `--json`)

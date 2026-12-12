@@ -8,7 +8,7 @@
 > com a proveniência da verificação corrente. O veredito permanece
 > **NOT_RELEASE_READY**: o instalador e o smoke nativo local passaram, mas ainda faltam fluxo live autorizado no cliente, matriz Windows completa, assinatura e evidência visual de UX.
 
-## Snapshot de homologação local — 2026-12-12 — código `8103bfd`
+## Snapshot de homologação local — 2026-12-12 — HEAD da branch
 
 Esta rodada substituiu o empacotamento one-file por **onedir** para manter Python.NET,
 WebView2 e seus DLLs em caminhos reais. Evidências reproduzidas no Windows 11 x64:

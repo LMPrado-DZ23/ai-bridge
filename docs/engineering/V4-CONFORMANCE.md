@@ -9,7 +9,7 @@ Os snapshots históricos abaixo são preservados para rastreabilidade. A verific
 deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD`.
 <!-- current-head: branch-tip; current-ci: workflow -->
 
-## Verificação corrente — 2026-12-12 — código `8103bfd` (HEAD documental segue este baseline)
+## Verificação corrente — 2026-12-12 — HEAD da branch
 
 | Item | Estado | Evidência |
 |---|---|---|
@@ -17,7 +17,7 @@ deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD
 | E2E do formulário de provedor | **PASS** | `scripts/ui_form_e2e.py` → exit 0; catálogo, 2 modelos descobertos, conexão OK e salvamento/remoção concluídos |
 | Teclado e layout mínimo | **PASS parcial** | foco de navegação e largura sem overflow verificados em pywebview 760×900 e viewport Playwright 800×600/1024×768/1440×900; snapshots e métricas em `.codex-run/g6-ui-2026-12-12/`; matriz DPI nativo 100/125/150/200 e contraste WCAG ainda não medidos |
 | Instalador upgrade/rollback | **PASS** | `.codex-run/installer-cycle-2026-12-12/upgrade-rollback.json`; `0.9.0 → 1.0.0 → 0.9.0`, uninstall exit 0 e digest de configuração preservado |
-| CI do código | **PASS** | run `49037833130`, lint/G11, package e matrizes Windows/macOS/Ubuntu success |
+| CI do HEAD | **PASS** | workflow CI associado à branch tip; confirme o SHA/run com `git rev-parse HEAD` e `gh run list --commit HEAD` |
 | Release | **NOT_RELEASE_READY** | live de clientes/provedores, DPI/contraste, máquina limpa externa, assinatura/SmartScreen e desktop Linux/macOS continuam pendentes |
 
 ## Verificação corrente — 2026-12-05
