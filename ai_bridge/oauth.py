@@ -25,6 +25,8 @@ import base64
 import json
 import logging
 import os
+import re
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -170,6 +172,13 @@ def _atomic_write(path: Path, data: dict):
     (0644 em sistemas POSIX comuns) o deixaria legível por outros usuários.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
+    from . import fs_security
+
+    if sys.platform == 'win32':
+        restricao_dir = fs_security.restrict_to_owner(path.parent)
+        if not restricao_dir.get('ok'):
+            raise RuntimeError('não foi possível restringir o diretório OAuth ao dono: '
+                               + str(restricao_dir.get('error') or 'motivo desconhecido'))
     tmp = path.with_name(path.name + '.ai-bridge.tmp')
     payload = json.dumps(data, indent=2)
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_BINARY', 0)
@@ -180,8 +189,6 @@ def _atomic_write(path: Path, data: dict):
         os.chmod(tmp, CREDENTIAL_MODE)   # POSIX: umask não pode ampliar
     except OSError:
         pass
-    from . import fs_security
-
     restricao = fs_security.restrict_to_owner(tmp)
     if not restricao.get('ok'):
         tmp.unlink(missing_ok=True)
@@ -702,7 +709,6 @@ class CopilotSource(OAuthSource):
             text = path.read_text('utf-8', errors='replace')
         except OSError:
             return None
-        import re
         match = re.search(r'oauth_token:\s*(\S+)', text)
         if not match:
             return None

@@ -77,6 +77,9 @@ def restrict_to_owner(caminho: str | Path) -> dict:
     alvo = Path(caminho)
     if not alvo.exists():
         return {'ok': False, 'schema': SCHEMA, 'error': f'{alvo} não existe'}
+    if sys.platform == 'win32' and not _use_icacls():
+        return {'ok': False, 'schema': SCHEMA, 'method': 'unavailable',
+                'error': 'icacls indisponível; não é possível garantir ACL exclusiva no Windows'}
     if _use_icacls():
         dono = _owner()
         if not dono:
@@ -99,6 +102,9 @@ def owner_only(caminho: str | Path) -> dict:
     alvo = Path(caminho)
     if not alvo.exists():
         return {'ok': False, 'schema': SCHEMA, 'error': 'arquivo ausente'}
+    if sys.platform == 'win32' and not _use_icacls():
+        return {'ok': False, 'schema': SCHEMA, 'method': 'unavailable',
+                'error': 'icacls indisponível; ACL não verificável no Windows'}
     if not _use_icacls():
         modo = alvo.stat().st_mode & 0o777
         return {'ok': modo & 0o077 == 0, 'schema': SCHEMA, 'method': 'mode',

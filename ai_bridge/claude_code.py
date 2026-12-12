@@ -57,9 +57,15 @@ def _load_state() -> dict:
 
 def _write_settings(data: dict):
     CLAUDE_DIR.mkdir(parents=True, exist_ok=True)
+    from . import fs_security
+
+    if os.name == 'nt':
+        restricao_dir = fs_security.restrict_to_owner(CLAUDE_DIR)
+        if not restricao_dir.get('ok'):
+            raise RuntimeError('não foi possível restringir o diretório Claude ao dono: '
+                               + str(restricao_dir.get('error') or 'motivo desconhecido'))
     tmp = CLAUDE_DIR / f".ai-bridge-{os.getpid()}.tmp"
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    from . import fs_security
 
     restricao = fs_security.restrict_to_owner(tmp)
     if not restricao.get('ok'):
@@ -71,9 +77,15 @@ def _write_settings(data: dict):
 
 def _write_state(state: dict):
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    from . import fs_security
+
+    if os.name == 'nt':
+        restricao_dir = fs_security.restrict_to_owner(STATE_FILE.parent)
+        if not restricao_dir.get('ok'):
+            raise RuntimeError('não foi possível restringir o diretório de backup ao dono: '
+                               + str(restricao_dir.get('error') or 'motivo desconhecido'))
     tmp = STATE_FILE.with_name(STATE_FILE.name + ".tmp")
     tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    from . import fs_security
 
     restricao = fs_security.restrict_to_owner(tmp)
     if not restricao.get('ok'):

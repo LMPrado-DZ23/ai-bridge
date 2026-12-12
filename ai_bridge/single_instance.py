@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -64,6 +65,13 @@ def write_state(*, port: int, token: str, mode: str = 'browser',
                 path: Path | None = None) -> Path:
     target = path or state_path()
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    from . import fs_security
+
+    if sys.platform == 'win32':
+        restricao_dir = fs_security.restrict_to_owner(target.parent)
+        if not restricao_dir.get('ok'):
+            raise RuntimeError('não foi possível restringir o diretório de estado ao dono: '
+                               + str(restricao_dir.get('error') or 'motivo desconhecido'))
     payload = json.dumps({
         'pid': os.getpid(),
         'port': int(port),
@@ -76,8 +84,6 @@ def write_state(*, port: int, token: str, mode: str = 'browser',
                          | getattr(os, 'O_BINARY', 0), 0o600)
     with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
         handle.write(payload)
-    from . import fs_security
-
     restricao = fs_security.restrict_to_owner(temp)
     if not restricao.get('ok'):
         temp.unlink(missing_ok=True)
