@@ -86,8 +86,8 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
-| **Esta branch** (`codex/professional-v2`) | branch de homologação; artefatos locais onedir/NSIS/portátil verificados, sem release/tag/merge na `main` |
-| **PyPI** | nada publicado (`dz23aibridge` responde 404) |
+| **Esta branch** (`codex/professional-v2`) | branch de homologação; artefatos locais onedir/NSIS/portátil verificados, sem release/tag/merge na `main`; substitui o snapshot de 2026-11-30 |
+| **PyPI** | não publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | gerado, instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
 
 ## Estado verificado
