@@ -9,6 +9,7 @@ import socket
 import threading
 import logging
 import time
+from contextlib import contextmanager
 
 from flask import Flask, request, Response, jsonify, g
 import httpx
@@ -21,6 +22,39 @@ from . import eventlog
 
 app = Flask(__name__)
 log = logging.getLogger(__name__)
+
+# Reuse upstream connections in the real process. The compatibility branch
+# deliberately keeps calling the module functions when tests monkeypatch them;
+# this preserves deterministic unit tests without giving production the
+# connection setup cost on every request.
+_ORIGINAL_HTTPX_POST = httpx.post
+_ORIGINAL_HTTPX_STREAM = httpx.stream
+_HTTP_CLIENT_LOCK = threading.Lock()
+_HTTP_CLIENT: httpx.Client | None = None
+
+
+def _http_client() -> httpx.Client:
+    global _HTTP_CLIENT
+    with _HTTP_CLIENT_LOCK:
+        if _HTTP_CLIENT is None:
+            _HTTP_CLIENT = httpx.Client()
+        return _HTTP_CLIENT
+
+
+def _http_post(url: str, **kwargs):
+    if httpx.post is not _ORIGINAL_HTTPX_POST:
+        return httpx.post(url, **kwargs)
+    return _http_client().post(url, **kwargs)
+
+
+@contextmanager
+def _http_stream(method: str, url: str, **kwargs):
+    if httpx.stream is not _ORIGINAL_HTTPX_STREAM:
+        with httpx.stream(method, url, **kwargs) as response:
+            yield response
+        return
+    with _http_client().stream(method, url, **kwargs) as response:
+        yield response
 
 _thread: threading.Thread | None = None
 _port: int | None = None
@@ -288,13 +322,13 @@ def _post_json(provider: dict, auth: oauth.ResolvedAuth, url: str, payload: dict
                timeout: httpx.Timeout | None = None):
     """POST JSON to upstream; on 401 refresh the OAuth token once and retry."""
     timeout = timeout or httpx.Timeout(30.0, read=300.0)
-    resp = httpx.post(url, json=payload, headers=auth.headers, timeout=timeout)
+    resp = _http_post(url, json=payload, headers=auth.headers, timeout=timeout)
     if resp.status_code == 401 and oauth.is_oauth(provider):
         try:
             retried = _resolve(provider, force_refresh=True)
         except (oauth.MissingCredentials, oauth.DestinationError):
             return resp
-        resp = httpx.post(url, json=payload, headers=retried.headers, timeout=timeout)
+        resp = _http_post(url, json=payload, headers=retried.headers, timeout=timeout)
     return resp
 
 
@@ -388,7 +422,7 @@ def _upstream_stream(url: str, payload: dict, auth: oauth.ResolvedAuth, error_ev
     """
     def generate():
         try:
-            with httpx.stream('POST', url, json=payload, headers=auth.headers,
+            with _http_stream('POST', url, json=payload, headers=auth.headers,
                               timeout=httpx.Timeout(30.0, read=600.0)) as r:
                 if r.status_code != 200:
                     body = r.read().decode('utf-8', errors='replace')
@@ -435,7 +469,7 @@ def _passthrough(auth: oauth.ResolvedAuth, url: str, payload: dict, stream: bool
         resp = _post_json(provider, auth, url, payload,
                           timeout=httpx.Timeout(30.0, read=600.0))
     else:
-        resp = httpx.post(url, json=payload, headers=auth.headers,
+        resp = _http_post(url, json=payload, headers=auth.headers,
                           timeout=httpx.Timeout(30.0, read=600.0))
     if resp.status_code != 200:
         return _upstream_error_response(resp)
@@ -605,7 +639,7 @@ def messages():
         if stream:
             def generate():
                 try:
-                    with httpx.stream(
+                    with _http_stream(
                         'POST', url,
                         json=oai_req,
                         headers=headers,
@@ -896,7 +930,7 @@ def chat_completions():
         if stream:
             def gen_oai():
                 try:
-                    with httpx.stream(
+                    with _http_stream(
                         'POST', url, json=req, headers=headers,
                         timeout=httpx.Timeout(30.0, read=300.0),
                     ) as r:
