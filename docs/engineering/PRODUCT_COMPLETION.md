@@ -90,9 +90,10 @@ bloqueio externo escrito), o produto **não** pode ser declarado concluído.
 
 - **Estado:** **implementado (parcial)** — causa raiz do pywebview diagnosticada e exposta
   no `doctor`; instalador NSIS e portátil construídos, instalados e reinstalados no
-  Windows atual com configuração preservada; CLI `doctor`, janela nativa e MCP local
-  responderam. Pendem: upgrade entre versões e rollback (`NOT_RUN`), máquina limpa
-  externa, assinatura/SmartScreen, Windows Defender observado e desktop Linux/macOS
+  Windows atual com configuração preservada; o ciclo `0.9.0 → 1.0.0 → 0.9.0` também
+  foi executado em destino descartável, com registro de versão e limpeza verificados;
+  CLI `doctor`, janela nativa e MCP local responderam. Pendem: máquina limpa externa,
+  assinatura/SmartScreen, Windows Defender observado e desktop Linux/macOS
   (`NOT_RUN`).
 - **Aceite:** instalador Windows construído e testado (instalar, atualizar preservando
   `~/.ai-bridge`, desinstalar, rollback), e app desktop aberto de verdade em Windows,

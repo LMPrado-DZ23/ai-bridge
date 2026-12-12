@@ -26,8 +26,9 @@ SBOM                                    -> CycloneDX 1.5; 95 componentes
 
 O instalador e o portátil foram construídos localmente; não houve publicação de release,
 tag ou merge na `main`. Assinatura, SmartScreen e homologação em máquina limpa externa
-continuam `BLOCKED_BY_EXTERNAL_DEPENDENCY`; upgrade entre versões e rollback permanecem
-`NOT_RUN`.
+continuam `BLOCKED_BY_EXTERNAL_DEPENDENCY`; upgrade e rollback do instalador foram
+verificados no ambiente descartável `.codex-run/installer-cycle-2026-12-12/upgrade-rollback.json`.
+Isso não substitui uma máquina limpa externa nem a validação de assinatura/SmartScreen.
 
 Gerado em 2026-11-30 a partir de `feat/agent-orchestration`. **Nada foi publicado**:
 sem tag estável, sem GitHub Release, sem PyPI.

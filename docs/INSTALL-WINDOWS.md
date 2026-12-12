@@ -26,8 +26,10 @@ O que ele faz (por usuário, sem UAC):
 
 O instalador foi gerado como `dist\AI-Bridge-Setup.exe`, instalado silenciosamente no caminho padrão e
 em um caminho de teste com espaços e acento; `AI-Bridge.exe`, `ai-bridge-cli.exe` e `Uninstall.exe`
-foram conferidos por hash, e o ciclo instalação/desinstalação/reinstalação passou. O autostart é
-opt-in e não é criado na instalação padrão.
+foram conferidos por hash, e o ciclo instalação/desinstalação/reinstalação passou. Um ciclo
+descartável adicional `0.9.0 → 1.0.0 → 0.9.0` verificou upgrade, rollback, limpeza e preservação
+do digest de `~/.ai-bridge`; a evidência está no run local. O autostart é opt-in e não é criado
+na instalação padrão.
 Esse smoke não substitui a homologação em máquinas limpas Windows 10 e Windows 11, assinatura ou SmartScreen.
 
 Para gerar localmente:
