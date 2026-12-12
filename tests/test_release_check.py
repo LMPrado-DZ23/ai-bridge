@@ -399,6 +399,24 @@ def test_ready_to_publish_is_derived_from_the_items(monkeypatch, raiz):
     assert payload['ok'] is True             # ok reflete FAIL, não NOT_RUN
 
 
+def test_release_check_includes_architecture_gate(monkeypatch, raiz):
+    monkeypatch.setattr(rc, 'git_state', lambda r: {
+        'branch': 'feat/architecture', 'head': 'abc1234', 'dirty': False,
+        'tags_at_head': []})
+    monkeypatch.setattr(rc, 'docs_cite_head', lambda r, h: {'ok': True, 'missing': []})
+    monkeypatch.setattr(rc, 'architecture_hygiene',
+                        lambda r: {'state': 'PASS', 'detail': '51 módulos, 111 arestas'})
+    payload = rc.build(raiz, ci_mode=True)
+    item = next(item for item in payload['items'] if item['id'] == 'architecture_hygiene')
+    assert item['state'] == 'PASS'
+    assert '51 módulos' in item['detail']
+
+
+def test_architecture_gate_is_not_run_for_an_incomplete_checkout(tmp_path):
+    resultado = rc.architecture_hygiene(tmp_path)
+    assert resultado['state'] == 'NOT_RUN'
+
+
 def test_ci_status_matches_short_head_against_branch_listing(monkeypatch, tmp_path):
     """`gh --commit` exige SHA completo em algumas versões: o filtro é nosso."""
     monkeypatch.setattr(rc.shutil, 'which', lambda nome: '/usr/bin/gh')

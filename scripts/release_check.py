@@ -7,6 +7,7 @@ quando ele não foi observado. Item que depende do proprietário nunca vira PASS
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -388,6 +389,30 @@ def publication_state(raiz: Path, head: str) -> dict:
             'reason': '; '.join(detalhe) or 'nenhum release e nenhuma tag latest'}
 
 
+def architecture_hygiene(raiz: Path) -> dict:
+    """Run the repository architecture gate without relying on import paths."""
+    script = raiz / 'scripts' / 'architecture_check.py'
+    if not script.is_file() or not (raiz / 'ai_bridge').is_dir():
+        return {'state': 'NOT_RUN', 'detail': 'architecture_check.py ou ai_bridge ausente'}
+    try:
+        spec = importlib.util.spec_from_file_location('ai_bridge_architecture_check', script)
+        if spec is None or spec.loader is None:
+            raise RuntimeError('não foi possível carregar architecture_check.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        resultado = module.check(raiz)
+    except (AttributeError, ImportError, OSError, RuntimeError, SyntaxError, TypeError) as exc:
+        return {'state': 'FAIL', 'detail': f'falha ao executar G11: {exc}'}
+    if resultado.get('ok'):
+        return {
+            'state': 'PASS',
+            'detail': (f"{resultado.get('module_count', 0)} módulos, "
+                       f"{resultado.get('edge_count', 0)} arestas, "
+                       'sem ciclos, lixo rastreado ou dependência runtime indevida'),
+        }
+    return {'state': 'FAIL', 'detail': json.dumps(resultado, ensure_ascii=False, sort_keys=True)}
+
+
 def build(raiz: Path | None = None, *, ci_mode: bool = False,
           with_tests: bool = False) -> dict:
     raiz = Path(raiz or Path.cwd())
@@ -446,6 +471,7 @@ def build(raiz: Path | None = None, *, ci_mode: bool = False,
         ]
     itens += [
         # Itens que o repositório não pode provar sozinho:
+        {'id': 'architecture_hygiene', **architecture_hygiene(raiz)},
         {'id': 'pytest_local',
          'state': ('PASS' if testes.get('ok') else ('FAIL' if testes else 'NOT_RUN')),
          'detail': (f"{testes.get('passed', 0)} passed, {testes.get('skipped', 0)} skipped, "
