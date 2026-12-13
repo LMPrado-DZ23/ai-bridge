@@ -61,6 +61,60 @@ def _store():
     return JobStore(jobs_db_path())
 
 
+def goal_path() -> Path:
+    from .goal_state import default_path
+    return default_path()
+
+
+def _goal_public(payload):
+    return {key: payload[key] for key in (
+        'schema', 'goal_id', 'objective', 'phase', 'status', 'checkpoint_seq',
+        'completed_stages', 'checkpoint', 'created_at', 'updated_at') if key in payload}
+
+
+def cmd_goal_status(args) -> int:
+    from .goal_state import GoalStore
+    try:
+        payload = GoalStore(goal_path()).load()
+    except ValueError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [str(exc)])
+        return EXIT_ERROR
+    if payload is None:
+        _emit({'ok': True, 'goal': None}, args.json, ['nenhum goal ativo'])
+        return EXIT_OK
+    public = _goal_public(payload)
+    _emit({'ok': True, 'goal': public}, args.json,
+          [f"{public['goal_id']}: {public['status']} · {public['phase']} · checkpoint {public['checkpoint_seq']}"])
+    return EXIT_OK
+
+
+def cmd_goal_start(args) -> int:
+    from .goal_state import GoalStore
+    try:
+        payload = GoalStore(goal_path()).start(args.objective, phase=args.phase,
+                                              authorized_files=args.file or [])
+    except ValueError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [str(exc)])
+        return EXIT_ERROR
+    _emit({'ok': True, 'goal': _goal_public(payload)}, args.json,
+          [f"goal iniciado: {payload['goal_id']}"])
+    return EXIT_OK
+
+
+def cmd_goal_checkpoint(args) -> int:
+    from .goal_state import GoalStore
+    try:
+        payload = GoalStore(goal_path()).checkpoint(
+            stage=args.stage, note=args.note or '',
+            completed_stages=args.completed or [], expected_seq=args.expected_seq)
+    except ValueError as exc:
+        _emit({'ok': False, 'error': str(exc)}, args.json, [str(exc)])
+        return EXIT_ERROR
+    _emit({'ok': True, 'goal': _goal_public(payload)}, args.json,
+          [f"checkpoint {payload['checkpoint_seq']}: {payload['phase']}"])
+    return EXIT_OK
+
+
 # ─── doctor ────────────────────────────────────────────────────────────────
 
 def _secrets_posture() -> dict:
@@ -238,7 +292,9 @@ def cmd_jobs_submit(args) -> int:
     resultado = runtime.submit(args.agent, args.mode, workspace, args.prompt,
                                approved=bool(args.approve),
                                timeout=args.timeout or None,
-                               max_output=args.max_output or None)
+                               max_output=args.max_output or None,
+                               goal_id=args.goal_id or '',
+                               goal_checkpoint_seq=args.goal_checkpoint_seq or 0)
     if resultado.get('blocked'):
         _emit(resultado, args.json, [f"bloqueado: {resultado.get('reason', '')}"])
         return EXIT_BLOCKED
@@ -267,7 +323,9 @@ def cmd_jobs_resume(args) -> int:
     resultado = runtime.submit(agente, args.mode, args.workspace or str(Path.cwd()),
                                args.prompt, approved=bool(args.approve),
                                timeout=args.timeout or None,
-                               max_output=args.max_output or None)
+                               max_output=args.max_output or None,
+                               goal_id=anterior.get('goal_id', ''),
+                               goal_checkpoint_seq=anterior.get('goal_checkpoint_seq', 0))
     payload = {'ok': resultado.get('ok') is True, 'previous_job': args.id,
                'agent': agente, 'kind': 'rerun',
                'note': ('nova execução com o contexto que você passou; '
@@ -606,6 +664,8 @@ def build_parser() -> argparse.ArgumentParser:
     jobs_submit.add_argument('--prompt', required=True)
     jobs_submit.add_argument('--timeout', type=int, default=0)
     jobs_submit.add_argument('--max-output', type=int, default=0, dest='max_output')
+    jobs_submit.add_argument('--goal-id', default='', help='goal ativo ao qual o job pertence')
+    jobs_submit.add_argument('--goal-checkpoint-seq', type=int, default=0)
     jobs_submit.add_argument('--approve', action='store_true',
                              help='aprovação humana explícita para este pedido')
     jobs_submit.add_argument('--json', action='store_true')
@@ -633,6 +693,25 @@ def build_parser() -> argparse.ArgumentParser:
         node.add_argument('id')
         node.add_argument('--json', action='store_true')
         node.set_defaults(func=func)
+
+    goal = sub.add_parser('goal', help='objetivo durável e checkpoints redigidos')
+    goal_sub = goal.add_subparsers(dest='goal_command', required=True)
+    goal_status = goal_sub.add_parser('status', help='mostra o goal ativo')
+    goal_status.add_argument('--json', action='store_true')
+    goal_status.set_defaults(func=cmd_goal_status)
+    goal_start = goal_sub.add_parser('start', help='inicia um goal sem persistir prompt/output')
+    goal_start.add_argument('--objective', required=True)
+    goal_start.add_argument('--phase', default='F1')
+    goal_start.add_argument('--file', action='append')
+    goal_start.add_argument('--json', action='store_true')
+    goal_start.set_defaults(func=cmd_goal_start)
+    goal_checkpoint = goal_sub.add_parser('checkpoint', help='grava checkpoint monotônico')
+    goal_checkpoint.add_argument('--stage', required=True)
+    goal_checkpoint.add_argument('--note', default='')
+    goal_checkpoint.add_argument('--completed', action='append')
+    goal_checkpoint.add_argument('--expected-seq', type=int, default=None)
+    goal_checkpoint.add_argument('--json', action='store_true')
+    goal_checkpoint.set_defaults(func=cmd_goal_checkpoint)
 
     handoff = sub.add_parser('handoff', help='contexto portátil entre agentes')
     handoff_sub = handoff.add_subparsers(dest='handoff_command', required=True)

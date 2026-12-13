@@ -16,7 +16,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DB_ENV = 'AI_BRIDGE_JOBS_DB'
 
 
@@ -55,6 +55,8 @@ class JobStore:
                 updated TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_epoch REAL NOT NULL DEFAULT 0,
                 idempotency_key TEXT,
+                goal_id TEXT DEFAULT '',
+                goal_checkpoint_seq INTEGER NOT NULL DEFAULT 0,
                 lease_until REAL NOT NULL DEFAULT 0,
                 failure_kind TEXT DEFAULT '',
                 failure_hint TEXT DEFAULT '')""")
@@ -82,6 +84,10 @@ class JobStore:
             db.execute("ALTER TABLE jobs ADD COLUMN failure_kind TEXT DEFAULT ''")
         if "failure_hint" not in columns:
             db.execute("ALTER TABLE jobs ADD COLUMN failure_hint TEXT DEFAULT ''")
+        if "goal_id" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN goal_id TEXT DEFAULT ''")
+        if "goal_checkpoint_seq" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN goal_checkpoint_seq INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
 
     def connect(self):
@@ -92,7 +98,7 @@ class JobStore:
         db.execute("PRAGMA foreign_keys=ON")
         return db
 
-    def create(self, agent, idempotency_key=None):
+    def create(self, agent, idempotency_key=None, *, goal_id='', goal_checkpoint_seq=0):
         """Cria um job `queued`. Com a mesma chave, devolve o job existente.
 
         Valida contra o registro de agentes (SPECS), não contra o runner
@@ -111,10 +117,11 @@ class JobStore:
         try:
             with closing(self.connect()) as db, db:
                 db.execute(
-                    "INSERT INTO jobs(id,agent,state,updated_epoch,idempotency_key) "
-                    "VALUES(?,?,'queued',?,?)",
+                    "INSERT INTO jobs(id,agent,state,updated_epoch,idempotency_key,"
+                       "goal_id,goal_checkpoint_seq) VALUES(?,?,'queued',?,?,?,?)",
                     (job, agent, time.time(),
-                     str(idempotency_key) if idempotency_key is not None else None))
+                     str(idempotency_key) if idempotency_key is not None else None,
+                     str(goal_id or '')[:80], max(0, int(goal_checkpoint_seq or 0))))
             return job
         except sqlite3.IntegrityError:
             # Corrida: duas submissões com a mesma chave passaram pelo SELECT vazio e a

@@ -74,9 +74,12 @@ class Supervisor:
         self._error = ''
 
     # ── API ────────────────────────────────────────────────────────────────
-    def submit(self, agent: str, payload, *, idempotency_key: str | None = None) -> str:
+    def submit(self, agent: str, payload, *, idempotency_key: str | None = None,
+               goal_id: str = '', goal_checkpoint_seq: int = 0) -> str:
         """Enfileira um job e guarda o payload só em memória."""
-        job = self.store.create(agent, idempotency_key=idempotency_key)
+        job = self.store.create(agent, idempotency_key=idempotency_key,
+                                goal_id=goal_id,
+                                goal_checkpoint_seq=goal_checkpoint_seq)
         with self._lock:
             self._pending[job] = payload
         return job

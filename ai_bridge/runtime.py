@@ -104,6 +104,7 @@ def _resolve(payload: dict):
 def submit(agent: str, mode: str, workspace: str, prompt: str, *,
            approved: bool = False, timeout: int | None = None,
            max_output: int | None = None,
+           goal_id: str = '', goal_checkpoint_seq: int = 0,
            policy: ExecutionPolicy | None = None, supervisor: Supervisor | None = None,
            store: JobStore | None = None) -> dict:
     """Submete um job **se** política e aprovação permitirem. Não executa aqui.
@@ -150,7 +151,14 @@ def submit(agent: str, mode: str, workspace: str, prompt: str, *,
     if supervisor is None:                      # pragma: no cover - defensivo
         return {'ok': False, 'blocked': True, 'reason': 'supervisor indisponível'}
 
-    job = supervisor.submit(agent, {'request': request, 'plan': run_plan})
+    payload = {'request': request, 'plan': run_plan}
+    if goal_id or goal_checkpoint_seq:
+        job = supervisor.submit(agent, payload, goal_id=goal_id,
+                                goal_checkpoint_seq=goal_checkpoint_seq)
+    else:
+        # Mantém compatibilidade com supervisores injetados por integrações e
+        # plugins antigos que implementam a assinatura mínima.
+        job = supervisor.submit(agent, payload)
     return {'ok': True, 'job_id': job, 'agent': agent, 'mode': mode,
             'argv': list(run_plan.argv), 'stdin_prompt': run_plan.stdin_prompt,
             'cwd': run_plan.cwd, 'executed': False,

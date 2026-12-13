@@ -51,6 +51,16 @@ def test_idempotency_key_reuses_the_same_job(store):
     assert len(store.list()) == 1
 
 
+def test_job_records_goal_checkpoint_link_without_prompt(store):
+    sup = Supervisor(store, ok_runner)
+    job = sup.submit('codex', {'prompt': 'não persistir'},
+                     goal_id='goal-1', goal_checkpoint_seq=3)
+    row = store.get(job)
+    assert row['goal_id'] == 'goal-1'
+    assert row['goal_checkpoint_seq'] == 3
+    assert 'prompt' not in row
+
+
 def test_two_workers_never_claim_the_same_job(store):
     store.create('codex')
     first = store.claim_next(lease_seconds=30)

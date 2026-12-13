@@ -69,9 +69,14 @@ Section "AI Bridge (obrigatório)" SecCore
   SetOutPath "$INSTDIR"
   ; GUI onedir: todos os DLLs/runtime ficam visíveis ao lado do executável.
   File /r "${GUI_DIR}\*"
-  ; CLI opcional: só é embarcada se o binário de console foi construído.
-  !if /FileExists "${ROOT}\dist\${CLI_EXE}"
+  ; CLI onedir: inclui o executável e o diretório interno; mantém compatibilidade
+  ; com o layout legado one-file para builds antigos.
+  !if /FileExists "${ROOT}\dist\ai-bridge-cli\ai-bridge-cli.exe"
+    File /r "${ROOT}\dist\ai-bridge-cli\*"
+  !else
+    !if /FileExists "${ROOT}\dist\${CLI_EXE}"
     File "${ROOT}\dist\${CLI_EXE}"
+    !endif
   !endif
   File "${ROOT}\ai_bridge\ui\assets\icons\ai-bridge.ico"
 

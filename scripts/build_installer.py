@@ -75,9 +75,12 @@ def build(dist: Path, out: Path | None = None, *, which=shutil.which, run=subpro
     if not exe.is_file():
         print(f'ERRO: {exe} não existe. Gere com: pyinstaller build.spec', file=sys.stderr)
         return EXIT_MISSING_EXE
-    cli = Path(dist) / 'ai-bridge-cli.exe'
-    if cli.is_file():
-        print(f'CLI: {cli.name} ({cli.stat().st_size / (1024 * 1024):.1f} MB) será embarcada')
+    cli_dir = Path(dist) / 'ai-bridge-cli'
+    cli = cli_dir / 'ai-bridge-cli.exe'
+    legacy_cli = Path(dist) / 'ai-bridge-cli.exe'
+    if cli.is_file() or legacy_cli.is_file():
+        cli_file = cli if cli.is_file() else legacy_cli
+        print(f'CLI: {cli_file} ({cli_file.stat().st_size / (1024 * 1024):.1f} MB) será embarcada')
     else:
         print('CLI: ausente (pyinstaller build_cli.spec) — instalador sai só com a GUI')
 
