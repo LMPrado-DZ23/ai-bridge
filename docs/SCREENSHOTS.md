@@ -20,6 +20,12 @@ paths were redacted before publication.
 |---|---|---|---:|---|---|
 | current-destinos-2026-12-12.png | Destinos | operator-provided capture, 2026-12-12 | 897x856 | 4f796ab3147b4aa18aaadaf89e251975d6e2a6deb3a729c94c241cdc15654228 | shows 11 providers, 139 models and Claude Code connected in that environment |
 
+## Current native executable capture
+
+| File | Screen | Date/source | Size | SHA-256 | Notes |
+|---|---|---|---:|---|---|
+| native-window-2026-12-13.png | Destinos in native window | `dist/AI-Bridge/AI-Bridge.exe`, isolated temporary profile, 2026-12-13 | 684x953 | d250ce4dee3b6fa8e06b2e003df290df56690f059cb5c950f036cb5182486a91 | proves the packaged native window renders; no credentials or live provider call |
+
 The images are historical references, not proof that credentials or live inference worked.
 The current HEAD was also visually opened in browser fallback on 2026-12-12 at 1280x900. The
 operator capture is kept separately because it reflects local configuration and must not be

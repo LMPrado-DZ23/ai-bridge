@@ -26,6 +26,11 @@ The current local smoke proves the native window lifecycle, but live client/prov
 inference is still not claimed. CI for `dc594bc` is green on the push and pull-request
 workflows; the PR is awaiting review and has not been merged.
 
+The current native executable capture is in
+[docs/images/native-window-2026-12-13.png](docs/images/native-window-2026-12-13.png).
+It was captured from `dist/AI-Bridge/AI-Bridge.exe` with an isolated empty profile and
+proves the packaged window renders; it is not evidence of live provider inference.
+
 ### Two binaries, one for each use
 
 | Binary | Console | Use |

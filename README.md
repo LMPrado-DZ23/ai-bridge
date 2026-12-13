@@ -21,6 +21,10 @@ de provedor ou agente.</sub>
 <img src="docs/images/01-home-destinos.png" alt="Captura histórica da tela Destinos, registrada no manifesto de screenshots" width="880" />
 </details>
 
+<details><summary>Janela nativa do candidato Windows</summary>
+<img src="docs/images/native-window-2026-12-13.png" alt="AI Bridge executado como janela nativa Windows em perfil temporário" width="684" />
+</details>
+
 ---
 
 ## O que é
