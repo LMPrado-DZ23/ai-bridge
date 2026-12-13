@@ -1,24 +1,28 @@
 # AI Bridge
 
-> A local proxy that connects Claude Code, Claude Desktop and Codex Desktop to
-> **any AI provider** — via API key, environment variable, or OAuth reusing the
-> session your CLI already stored.
+> A local proxy for Claude Code, Claude Desktop and Codex Desktop, with compatible providers,
+> model diagnostics, and fail-closed agent execution.
 
 [![CI](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml)
 [![Build](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml)
 
 🇧🇷 Portuguese documentation: [README.md](README.md)
 
-## Current state (snapshot 2026-11-30)
+## Current state — 2026-12-12, HEAD `b3a4d36`
 
 | What | State |
 |---|---|
 | **Published** in the `latest` release | build from **2026-11-06**, before cycle C: no Reviews/Workflows/MCP screens, no `handoff`/`review`/`consensus`/`workflow`/`workspaces`, no CLI binary |
-| **This branch** (`feat/agent-orchestration`) | cycles A, B and C complete; 999 tests; two binaries; **not published** |
+| **This branch** (`codex/professional-v2`) | branch candidate; **not published**, not merged to `main` |
 | PyPI | **nothing published** (`dz23aibridge` returns 404) |
-| NSIS installer | script ready, **not built** (`makensis` missing) |
+| NSIS installer | local smoke evidence exists; clean external machine, signing and SmartScreen remain unverified |
 
-If you download `AI-Bridge-Setup.exe` today you get the older build.
+If you download `AI-Bridge-Setup.exe` today you get the older public build, not this branch.
+
+The five screenshots in the Portuguese README are real UI captures from `c309397`, not proof
+of current provider credentials or live inference. Their hashes and provenance are in
+[docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). The current HEAD was visually checked in browser
+fallback on 2026-12-12; live client/provider execution was not claimed.
 
 ### Two binaries, one for each use
 
@@ -74,7 +78,7 @@ Other clients ───────────────(OpenAI Chat)──�
   and `mcp serve`, with JSON output and fixed exit codes (0/1/2/3/4).
 - **MCP server (optional)**: stdio, official SDK, eight `bridge_*` tools,
   read-only by default; install with `pip install "dz23aibridge[mcp]"`.
-- **620+ offline tests**, no network and no real credentials.
+- **Offline test suite**, with no network and no real credentials in the test contract.
 
 ## Provider fallback (opt-in)
 
@@ -134,6 +138,11 @@ Download the latest installer or portable binary from the
 [releases page](https://github.com/LMPrado-DZ23/ai-bridge/releases/latest).
 Requires WebView2 (present on Windows 10/11).
 
+The public `latest` binaries predate this branch. Live provider inference, full agent execution,
+clean external Windows installation, signing/SmartScreen, and native Linux/macOS windows are
+not claimed as homologated here. See the Portuguese compatibility and homologation documents
+for the measured limits; this branch is documentation-ready, not release-ready.
+
 ## Run from source (any OS with Python 3.10+)
 
 ```bash
@@ -192,6 +201,12 @@ Report vulnerabilities per [SECURITY.md](SECURITY.md).
 - [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) — frontend → bridge → service map.
 - [docs/engineering/COMPATIBILITY_MATRIX.md](docs/engineering/COMPATIBILITY_MATRIX.md) — capability matrix per adapter.
 - [docs/engineering/PROGRESS.md](docs/engineering/PROGRESS.md) — current checkpoint.
+- [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) — image provenance and hashes.
+- [docs/README-V4-AUDIT.md](docs/README-V4-AUDIT.md) — claim ledger and editorial audit.
+- [docs/METADATA-SUGGESTIONS.md](docs/METADATA-SUGGESTIONS.md) — metadata proposals not applied to GitHub.
+- [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) — image provenance and hashes.
+- [docs/README-V4-AUDIT.md](docs/README-V4-AUDIT.md) — claim ledger and editorial audit.
+- [docs/METADATA-SUGGESTIONS.md](docs/METADATA-SUGGESTIONS.md) — metadata proposals not applied to GitHub.
 
 ## Contributing
 

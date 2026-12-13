@@ -1,6 +1,6 @@
 # AI Bridge
 
-> Proxy local que conecta Claude Code, Claude Desktop e Codex Desktop a **qualquer provedor de IA** — por API key, variável de ambiente ou **OAuth reaproveitando o login da CLI**.
+> Proxy local para conectar Claude Code, Claude Desktop e Codex Desktop a provedores compatíveis por API key, variável de ambiente ou OAuth reaproveitado da CLI.
 
 [![CI](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/ci.yml)
 [![Build](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml)
@@ -9,13 +9,12 @@
   <img src="docs/images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card 'usar um login que já existe'" width="880" />
 </p>
 
-<sub>**Versão para revisão em PDF:** [docs/AI-Bridge-README-2026-12-01.pdf](docs/AI-Bridge-README-2026-12-01.pdf)
-(12 páginas, imagens embutidas; gerada de `README.md` por `scripts/readme_to_pdf.py`).</sub>
+<sub>**PDF histórico para revisão:** [docs/AI-Bridge-README-2026-12-01.pdf](docs/AI-Bridge-README-2026-12-01.pdf)
+(gerado em 2026-12-01; não representa o README corrente; use os arquivos Markdown desta branch).</sub>
 
-<sub>Telas capturadas em **2026-11-30**, commit `c309397`, da UI real servida pelo app
-(mesmo HTML/CSS/JS do executável, renderizado em Chromium). A janela nativa depende de
-WebView2/pythonnet e não abre neste ambiente; o app cai para o modo navegador — ver
-[docs/engineering/HOMOLOGATION.md](docs/engineering/HOMOLOGATION.md).</sub>
+<sub>As imagens são capturas reais da UI, registradas em `c309397`; a proveniência e os hashes
+estão em [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). A UI do HEAD `b3a4d36` foi revalidada
+visualmente em modo navegador em 2026-12-12. Isso não é homologação live de provedor ou agente.</sub>
 
 ---
 
@@ -78,14 +77,14 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-12, HEAD verificável por `git rev-parse HEAD`)
+## Estado desta versão (2026-12-12, HEAD `b3a4d36` verificável por `git rev-parse HEAD`)
 <!-- current-head: branch-tip; current-ci: workflow -->
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | O quê | Estado |
 |---|---|
-| **Release `latest`** | build de **2026-11-06**, anterior a este ciclo (sem as telas e comandos abaixo) |
+| **Release `latest`** | build de **2026-11-06**, anterior a este ciclo; não é o candidato desta branch |
 | **Esta branch** (`codex/professional-v2`) | branch de homologação; artefatos locais onedir/NSIS/portátil verificados, sem release/tag/merge na `main`; substitui o snapshot de 2026-11-30 |
 | **PyPI** | não publicado (`dz23aibridge` responde 404) |
 | **Instalador NSIS** | gerado, instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
@@ -94,13 +93,13 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | `1387 passed, 2 skipped` localmente; os skips são POSIX-only no Windows |
-| CI | pendente para o commit final; confirme com `gh run list --branch codex/professional-v2` após o push autorizado |
-| Commits nesta branch | branch dedicada sobre `feat/agent-orchestration`; HEAD atual verificável com `git rev-parse HEAD` |
+| Testes | `1408 passed, 2 skipped` no ciclo de homologação; os skips são guardas de plataforma |
+| CI | [run 49039254615](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49039254615), `success`, 8 jobs |
+| Commits nesta branch | branch dedicada de homologação; HEAD verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->
 | Agentes | **10 encontrados** de 19 no catálogo |
 | Modelos por sessão | **12** do Codex (`models_cache.json`), **25** do Claude (binário da CLI) |
-| Execução | política ativa até **2026-12-07** → **2 executáveis** (`codex`, `claude`) |
+| Execução | política fail-closed; a execução live não foi homologada neste ambiente |
 | Artefatos | `AI-Bridge.exe`, `ai-bridge-cli.exe`, portátil, wheel, sdist, SBOM, checksums |
 
 Agentes encontrados nesta máquina:
@@ -160,7 +159,7 @@ Agentes encontrados nesta máquina:
 
 ## Download
 
-Binários publicados pelo GitHub Actions na release `latest`:
+**Download público atual — build antigo (`latest`, 2026-11-06):**
 
 | Plataforma | Arquivo | Requisitos |
 |---|---|---|
@@ -170,7 +169,8 @@ Binários publicados pelo GitHub Actions na release `latest`:
 | **macOS (Apple Silicon)** | [AI-Bridge-macOS](https://github.com/LMPrado-DZ23/ai-bridge/releases/latest/download/AI-Bridge-macOS) | build em `macos-latest` (arm64), **não assinado** |
 
 > **Atenção ao que está publicado:** a release `latest` ainda aponta para um build anterior
-> a este ciclo. O que está descrito aqui é a branch `feat/agent-orchestration`, com
+> a este ciclo. A tabela acima é somente o download público; o que está descrito aqui é a branch
+> `codex/professional-v2`, com
 > artefatos gerados localmente em `release/` (hashes em
 > [docs/RELEASE_CANDIDATE.md](docs/RELEASE_CANDIDATE.md)). PyPI segue sem publicação.
 
@@ -240,7 +240,7 @@ python -m venv .venv
 Testes:
 
 ```bash
-    python -m pytest tests -q     # contagem esperada no run atual: 1378 passed, 2 skipped
+    python -m pytest tests -q     # a contagem varia com o ambiente; registre a saída real
 ```
 
 ## Fallback entre provedores (opt-in)
@@ -485,7 +485,7 @@ contagem real. Imprime
 | **Primeira chamada real ao provedor** | validei o *formato* do request (cabeçalhos e corpo conferidos por upstream local), mas nenhuma inferência real foi feita com sua sessão — isso consome cota do proprietário |
 | **Execução de agente até o fim** | o job enfileira, o supervisor roda, mas o processo falha com `permission` porque o ambiente desta sessão não pode escrever em `~/.codex` |
 | **Instalador NSIS** | `dist/AI-Bridge-Setup.exe` gerado com NSIS e smoke de instalação/desinstalação aprovado; assinatura e matriz Win10/Win11 pendentes |
-| **Publicação** | PyPI sem publicação; release `latest` aponta para build anterior |
+| **Publicação** | PyPI não publicado; release `latest` aponta para build anterior |
 | **Janela nativa** | smoke local aprovado (geometria, minimizar/restaurar, maximizar, resize e tray); screenshots, DPI e acessibilidade pendentes |
 
 ## Documentação
@@ -513,8 +513,8 @@ ai_bridge/
 ├── config.py         # provedores, keyring, env_key
 ├── eventlog.py       # log de requisições com falha visível
 └── ui/               # index.html, app.css, app.js
-tests/                # 1089 testes offline em 2026-11-30 (+2 skips de plataforma)
-docs/images/          # capturas de 2026-11-30
+tests/                # suíte offline; a saída real é registrada por execução
+docs/images/          # capturas reais versionadas; proveniência em SCREENSHOTS.md
 ```
 
 ## Licença
