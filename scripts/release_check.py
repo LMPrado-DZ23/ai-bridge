@@ -188,10 +188,16 @@ def run_tests(raiz: Path, timeout: int = 1800) -> dict:
     basetemp_root = raiz / '.codex-run' / 'release-check'
     basetemp_root.mkdir(parents=True, exist_ok=True)
     basetemp = Path(tempfile.mkdtemp(prefix='pytest-', dir=str(basetemp_root)))
+    # O diretório do candidato é uma entrada do verificador, não uma preferência
+    # da suíte. Não deixe o override contaminar os testes que usam release/ em
+    # tmp_path para validar o próprio release_check.
+    ambiente = dict(os.environ)
+    ambiente.pop('AI_BRIDGE_RELEASE_DIR', None)
     try:
         proc = subprocess.run([sys.executable, '-m', 'pytest', 'tests', '-q',
                                '--basetemp', str(basetemp)],
-                              cwd=str(raiz), capture_output=True, text=True,
+                              cwd=str(raiz), env=ambiente,
+                              capture_output=True, text=True,
                               timeout=timeout, encoding='utf-8', errors='replace')
     except (OSError, subprocess.SubprocessError) as exc:
         return {'ok': False, 'reason': f'{type(exc).__name__}: {exc}'}
