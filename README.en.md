@@ -8,7 +8,7 @@
 
 🇧🇷 Portuguese documentation: [README.md](README.md)
 
-## Current state — 2026-12-12, HEAD `715d25e`
+## Current state — 2026-12-12, HEAD `16fd9fa`
 
 | What | State |
 |---|---|
