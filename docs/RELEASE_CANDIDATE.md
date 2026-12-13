@@ -8,18 +8,25 @@
 > com a proveniência da verificação corrente. O veredito permanece
 > **NOT_RELEASE_READY**: o instalador e o smoke nativo local passaram, mas ainda faltam fluxo live autorizado no cliente, matriz Windows completa, assinatura e evidência visual de UX.
 
-## Verificação corrente — 2026-12-13 — HEAD `8851fc0`
+## Verificação corrente — encerramento do PR #3 — 2026-12-13 — HEAD `46119d8`
 
-O candidato local atual foi reconstruído sem publicação. A suíte final passou **1414
-passed/2 skipped**. O `release_check.py`, apontado por `AI_BRIDGE_RELEASE_DIR` para
-`.codex-run/goal-v4-2026-12-13/release-final`, marcou 12 itens como PASS: árvore limpa,
-hashes, SBOM com 192 componentes, wheel, smoke do portátil, arquitetura, janela nativa
-local e NSIS. O portátil tem SHA-256
-`43D24BDFC23F6E80C7DF279ED776272523FB0F34798E80AA2626C623C5C796AC` e o instalador
-tem SHA-256 `064A19F62AC4D429323B8CE5B62AB2F6A615723A23F94AB638A0FA50423AC3DA`.
+O candidato corrente foi reconstruído no diretório padrão `release/`, sem publicação.
+O `release_check.py` marcou `PASS=13` e `FAIL=0`; com `--with-tests`, a suíte registrou
+**1414 passed, 2 skipped, 0 failed**. O CI do HEAD está verde nos runs de push
+`49157717063` e pull request `49157721953`.
 
-O CI do SHA `8851fc0`, live Claude/API, DPI real, assinatura, SmartScreen e máquina limpa
-externa continuam sem evidência; o documento permanece **NOT_RELEASE_READY**.
+| Artefato | Estado | Evidência |
+|---|---|---|
+| `release/AI-Bridge-Setup.exe` | **PASS** | NSIS; instalação silenciosa, GUI/CLI, `--help` e desinstalação verificados |
+| `release/ai-bridge-1.0.0-portable-win64.zip` | **PASS** | portable smoke no binário extraído |
+| `release/packages/*` | **PASS** | wheel e sdist construídos e validados |
+| `release/sbom.cdx.json` | **PASS** | CycloneDX 1.5, 192 componentes |
+| `release/SHA256SUMS.txt` | **PASS** | hashes conferidos pelo release check |
+
+O veredito operacional é **ENGINEERING_COMPLETE**. Live Claude/API, DPI real,
+assinatura, SmartScreen, máquina limpa externa e publicação continuam
+`BLOCKED_BY_EXTERNAL_DEPENDENCY` ou `NOT_RUN`; portanto este documento não declara
+`WINDOWS_BETA_READY` nem `RELEASE_READY`.
 
 ## Snapshot de homologação local — 2026-12-12 — HEAD da branch
 

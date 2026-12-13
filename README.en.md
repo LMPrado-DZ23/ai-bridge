@@ -8,12 +8,12 @@
 
 🇧🇷 Portuguese documentation: [README.md](README.md)
 
-## Current state — 2026-12-13, HEAD `dc594bc`
+## Current state — 2026-12-13, HEAD `46119d8`
 
 | What | State |
 |---|---|
 | **Published** in the `latest` release | build from **2026-11-06**, before cycle C: no Reviews/Workflows/MCP screens, no `handoff`/`review`/`consensus`/`workflow`/`workspaces`, no CLI binary |
-| **This branch** (`codex/bridge-goal-continuity-v4`) | pushed homologation branch at `dc594bc`; PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3) is open, not merged to `main` |
+| **This branch** (`codex/bridge-goal-continuity-v4`) | pushed homologation branch at `46119d8`; PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3) is open, not merged to `main` |
 | PyPI | **nothing published** (`dz23aibridge` returns 404) |
 | NSIS installer | current candidate built and installed/uninstalled locally; clean external machine, signing and SmartScreen remain unverified |
 
@@ -23,7 +23,7 @@ The cover screenshot in the Portuguese README is a current operator-provided cap
 2026-12-12; it shows that environment's 11 providers and 139 models, not a fixed project-wide
 catalog. The historical screenshots and hashes are listed in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 The current local smoke proves the native window lifecycle, but live client/provider
-inference is still not claimed. CI for `dc594bc` is green on the push and pull-request
+inference is still not claimed. CI for `46119d8` is green on the push and pull-request
 workflows; the PR is awaiting review and has not been merged.
 
 The current native executable capture is in

@@ -1,4 +1,23 @@
-# Auditoria adversarial do PR #2
+# Auditoria adversarial do PR #3
+
+## Encerramento corrente — 2026-12-13 — HEAD `46119d8`
+
+Esta seção é a revisão corrente do PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3).
+Os blocos abaixo são históricos e preservados para rastreabilidade; não substituem a
+revisão deste HEAD.
+
+| Área | Resultado | Evidência corrente |
+|---|---|---|
+| Diff completo main → branch | **PASS sem P0/P1 identificado** | `git diff --stat main...HEAD` e inspeção dirigida de autenticação, SSE, execução, instalador e migrações |
+| Segredos | **PASS** | ocorrências detectadas são fixtures sintéticas em testes (`PROBE-TOKEN`, `sk-nao-deve-aparecer`); nenhuma credencial real no diff |
+| Execução de agentes | **PASS mecânico / BLOCKED externo** | política fail-closed, argv/stdin e subprocessos cobertos; execução live depende de home/sessão autorizada |
+| SSE e protocolos | **PASS** | contratos e testes de streaming em `tests/test_proxy_streaming_contract.py`, `tests/test_codex_responses.py` e `tests/test_proxy.py` |
+| Instalador/migração | **PASS local** | NSIS, instalação, CLI, desinstalação e preservação de configuração verificados no candidato |
+| CI | **PASS** | runs `49157717063` e `49157721953` no HEAD `46119d8`, ambos success |
+| Decisão | **ENGINEERING_COMPLETE** | homologação live, máquina externa e publicação continuam pendentes |
+
+Não foi encontrado defeito P0/P1 reproduzível que justifique alteração de código neste
+encerramento. Não iniciar novo ciclo sem defeito reproduzível.
 
 ## Classificação corrente — 2026-12-12
 

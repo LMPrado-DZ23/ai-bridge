@@ -9,22 +9,29 @@ Os snapshots históricos abaixo são preservados para rastreabilidade. A verific
 deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD`.
 <!-- current-head: branch-tip; current-ci: workflow -->
 
-## Verificação corrente — 2026-12-13 — HEAD `8851fc0`
+## Verificação corrente — encerramento do PR #3 — 2026-12-13 — HEAD `46119d8`
 
-Esta seção supersede os snapshots abaixo para o estado atual do checkout. O commit está
-na branch local `codex/bridge-goal-continuity-v4`, três commits à frente do remoto, sem
-push conforme o Goal vigente.
+Esta seção supersede os snapshots abaixo. O HEAD está na branch
+`codex/bridge-goal-continuity-v4`, no PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3),
+sem merge na `main`.
 
 | Item | Estado | Evidência |
 |---|---|---|
-| Suite final | **PASS** | `pytest tests -q` → **1414 passed, 2 skipped** |
+| Suite final | **PASS** | `scripts/release_check.py --with-tests` → **1414 passed, 2 skipped, 0 failed** |
 | Smoke nativo | **PASS local** | `desktop_smoke.py` sem perfil explícito → exit 0; lifecycle, geometria e tray |
 | E2E de provedor | **PASS local** | `ui_form_e2e.py` → catálogo, 2 modelos, conexão local e persistência |
 | E2E de Agentes | **PASS local** | `agents_screen_e2e.py` → foco de teclado, 30 cartões e sem overflow |
-| Candidato Windows | **PASS local** | `release_check.py` com `AI_BRIDGE_RELEASE_DIR` → hashes, SBOM (192), portátil, wheel e NSIS |
-| CI do SHA atual | **NOT_RUN** | run verde `49145660266` refere-se ao SHA remoto anterior; o novo SHA não foi publicado |
+| Candidato Windows | **PASS local** | `release_check.py` → hashes, SBOM (192), portátil, wheel e NSIS; instalação/desinstalação silenciosa da RC passou |
+| CI do SHA atual | **PASS** | push `49157717063` e pull request `49157721953`, ambos `success` |
 | Live Claude/API e continuidade completa | **BLOCKED_BY_EXTERNAL** | sessão/autorização e consumo controlado dependem do ambiente do operador |
 | DPI 100/125/150/200, SmartScreen, assinatura e máquina limpa | **NOT_RUN/BLOCKED_BY_EXTERNAL** | exigem host/certificado externos |
+
+### Decisão de aceite do PR #3
+
+**ENGINEERING_COMPLETE.** O núcleo de engenharia, documentação, pacote Windows e CI
+estão encerrados. `WINDOWS_BETA_READY` e `RELEASE_READY` não são declarados: falta
+fluxo live autorizado e validação externa do Windows. Não há FAIL de engenharia aberto;
+os itens restantes são dependências externas ou autorização de publicação.
 
 ## Verificação corrente — 2026-12-12 — HEAD da branch
 
