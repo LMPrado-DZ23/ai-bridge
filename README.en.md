@@ -8,23 +8,23 @@
 
 🇧🇷 Portuguese documentation: [README.md](README.md)
 
-## Current state — 2026-12-13, HEAD `8851fc0`
+## Current state — 2026-12-13, HEAD `dc594bc`
 
 | What | State |
 |---|---|
 | **Published** in the `latest` release | build from **2026-11-06**, before cycle C: no Reviews/Workflows/MCP screens, no `handoff`/`review`/`consensus`/`workflow`/`workspaces`, no CLI binary |
-| **This branch** (`codex/bridge-goal-continuity-v4`) | local homologation branch; 3 commits ahead of origin, **not pushed**, not published, not merged to `main` |
+| **This branch** (`codex/bridge-goal-continuity-v4`) | pushed homologation branch at `dc594bc`; PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3) is open, not merged to `main` |
 | PyPI | **nothing published** (`dz23aibridge` returns 404) |
-| NSIS installer | current local candidate built and installed/uninstalled in a sandbox; clean external machine, signing and SmartScreen remain unverified |
+| NSIS installer | current candidate built and installed/uninstalled locally; clean external machine, signing and SmartScreen remain unverified |
 
-If you download `AI-Bridge-Setup.exe` today you get the older public build, not this branch.
+The public `latest` release remains the older build; this branch's installer is attached to the local candidate report and is not a published release.
 
 The cover screenshot in the Portuguese README is a current operator-provided capture from
 2026-12-12; it shows that environment's 11 providers and 139 models, not a fixed project-wide
 catalog. The historical screenshots and hashes are listed in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 The current local smoke proves the native window lifecycle, but live client/provider
-inference is still not claimed. The remote CI run is green for the previous remote SHA;
-CI for `8851fc0` has not run because this Goal forbids pushing.
+inference is still not claimed. CI for `dc594bc` is green on the push and pull-request
+workflows; the PR is awaiting review and has not been merged.
 
 ### Two binaries, one for each use
 
@@ -203,9 +203,6 @@ Report vulnerabilities per [SECURITY.md](SECURITY.md).
 - [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) — frontend → bridge → service map.
 - [docs/engineering/COMPATIBILITY_MATRIX.md](docs/engineering/COMPATIBILITY_MATRIX.md) — capability matrix per adapter.
 - [docs/engineering/PROGRESS.md](docs/engineering/PROGRESS.md) — current checkpoint.
-- [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) — image provenance and hashes.
-- [docs/README-V4-AUDIT.md](docs/README-V4-AUDIT.md) — claim ledger and editorial audit.
-- [docs/METADATA-SUGGESTIONS.md](docs/METADATA-SUGGESTIONS.md) — metadata proposals not applied to GitHub.
 - [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) — image provenance and hashes.
 - [docs/README-V4-AUDIT.md](docs/README-V4-AUDIT.md) — claim ledger and editorial audit.
 - [docs/METADATA-SUGGESTIONS.md](docs/METADATA-SUGGESTIONS.md) — metadata proposals not applied to GitHub.
