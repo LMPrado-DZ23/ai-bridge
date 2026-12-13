@@ -21,6 +21,10 @@ sys.path.insert(0, str(ROOT))
 
 import webview  # noqa: E402
 
+from scripts.isolated_smoke import prepare  # noqa: E402
+
+prepare()
+
 from ai_bridge import config, proxy  # noqa: E402
 from ai_bridge.bridge import Bridge  # noqa: E402
 
