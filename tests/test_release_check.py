@@ -29,6 +29,19 @@ def test_artifacts_match_checksums(raiz):
     assert resumo['files'][alvo.name]['ok'] is True
 
 
+def test_release_dir_can_audit_immutable_candidate(monkeypatch, raiz, tmp_path):
+    candidate = tmp_path / 'candidate'
+    candidate.mkdir()
+    monkeypatch.setenv('AI_BRIDGE_RELEASE_DIR', str(candidate))
+    alvo = candidate / 'x.zip'
+    alvo.write_bytes(b'candidate')
+    (candidate / 'SHA256SUMS.txt').write_text(
+        f'{_sha_bytes(b"candidate")}  x.zip\n', encoding='utf-8')
+
+    assert rc.release_dir(raiz) == candidate
+    assert rc.artifacts(raiz)['ok'] is True
+
+
 def test_native_window_uses_newest_run_evidence(raiz):
     old = raiz / '.codex-run' / '2026-12-05' / 'desktop-smoke-final.json'
     new = raiz / '.codex-run' / '2026-12-12' / 'desktop-smoke-installed.json'

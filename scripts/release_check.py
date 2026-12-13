@@ -50,6 +50,17 @@ def _sha256(caminho: Path) -> str:
     return digest.hexdigest()
 
 
+def release_dir(raiz: Path) -> Path:
+    """Resolve o diretório do candidato sem obrigar a copiar artefatos.
+
+    O padrão histórico continua sendo ``release/``.  O override permite auditar
+    candidatos imutáveis em ``.codex-run/<run>/release-final`` sem misturá-los
+    com a árvore de fontes.
+    """
+    override = os.environ.get('AI_BRIDGE_RELEASE_DIR', '').strip()
+    return Path(override).expanduser() if override else raiz / 'release'
+
+
 def find_makensis() -> str:
     """Resolve o executável mesmo quando o instalador foi instalado fora do PATH."""
     encontrado = shutil.which('makensis')
@@ -64,7 +75,7 @@ def find_makensis() -> str:
 def native_window_smoke(raiz: Path) -> dict:
     # Runs are immutable and each source change makes older evidence stale. Prefer
     # the newest run artifact instead of hard-coding the historical 2026-12-05 run.
-    candidatos = sorted((raiz / '.codex-run').glob('*/desktop-smoke*.json'),
+    candidatos = sorted((raiz / '.codex-run').rglob('desktop-smoke*.json'),
                         key=lambda caminho: caminho.stat().st_mtime,
                         reverse=True)
     evidencia = candidatos[0] if candidatos else None
@@ -89,7 +100,7 @@ def git_state(raiz: Path) -> dict:
 
 
 def artifacts(raiz: Path) -> dict:
-    pasta = raiz / 'release'
+    pasta = release_dir(raiz)
     resumo = {'ok': False, 'files': {}, 'sums_file': '', 'missing': []}
     soma = pasta / 'SHA256SUMS.txt'
     if not soma.is_file():
@@ -134,7 +145,7 @@ def wheel_contents(raiz: Path) -> dict:
     """
     import zipfile
 
-    pasta = raiz / 'release' / 'packages'
+    pasta = release_dir(raiz) / 'packages'
     wheels = sorted(pasta.glob('*.whl')) if pasta.is_dir() else []
     if not wheels:
         return {'ok': False, 'reason': 'nenhum wheel em release/packages'}
@@ -210,7 +221,7 @@ def portable_smoke(raiz: Path, runner=None) -> dict:
     if sys.platform != 'win32':
         return {'ok': True, 'state': 'NOT_RUN',
                 'reason': 'pacote portátil é Windows; não executável neste sistema'}
-    zips = sorted((raiz / 'release').glob('*portable*.zip'))
+    zips = sorted(release_dir(raiz).glob('*portable*.zip'))
     if not zips:
         return {'ok': False, 'state': 'FAIL', 'reason': 'zip portátil ausente'}
     rodar = runner or _run_cli
@@ -267,7 +278,7 @@ def portable_smoke(raiz: Path, runner=None) -> dict:
 
 
 def sbom(raiz: Path) -> dict:
-    caminho = raiz / 'release' / 'sbom.cdx.json'
+    caminho = release_dir(raiz) / 'sbom.cdx.json'
     try:
         dados = json.loads(caminho.read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
