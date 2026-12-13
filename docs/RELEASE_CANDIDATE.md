@@ -8,12 +8,13 @@
 > com a proveniência da verificação corrente. O veredito permanece
 > **NOT_RELEASE_READY**: o instalador e o smoke nativo local passaram, mas ainda faltam fluxo live autorizado no cliente, matriz Windows completa, assinatura e evidência visual de UX.
 
-## Verificação corrente — encerramento do PR #3 — 2026-12-13 — HEAD `46119d8`
+## Verificação corrente — encerramento do PR #3 — 2026-12-13 — HEAD da branch (`current-head: branch-tip`)
 
 O candidato corrente foi reconstruído no diretório padrão `release/`, sem publicação.
 O `release_check.py` marcou `PASS=13` e `FAIL=0`; com `--with-tests`, a suíte registrou
-**1414 passed, 2 skipped, 0 failed**. O CI do HEAD está verde nos runs de push
-`49157717063` e pull request `49157721953`.
+**1414 passed, 2 skipped, 0 failed**. O CI do HEAD deve ser confirmado pelos runs de
+push e pull request cujo `headSha` seja exatamente o resultado de `git rev-parse HEAD`;
+runs de outros commits não contam.
 
 | Artefato | Estado | Evidência |
 |---|---|---|

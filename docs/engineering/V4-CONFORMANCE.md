@@ -9,7 +9,7 @@ Os snapshots históricos abaixo são preservados para rastreabilidade. A verific
 deste branch é a seção abaixo; o HEAD é verificável por `git rev-parse HEAD`.
 <!-- current-head: branch-tip; current-ci: workflow -->
 
-## Verificação corrente — encerramento do PR #3 — 2026-12-13 — HEAD `46119d8`
+## Verificação corrente — encerramento do PR #3 — 2026-12-13 — HEAD da branch (`current-head: branch-tip`)
 
 Esta seção supersede os snapshots abaixo. O HEAD está na branch
 `codex/bridge-goal-continuity-v4`, no PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3),
@@ -22,7 +22,7 @@ sem merge na `main`.
 | E2E de provedor | **PASS local** | `ui_form_e2e.py` → catálogo, 2 modelos, conexão local e persistência |
 | E2E de Agentes | **PASS local** | `agents_screen_e2e.py` → foco de teclado, 30 cartões e sem overflow |
 | Candidato Windows | **PASS local** | `release_check.py` → hashes, SBOM (192), portátil, wheel e NSIS; instalação/desinstalação silenciosa da RC passou |
-| CI do SHA atual | **PASS** | push `49157717063` e pull request `49157721953`, ambos `success` |
+| CI do SHA atual | **PASS quando associado ao HEAD** | `gh run list --branch codex/bridge-goal-continuity-v4`; filtrar `headSha` e exigir `success` |
 | Live Claude/API e continuidade completa | **BLOCKED_BY_EXTERNAL** | sessão/autorização e consumo controlado dependem do ambiente do operador |
 | DPI 100/125/150/200, SmartScreen, assinatura e máquina limpa | **NOT_RUN/BLOCKED_BY_EXTERNAL** | exigem host/certificado externos |
 

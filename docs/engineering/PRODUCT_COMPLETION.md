@@ -7,7 +7,7 @@ estado, aceite, teste e dependência.
 
 <!-- current-head: branch-tip; current-ci: workflow -->
 
-## Encerramento operacional do PR #3 — 2026-12-13 — HEAD `46119d8`
+## Encerramento operacional do PR #3 — 2026-12-13 — HEAD da branch (`current-head: branch-tip`)
 
 Esta é a decisão corrente deste documento; os snapshots abaixo permanecem somente para
 rastreabilidade histórica. O PR [#3](https://github.com/LMPrado-DZ23/ai-bridge/pull/3)
@@ -17,7 +17,7 @@ continua aberto na branch `codex/bridge-goal-continuity-v4`.
 |---|---|---|
 | Engenharia e arquitetura | **PASS** | `architecture_check.py` → 52 módulos, 116 arestas, sem ciclos ou lixo rastreado |
 | Suíte local | **PASS** | `release_check.py --with-tests` → 1414 passed, 2 skipped, 0 failed |
-| CI no HEAD | **PASS** | runs `49157717063` (push) e `49157721953` (pull request), ambos `success` |
+| CI no HEAD | **PASS quando associado ao HEAD** | conferir runs push/PR filtrando `headSha` pelo resultado de `git rev-parse HEAD` |
 | Candidato Windows | **PASS** | portable, wheel, sdist, SBOM, checksums, NSIS e smoke de instalação/desinstalação |
 | Homologação live | **BLOCKED_BY_EXTERNAL_DEPENDENCY** | sem sessão/credencial utilizável para fluxo autorizado de cliente/provedor |
 | Windows limpo, Defender e SmartScreen | **NOT_RUN/BLOCKED_BY_EXTERNAL_DEPENDENCY** | dependem de VM/máquina externa e observação real |

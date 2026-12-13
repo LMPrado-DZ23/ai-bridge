@@ -86,7 +86,7 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-13, HEAD `46119d8` verificável por `git rev-parse HEAD`)
+## Estado desta versão (2026-12-13, HEAD da branch verificável por `git rev-parse HEAD`)
 <!-- current-head: branch-tip; current-ci: workflow -->
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
@@ -102,8 +102,8 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | **1414 passed, 2 skipped, 0 failed** no SHA `46119d8`; os dois skips dependem de capacidades condicionais do host |
-| CI | [push 49157717063](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49157717063) e [PR 49157721953](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49157721953), ambos `success` no HEAD |
+| Testes | **1414 passed, 2 skipped, 0 failed** no último HEAD verificado; os dois skips dependem de capacidades condicionais do host |
+| CI | conferir runs do HEAD corrente por `headSha` com `gh run list --branch codex/bridge-goal-continuity-v4`; somente `success` do SHA corrente conta |
 | Commits nesta branch | branch dedicada de homologação; HEAD verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->
 | Agentes | descoberta por máquina; não é uma lista fixa |
