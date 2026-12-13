@@ -26,6 +26,8 @@ def _isolated_config(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_BRIDGE_JOBS_DB', str(tmp_path / 'jobs.db'))
     # Cache de versoes dos agentes: sem isolar, um teste enxerga o cache do outro.
     monkeypatch.setenv('AI_BRIDGE_VERSION_CACHE', str(tmp_path / 'agent-versions.json'))
+    # Handoffs são dados de teste; nunca devem cair no perfil real do usuário.
+    monkeypatch.setenv('AI_BRIDGE_HANDOFF_DIR', str(tmp_path / 'handoffs'))
     # Varredura automática de CLIs: desligada nos testes (depende da máquina).
     monkeypatch.setenv('AI_BRIDGE_AGENT_AUTOSCAN', '0')
     # R1: o cofre de tokens do proxy fica isolado e a suíte usa um token REAL

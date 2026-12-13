@@ -1,5 +1,6 @@
 """config export/import: caminho de recuperacao quando o config se perde."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -112,6 +113,24 @@ def test_config_env_selects_an_alternative_profile(tmp_path, monkeypatch):
     assert config.CONFIG_FILE.exists() is False or True   # o padrao nao e tocado
     assert [p['name'] for p in config.get_providers()] == ['x']
     assert config.load()['providers'][0]['name'] == 'x'
+
+
+def test_config_import_backup_respects_env_override(tmp_path, monkeypatch, capsys):
+    """Importação isolada nunca cria backup no perfil real do usuário."""
+    target = tmp_path / 'perfil' / 'config.json'
+    source = tmp_path / 'import.json'
+    target.parent.mkdir()
+    target.write_text(json.dumps({'providers': [], 'port': 38771}), encoding='utf-8')
+    source.write_text(json.dumps({'providers': [{
+        'name': 'Smoke API', 'base_url': 'https://example.invalid/v1',
+        'models': [{'id': 'smoke-model', 'label': 'Smoke Model'}]
+    }]}), encoding='utf-8')
+    monkeypatch.setenv('AI_BRIDGE_CONFIG', str(target))
+
+    assert cli.main(['config', 'import', str(source), '--json']) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert Path(payload['backup']).parent == target.parent
+    assert json.loads(target.read_text(encoding='utf-8'))['providers'][0]['name'] == 'Smoke API'
 
 
 # ── providers check: diagnóstico sem chamar a API ──────────────────────────

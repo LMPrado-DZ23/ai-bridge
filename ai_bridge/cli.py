@@ -1025,11 +1025,12 @@ def cmd_config_import(args) -> int:
         return EXIT_ERROR
 
     current = config.load()
+    config_file = config._config_file()
     backup = ''
-    if config.CONFIG_FILE.is_file():
-        backup = str(config.CONFIG_FILE.with_name(
+    if config_file.is_file():
+        backup = str(config_file.with_name(
             f"config.backup-{int(time.time())}.json"))
-        shutil.copy2(config.CONFIG_FILE, backup)
+        shutil.copy2(config_file, backup)
 
     existing = {item.get('name') for item in (current.get('providers') or [])}
     kept, added, replaced, skipped = list(current.get('providers') or []), [], [], []
