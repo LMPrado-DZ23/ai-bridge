@@ -8,7 +8,7 @@
 
 🇧🇷 Portuguese documentation: [README.md](README.md)
 
-## Current state — 2026-12-12, HEAD `b3a4d36`
+## Current state — 2026-12-12, HEAD `715d25e`
 
 | What | State |
 |---|---|
@@ -19,10 +19,10 @@
 
 If you download `AI-Bridge-Setup.exe` today you get the older public build, not this branch.
 
-The five screenshots in the Portuguese README are real UI captures from `c309397`, not proof
-of current provider credentials or live inference. Their hashes and provenance are in
-[docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). The current HEAD was visually checked in browser
-fallback on 2026-12-12; live client/provider execution was not claimed.
+The cover screenshot in the Portuguese README is a current operator-provided capture from
+2026-12-12; it shows that environment's 11 providers and 139 models, not a fixed project-wide
+catalog. The historical screenshots and hashes are listed in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
+Live client/provider execution is not claimed.
 
 ### Two binaries, one for each use
 

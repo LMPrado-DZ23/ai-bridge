@@ -2,7 +2,7 @@
 
 Date: 2026-12-12
 Branch: codex/professional-v2
-HEAD: b3a4d3602d3f188fe870de876000d371257d801b
+HEAD: 715d25e535d1b744808f45346b621b62db2cbe5e
 
 ## Claim status
 
@@ -16,7 +16,7 @@ HEAD: b3a4d3602d3f188fe870de876000d371257d801b
 | First real inference succeeds for every API | NAO_HOMOLOGADO | live credentials/cost policy not used |
 | Native desktop window is homologated on every OS | PARCIAL | Windows smoke only; Linux/macOS NOT_RUN |
 | Public downloads match this HEAD | INEXATO if stated | public latest is older; README separates it |
-| Screenshots are from the current HEAD | ANTIGO | versioned PNGs are from c309397; manifest says so |
+| Historical gallery is from the current HEAD | PARCIAL | five gallery PNGs are from c309397; the cover is an operator capture from 2026-12-12 |
 
 ## Editorial checks
 

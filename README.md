@@ -6,15 +6,20 @@
 [![Build](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml/badge.svg)](https://github.com/LMPrado-DZ23/ai-bridge/actions/workflows/build.yml)
 
 <p align="center">
-  <img src="docs/images/01-home-destinos.png" alt="AI Bridge — tela inicial com destinos e o card 'usar um login que já existe'" width="880" />
+  <img src="docs/images/current-destinos-2026-12-12.png" alt="AI Bridge no ambiente do operador: 11 provedores, 139 modelos e Claude Code conectado" width="880" />
 </p>
 
 <sub>**PDF histórico para revisão:** [docs/AI-Bridge-README-2026-12-01.pdf](docs/AI-Bridge-README-2026-12-01.pdf)
 (gerado em 2026-12-01; não representa o README corrente; use os arquivos Markdown desta branch).</sub>
 
-<sub>As imagens são capturas reais da UI, registradas em `c309397`; a proveniência e os hashes
-estão em [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). A UI do HEAD `b3a4d36` foi revalidada
-visualmente em modo navegador em 2026-12-12. Isso não é homologação live de provedor ou agente.</sub>
+<sub>A imagem de capa é a captura atual fornecida pelo operador em 2026-12-12; as demais
+capturas históricas estão registradas em [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). Os números
+11/139 descrevem aquele ambiente, não um catálogo fixo do projeto. Isso não é homologação live
+de provedor ou agente.</sub>
+
+<details><summary>Captura histórica de referência</summary>
+<img src="docs/images/01-home-destinos.png" alt="Captura histórica da tela Destinos, registrada no manifesto de screenshots" width="880" />
+</details>
 
 ---
 
@@ -40,10 +45,10 @@ gravou. Destino não instalado não vira card — fica numa linha de contexto.
 ### Agentes — descoberta automática
 
 <p align="center">
-  <img src="docs/images/02-agentes.png" alt="Tela Agentes: 10 encontrados de 19 verificados" width="880" />
+  <img src="docs/images/02-agentes.png" alt="Tela Agentes com descoberta de CLIs e estados separados de instalação, autenticação e execução" width="880" />
 </p>
 
-**10 encontrados** nesta máquina, de 19 verificados. A varredura olha PATH, npm global,
+O total de agentes varia por máquina e por PATH. A varredura olha PATH, npm global,
 pnpm, `Programs`, `WindowsApps`, `~/.local/bin`, cargo, bun, deno **e** `~/.<app>/bin`
 (é onde o Kimi Code se instala). Nomes que são auxiliares de outro programa
 (`codex-command-runner`, `vibe-app-server`) ou runtime de modelo (`ollama`, `lmstudio`)
@@ -77,7 +82,7 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-12, HEAD `b3a4d36` verificável por `git rev-parse HEAD`)
+## Estado desta versão (2026-12-12, HEAD `715d25e` verificável por `git rev-parse HEAD`)
 <!-- current-head: branch-tip; current-ci: workflow -->
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
@@ -93,12 +98,12 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 
 | Item | Valor medido |
 |---|---|
-| Testes | `1408 passed, 2 skipped` no ciclo de homologação; os skips são guardas de plataforma |
-| CI | [run 49039254615](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49039254615), `success`, 8 jobs |
+| Testes | suíte offline coberta pelo CI; a contagem local varia com plataforma e permissões |
+| CI | [run 49043307190](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49043307190), `success`, 8 jobs |
 | Commits nesta branch | branch dedicada de homologação; HEAD verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->
-| Agentes | **10 encontrados** de 19 no catálogo |
-| Modelos por sessão | **12** do Codex (`models_cache.json`), **25** do Claude (binário da CLI) |
+| Agentes | descoberta por máquina; não é uma lista fixa |
+| Modelos por sessão | descoberta por provedor/CLI; a captura do operador mostra 139 no estado local |
 | Execução | política fail-closed; a execução live não foi homologada neste ambiente |
 | Artefatos | `AI-Bridge.exe`, `ai-bridge-cli.exe`, portátil, wheel, sdist, SBOM, checksums |
 
