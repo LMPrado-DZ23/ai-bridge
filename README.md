@@ -82,7 +82,7 @@ diz o que ela libera; sem política, diz o que falta.
 Contadores, latência e eventos recentes **sem prompts, tokens ou credenciais**. Sem
 requisição, latência e top provedor ficam em `—` com aviso — não em `0 ms`.
 
-## Estado desta versão (2026-12-12, HEAD `16fd9fa` verificável por `git rev-parse HEAD`)
+## Estado desta versão (2026-12-13, HEAD `8851fc0` verificável por `git rev-parse HEAD`)
 <!-- current-head: branch-tip; current-ci: workflow -->
 
 Publicado e verificado são coisas diferentes, e vale não confundi-las:
@@ -90,20 +90,20 @@ Publicado e verificado são coisas diferentes, e vale não confundi-las:
 | O quê | Estado |
 |---|---|
 | **Release `latest`** | build de **2026-11-06**, anterior a este ciclo; não é o candidato desta branch |
-| **Esta branch** (`codex/professional-v2`) | branch de homologação; artefatos locais onedir/NSIS/portátil verificados, sem release/tag/merge na `main`; substitui o snapshot de 2026-11-30 |
+| **Esta branch** (`codex/bridge-goal-continuity-v4`) | branch local de homologação; artefatos onedir/NSIS/portátil verificados, 3 commits à frente do remoto, sem push/release/tag/merge na `main`; substitui o snapshot de 2026-11-30 |
 | **PyPI** | não publicado (`dz23aibridge` responde 404) |
-| **Instalador NSIS** | gerado, instalado/desinstalado em smoke local; assinatura e matriz Win10/Win11 pendentes |
+| **Instalador NSIS** | candidato local gerado, instalado/desinstalado em sandbox; assinatura, SmartScreen e matriz Win10/Win11 pendentes |
 
 ## Estado verificado
 
 | Item | Valor medido |
 |---|---|
-| Testes | suíte offline coberta pelo CI; a contagem local varia com plataforma e permissões |
-| CI | [run 49043307190](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49043307190), `success`, 8 jobs |
+| Testes | **1414 passed, 2 skipped** no SHA `8851fc0`; os dois skips dependem de capacidades condicionais do host |
+| CI | [run 49145660266](https://github.com/LMPrado-DZ23/ai-bridge/actions/runs/49145660266), `success` no commit remoto anterior; CI do `8851fc0` ainda não executado porque não houve push |
 | Commits nesta branch | branch dedicada de homologação; HEAD verificável com `git rev-parse HEAD` |
 <!-- current-head: branch-tip; current-ci: workflow -->
 | Agentes | descoberta por máquina; não é uma lista fixa |
-| Modelos por sessão | descoberta por provedor/CLI; a captura do operador mostra 139 no estado local |
+| Modelos por sessão | descoberta por provedor/CLI; os números da captura do operador (139) são daquele ambiente, não um catálogo fixo |
 | Execução | política fail-closed; a execução live não foi homologada neste ambiente |
 | Artefatos | `AI-Bridge.exe`, `ai-bridge-cli.exe`, portátil, wheel, sdist, SBOM, checksums |
 
@@ -438,10 +438,11 @@ comprovados; "retomar" a sessão interna do agente não é.
 ai-bridge homologate run --out relatorio.json
 ```
 
-Mede tudo o que não custa (versão, sha256 do binário, `--help`, viabilidade do plano) e
-tenta a submissão **sem aprovação** só para registrar o motivo do bloqueio. Última medição
-neste host: `testados=11 · homologados=0 · bloqueados=6 · sem_adaptador=5`. Nenhum agente é
-declarado homologado sem tarefa real executada.
+Mede tudo o que não custa (versão, SHA-256 do binário, `--help`, viabilidade do plano) e
+registra separadamente instalação, plano, autorização e execução. Na medição offline deste
+run: **17 CLIs instaladas sondadas, 8 bloqueadas pela política, 9 sem adaptador e 12 não
+instaladas**; nenhum job live foi criado nesse lote. Nenhum agente é declarado homologado
+sem tarefa real executada.
 
 ## Requisitos da janela nativa (R6)
 
@@ -457,8 +458,8 @@ winget install Microsoft.DotNet.DesktopRuntime.8
 winget install Microsoft.EdgeWebView2Runtime
 ```
 
-Causa raiz medida e detalhada em `docs/engineering/TROUBLESHOOTING.md`. Abrir no navegador
-**não** homologa a janela nativa.
+Causa raiz medida e detalhada em `docs/engineering/TROUBLESHOOTING.md`. O smoke nativo
+local atual passou lifecycle, geometria e tray; isso não substitui a matriz DPI externa.
 
 ## Checklist de release (R7)
 
@@ -488,10 +489,10 @@ contagem real. Imprime
 | Limite | Situação |
 |---|---|
 | **Primeira chamada real ao provedor** | validei o *formato* do request (cabeçalhos e corpo conferidos por upstream local), mas nenhuma inferência real foi feita com sua sessão — isso consome cota do proprietário |
-| **Execução de agente até o fim** | o job enfileira, o supervisor roda, mas o processo falha com `permission` porque o ambiente desta sessão não pode escrever em `~/.codex` |
+| **Execução de agente até o fim** | Codex concluiu uma tarefa controlada em workspace descartável; Claude foi bloqueado com `unauthorized` por sessão ausente/expirada. Continuidade Claude→Codex completa ainda não foi homologada |
 | **Instalador NSIS** | `dist/AI-Bridge-Setup.exe` gerado com NSIS e smoke de instalação/desinstalação aprovado; assinatura e matriz Win10/Win11 pendentes |
 | **Publicação** | PyPI não publicado; release `latest` aponta para build anterior |
-| **Janela nativa** | smoke local aprovado (geometria, minimizar/restaurar, maximizar, resize e tray); screenshots, DPI e acessibilidade pendentes |
+| **Janela nativa** | smoke local aprovado (geometria, minimizar/restaurar, maximizar, resize e tray); DPI 100/125/150/200, SmartScreen, assinatura e máquina limpa externa pendentes |
 
 ## Documentação
 

@@ -8,6 +8,19 @@
 > com a proveniência da verificação corrente. O veredito permanece
 > **NOT_RELEASE_READY**: o instalador e o smoke nativo local passaram, mas ainda faltam fluxo live autorizado no cliente, matriz Windows completa, assinatura e evidência visual de UX.
 
+## Verificação corrente — 2026-12-13 — HEAD `8851fc0`
+
+O candidato local atual foi reconstruído sem publicação. A suíte final passou **1414
+passed/2 skipped**. O `release_check.py`, apontado por `AI_BRIDGE_RELEASE_DIR` para
+`.codex-run/goal-v4-2026-12-13/release-final`, marcou 12 itens como PASS: árvore limpa,
+hashes, SBOM com 192 componentes, wheel, smoke do portátil, arquitetura, janela nativa
+local e NSIS. O portátil tem SHA-256
+`43D24BDFC23F6E80C7DF279ED776272523FB0F34798E80AA2626C623C5C796AC` e o instalador
+tem SHA-256 `064A19F62AC4D429323B8CE5B62AB2F6A615723A23F94AB638A0FA50423AC3DA`.
+
+O CI do SHA `8851fc0`, live Claude/API, DPI real, assinatura, SmartScreen e máquina limpa
+externa continuam sem evidência; o documento permanece **NOT_RELEASE_READY**.
+
 ## Snapshot de homologação local — 2026-12-12 — HEAD da branch
 
 Esta rodada substituiu o empacotamento one-file por **onedir** para manter Python.NET,
