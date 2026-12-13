@@ -84,6 +84,56 @@ def test_test_provider_returns_model_count(monkeypatch):
     assert result["models_count"] == 2
 
 
+def test_test_provider_persists_models_for_saved_provider(monkeypatch):
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {
+        "data": [{"id": "fresh-model", "name": "Fresh Model"},
+                 {"id": "fresh-model"}],
+    }
+    provider = {
+        'name': 'DeepSeek', 'base_url': 'https://api.example.com/v1',
+        'auth': {'kind': 'api_key'}, 'protocol': 'chat',
+        'env_key': 'DEEPSEEK_API_KEY', 'models': [{'id': 'retired-model'}],
+    }
+    captured = {}
+    monkeypatch.setattr("ai_bridge.bridge.httpx.get", lambda *args, **kwargs: response)
+    monkeypatch.setattr("ai_bridge.bridge.cfg.get_provider", lambda name: provider)
+    monkeypatch.setattr("ai_bridge.bridge.cfg.add_provider",
+                        lambda *args, **kwargs: captured.update(args=args, kwargs=kwargs))
+    monkeypatch.setattr(Bridge, '_sync_connected_targets', lambda self: None)
+
+    result = Bridge().test_provider('', 'test-key', 'DeepSeek')
+
+    assert result['ok'] is True
+    assert result['models_saved'] == 1
+    assert captured['args'][0] == 'DeepSeek'
+    assert captured['args'][3] == [{'id': 'fresh-model', 'name': 'Fresh Model'}]
+    assert captured['kwargs']['env_key'] == 'DEEPSEEK_API_KEY'
+
+
+def test_test_provider_uses_saved_url_when_ui_sends_provider_name(monkeypatch):
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {"data": [{"id": "fresh-model"}]}
+    provider = {
+        'name': 'DeepSeek', 'base_url': 'https://api.example.com/v1',
+        'auth': {'kind': 'api_key'}, 'models': [{'id': 'old-model'}],
+    }
+    calls = {}
+    monkeypatch.setattr("ai_bridge.bridge.httpx.get",
+                        lambda url, **kwargs: (calls.update(url=url) or response))
+    monkeypatch.setattr("ai_bridge.bridge.cfg.get_provider", lambda name: provider)
+    monkeypatch.setattr("ai_bridge.bridge.cfg.get_api_key", lambda name: 'stored-key')
+    monkeypatch.setattr("ai_bridge.bridge.cfg.add_provider", lambda *args, **kwargs: None)
+    monkeypatch.setattr(Bridge, '_sync_connected_targets', lambda self: None)
+
+    result = Bridge().test_provider('', '', 'DeepSeek')
+
+    assert result['ok'] is True
+    assert calls['url'] == 'https://api.example.com/v1/models'
+
+
 def test_test_provider_requires_api_key():
     result = Bridge().test_provider("https://example.com/v1", "")
 
@@ -234,3 +284,24 @@ def test_clicking_original_mode_again_restarts_stale_claude_window(monkeypatch):
 
     assert result["ok"] is True
     assert calls == [("claude_desktop", True)]
+
+
+def test_reconcile_proxy_clients_updates_stale_managed_port(monkeypatch):
+    from ai_bridge import bridge as bridge_module
+
+    app = bridge_module.Bridge()
+    updates = []
+    monkeypatch.setattr(bridge_module.proxy, "get_port", lambda: 58563)
+    monkeypatch.setattr(bridge_module.claude_code, "state", lambda: Mock(connected=False))
+    monkeypatch.setattr(bridge_module.claude_desktop, "state", lambda: Mock(mode="bridge"))
+    monkeypatch.setattr(bridge_module.codex_mod, "state", lambda: Mock(connected=False))
+    monkeypatch.setattr(bridge_module.launchers, "is_running", lambda target: False)
+    monkeypatch.setattr(bridge_module, "_target_state", lambda target: {
+        "port": 38771 if target == "claude_desktop" else None,
+    })
+    monkeypatch.setattr(bridge_module.claude_desktop, "connect", lambda port: updates.append(port))
+
+    result = app.reconcile_proxy_clients()
+
+    assert result == {"ok": True, "port": 58563, "updated": ["claude_desktop"], "errors": []}
+    assert updates == [58563]

@@ -1,8 +1,10 @@
 import json
 import logging
 import os
+import tempfile
 import time
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -21,6 +23,19 @@ except ImportError as e:
 
 log = logging.getLogger(__name__)
 
+CONFIG_ENV = 'AI_BRIDGE_CONFIG'
+
+
+def _config_file() -> Path:
+    """Arquivo de configuração: `AI_BRIDGE_CONFIG` permite perfil alternativo.
+
+    Serve para testar o app com uma configuração descartável (e para quem quer
+    perfis separados) sem tocar no `~/.ai-bridge/config.json` real.
+    """
+    override = os.environ.get(CONFIG_ENV)
+    return Path(override).expanduser() if override else CONFIG_FILE
+
+
 CONFIG_DIR = Path.home() / '.ai-bridge'
 CONFIG_FILE = CONFIG_DIR / 'config.json'
 DEFAULT_PORT = 38771
@@ -31,6 +46,30 @@ def _default() -> dict:
     return {'providers': [], 'port': DEFAULT_PORT}
 
 
+ROUTING_DEFAULTS = {
+    # Fallback é opt-in: por padrão só o provedor escolhido é tentado.
+    'allow_fallback': False,
+    'max_attempts': 1,
+}
+MAX_ROUTING_ATTEMPTS = 5
+
+
+def get_routing_policy() -> dict:
+    """Política de roteamento efetiva, com padrões garantidos e teto."""
+    data = load()
+    stored = data.get('routing') if isinstance(data.get('routing'), dict) else {}
+    policy = dict(ROUTING_DEFAULTS)
+    policy['allow_fallback'] = stored.get('allow_fallback') is True
+    try:
+        attempts = int(stored.get('max_attempts', 1))
+    except (TypeError, ValueError):
+        attempts = 1
+    policy['max_attempts'] = max(1, min(attempts, MAX_ROUTING_ATTEMPTS))
+    if not policy['allow_fallback']:
+        policy['max_attempts'] = 1
+    return policy
+
+
 SETTINGS_DEFAULTS = {
     'close_to_tray': False,
     'start_with_windows': False,
@@ -39,16 +78,17 @@ SETTINGS_DEFAULTS = {
 
 
 def load() -> dict:
-    if not CONFIG_FILE.exists():
+    path = _config_file()
+    if not path.exists():
         return _default()
     try:
-        data = json.loads(CONFIG_FILE.read_text('utf-8'))
+        data = json.loads(path.read_text('utf-8'))
     except Exception:
         # Configuração corrompida: preserva o arquivo para diagnóstico em vez de
         # apagá-lo silenciosamente, e segue com os padrões.
         try:
-            backup = CONFIG_FILE.with_name(f'config.corrupt-{int(time.time())}.json')
-            CONFIG_FILE.replace(backup)
+            backup = path.with_name(f'config.corrupt-{int(time.time())}.json')
+            path.replace(backup)
             log.error('config: JSON inválido; arquivo preservado em %s', backup.name)
         except OSError:
             log.error('config: JSON inválido e não foi possível preservar o arquivo')
@@ -79,22 +119,48 @@ def update_settings(**changes) -> dict:
     return settings
 
 
+CREDENTIAL_MODE = 0o600
+
+
 def save(data: dict):
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CONFIG_DIR / f'.tmp-{os.getpid()}'
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), 'utf-8')
-    tmp.replace(CONFIG_FILE)
+    """Grava a configuração de forma atômica e restrita.
+
+    O arquivo pode carregar `client_secret` de provider OAuth: nascer com o
+    umask do processo o deixaria legível por outros usuários. O temporário vem
+    de `mkstemp` (nome único, 0600), em vez de `.tmp-<pid>` previsível.
+    """
+    target = _config_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2, ensure_ascii=False)
+    descriptor, tmp_name = tempfile.mkstemp(prefix='.tmp-', dir=str(target.parent))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(payload)
+        try:
+            os.chmod(tmp, CREDENTIAL_MODE)
+        except OSError:
+            pass
+        tmp.replace(target)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 # ─── Keyring helpers ────────────────────────────────────────────────────────
 
 def _set_key(name: str, api_key: str):
     if not _KEYRING_AVAILABLE:
-        return
+        return False
     try:
         keyring.set_password(_KEYRING_SERVICE, name, api_key)
+        return True
     except Exception as e:
         log.warning('keyring: could not save key for %r: %s', name, e)
+        return False
 
 
 def _get_key(name: str) -> str:
@@ -121,9 +187,11 @@ def _migrate_legacy_keys(data: dict) -> bool:
     migrated = False
     for p in data.get('providers', []):
         if 'api_key' in p:
-            key = p.pop('api_key')
-            if key:
-                _set_key(p['name'], key)
+            key = p.get('api_key')
+            if key and _set_key(p['name'], key) is False:
+                log.error('keyring indisponível; chave legada preservada para evitar perda')
+                continue
+            p.pop('api_key', None)
             migrated = True
     return migrated
 
@@ -155,6 +223,46 @@ def _migrate_escaped_model_lines(data: dict) -> bool:
     return changed
 
 
+def _normalize_models(models) -> list:
+    """Return one clean model entry per upstream ID for UI and routing.
+
+    Older imports were able to persist duplicate model rows even though new
+    saves are deduplicated.  Normalize at the read boundary as well, so a
+    legacy config cannot produce duplicate cards or picker options.
+    """
+    normalized = []
+    seen = set()
+    for model in models or []:
+        if isinstance(model, str):
+            model = {'id': model, 'label': model}
+        if not isinstance(model, dict):
+            continue
+        model_id = str(model.get('id', '')).strip()
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        normalized.append({
+            'id': model_id,
+            'label': str(model.get('label') or model_id).strip() or model_id,
+        })
+    return normalized
+
+
+def _normalize_last_test(value) -> Optional[dict]:
+    """Expose only the bounded diagnostic shape accepted by the UI."""
+    if not isinstance(value, dict):
+        return None
+    record = {'ok': value.get('ok') is True}
+    for key, limit in (('tested_at', 40), ('verification', 40), ('message', 220)):
+        item = value.get(key)
+        if item is not None:
+            record[key] = str(item)[:limit]
+    count = value.get('models_count')
+    if isinstance(count, int) and count >= 0:
+        record['models_count'] = count
+    return record
+
+
 # ─── Public API ─────────────────────────────────────────────────────────────
 
 def get_providers() -> list:
@@ -168,12 +276,19 @@ def get_providers() -> list:
         providers = data.get('providers', [])
 
     if _migrate_escaped_model_lines(data):
-        if CONFIG_FILE.is_file():
-            backup = CONFIG_FILE.with_name('config.json.ai-bridge-models-backup.json')
-            if not backup.exists():
-                shutil.copy2(CONFIG_FILE, backup)
-        save(data)
-        providers = data.get('providers', [])
+        # Do not create a second plaintext backup while a legacy key is still
+        # present because the keyring was unavailable. The model repair will be
+        # exposed in memory and persisted on a later safe migration.
+        if any('api_key' in p for p in data.get('providers', [])):
+            providers = data.get('providers', [])
+        else:
+            current = _config_file()
+            if current.is_file():
+                backup = current.with_name('config.json.ai-bridge-models-backup.json')
+                if not backup.exists():
+                    shutil.copy2(current, backup)
+            save(data)
+            providers = data.get('providers', [])
 
     # OAuth providers carry no API key: the credential comes from oauth.resolve().
     def _public(provider: dict) -> dict:
@@ -185,7 +300,13 @@ def get_providers() -> list:
             return {**provider, 'api_key': '', 'cookie': _get_key(_cookie_key(provider['name']))}
         return {**provider, 'api_key': _get_key(provider['name']), 'cookie': ''}
 
-    return [_public(p) for p in providers]
+    result = []
+    for provider in providers:
+        public = _public(provider)
+        public['models'] = _normalize_models(public.get('models'))
+        public['last_test'] = _normalize_last_test(public.get('last_test'))
+        result.append(public)
+    return result
 
 
 def get_provider(name: str) -> Optional[dict]:
@@ -244,12 +365,29 @@ def add_provider(name: str, base_url: str, api_key: str, models: list,
         cookie = None
     if api_key:
         _set_key(name, api_key)
+    # Model discovery/import can be repeated safely. Store one entry per
+    # upstream ID so provider cards and client pickers stay honest.
+    normalized_models = []
+    seen_model_ids = set()
+    for model in models or []:
+        if isinstance(model, str):
+            model = {'id': model, 'label': model}
+        if not isinstance(model, dict):
+            continue
+        model_id = str(model.get('id', '')).strip()
+        if not model_id or model_id in seen_model_ids:
+            continue
+        seen_model_ids.add(model_id)
+        normalized_models.append({
+            'id': model_id,
+            'label': str(model.get('label') or model_id).strip() or model_id,
+        })
     data = load()
     providers = [p for p in data.get('providers', []) if p['name'] != name]
     entry = {
         'name': name,
         'base_url': (base_url or '').rstrip('/'),
-        'models': models,
+        'models': normalized_models,
         # api_key stored in system keyring, not here
     }
     if auth:
@@ -264,10 +402,42 @@ def add_provider(name: str, base_url: str, api_key: str, models: list,
 
 
 def remove_provider(name: str):
+    """Remove o provedor e **todas** as credenciais dele no keyring.
+
+    Apagar só a chave deixava o cookie de sessão (`cookie::<nome>`) órfão: o
+    provedor sumia da tela e a credencial continuava guardada.
+    """
     _delete_key(name)
+    _delete_key(_cookie_key(name))
     data = load()
     data['providers'] = [p for p in data.get('providers', []) if p['name'] != name]
     save(data)
+
+
+def set_provider_test(name: str, result: dict) -> bool:
+    """Persist a redacted, bounded result from the UI's connection test."""
+    if not isinstance(result, dict):
+        return False
+    data = load()
+    provider = next((p for p in data.get('providers', []) if p.get('name') == name), None)
+    if provider is None:
+        return False
+    record = {
+        'ok': bool(result.get('ok')),
+        'tested_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+    }
+    verification = str(result.get('verification') or '').strip()
+    if verification:
+        record['verification'] = verification[:40]
+    count = result.get('models_count')
+    if isinstance(count, int) and count >= 0:
+        record['models_count'] = count
+    message = str(result.get('message') or result.get('error') or '').strip()
+    if message:
+        record['message'] = message[:220]
+    provider['last_test'] = record
+    save(data)
+    return True
 
 
 def get_active_model() -> str:
@@ -364,10 +534,16 @@ def get_model_id(model: str) -> Optional[str]:
 
 def all_picker_models() -> list:
     result = []
+    seen = set()
     for p in get_providers():
         for m in p.get('models', []):
+            model_id = str(m.get('id', '')).strip()
+            key = (p['name'], model_id)
+            if not model_id or key in seen:
+                continue
+            seen.add(key)
             result.append({
-                'value': f"{p['name']}/{m['id']}",
-                'label': f"{m.get('label', m['id'])} · {p['name']}",
+                'value': f"{p['name']}/{model_id}",
+                'label': f"{m.get('label', model_id)} · {p['name']}",
             })
     return result

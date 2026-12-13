@@ -116,6 +116,18 @@ def test_invalid_settings_json_is_preserved(tmp_path, monkeypatch):
     assert settings.read_text(encoding="utf-8") == "{not valid json"
 
 
+def test_connect_snapshots_before_settings_write(tmp_path, monkeypatch):
+    settings, state = _setup(tmp_path, monkeypatch, {"env": {"KEEP": "yes"}})
+    original = claude_code._write_settings
+    monkeypatch.setattr(claude_code, "_write_settings",
+                        lambda data: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        claude_code.connect(38771, [{"model": "demo/model"}])
+    assert state.is_file()
+    assert json.loads(settings.read_text(encoding="utf-8"))["env"] == {"KEEP": "yes"}
+    monkeypatch.setattr(claude_code, "_write_settings", original)
+
+
 def test_claude_code_models_use_documented_picker_fields(monkeypatch):
     monkeypatch.setattr(config, "all_picker_models", lambda: [
         {"value": "DeepSeek/deepseek-flash", "label": "DeepSeek Flash · DeepSeek"},
@@ -133,3 +145,29 @@ def test_claude_code_models_use_documented_picker_fields(monkeypatch):
         "model": "Anthropic/claude-sonnet-4-6",
         "label": "Claude Sonnet 4.6",
     }
+
+
+def test_connect_gives_claude_code_a_token_that_authenticates(tmp_path, monkeypatch):
+    """R1: sem ANTHROPIC_API_KEY o Claude Code levaria 401 no proxy."""
+    from ai_bridge import claude_code, proxy_auth
+
+    settings = tmp_path / "settings.json"
+    state = tmp_path / "state.json"
+    monkeypatch.setattr(claude_code, "CLAUDE_DIR", tmp_path)
+    monkeypatch.setattr(claude_code, "SETTINGS_FILE", settings)
+    monkeypatch.setattr(claude_code, "STATE_FILE", state)
+
+    claude_code.connect(38771, [{"value": "codex/modelo", "label": "Modelo",
+                                 "model": "codex/modelo"}])
+
+    env = json.loads(settings.read_text(encoding="utf-8"))["env"]
+    chave = env["ANTHROPIC_API_KEY"]
+    assert chave.startswith("ab_")
+    assert proxy_auth.authenticate({"x-api-key": chave}, "/v1/messages")["name"]
+
+    claude_code.disconnect()
+
+    env_depois = json.loads(settings.read_text(encoding="utf-8")).get("env", {})
+    assert "ANTHROPIC_API_KEY" not in env_depois
+    with pytest.raises(proxy_auth.AuthError):
+        proxy_auth.authenticate({"x-api-key": chave}, "/v1/messages")

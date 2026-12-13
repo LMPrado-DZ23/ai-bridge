@@ -13,13 +13,17 @@ import time
 import traceback
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 from werkzeug.serving import make_server
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import webview  # noqa: E402
+
+from scripts.isolated_smoke import prepare  # noqa: E402
+
+prepare()
 
 from ai_bridge import config, proxy  # noqa: E402
 from ai_bridge.bridge import Bridge  # noqa: E402

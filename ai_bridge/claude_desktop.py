@@ -106,7 +106,7 @@ def state() -> ClaudeDesktopState:
     from . import claude_desktop_gateway as gateway
     if gateway.is_configured():
         from . import config as cfg
-        return ClaudeDesktopState(installed=True, connected=True, port=cfg.get_port(), mode='bridge')
+        return ClaudeDesktopState(installed=True, connected=True, port=gateway.active_port() or cfg.get_port(), mode='bridge')
     mode = gateway.deployment_mode()
     if mode == '3p':
         return ClaudeDesktopState(installed=True, connected=False, port=None, mode='external')

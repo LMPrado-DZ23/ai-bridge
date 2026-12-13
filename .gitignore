@@ -5,3 +5,21 @@ __pycache__/
 build/
 dist/
 *.spec.bak
+.coverage
+.tmpdir/
+pytest-of-*/
+pip-metadata-*/
+pip-unpack-*/
+*.egg-info/
+*.egg-info
+
+# artefatos de Release Candidate (gerados por scripts/build_release_candidate.py)
+release/
+# Restos de mkdtemp criados por scripts de depuracao
+tmp[0-9a-z_]*/
+
+# Artefatos temporários gerados pelo runtime .NET durante empacotamento/testes
+ai-bridge-net-*/
+
+# Exportações datadas geradas; a documentação editável é a fonte de verdade
+docs/AI-Bridge-README-*.pdf

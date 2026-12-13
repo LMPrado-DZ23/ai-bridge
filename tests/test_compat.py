@@ -35,3 +35,13 @@ def test_unknown_provider_is_marked_unknown():
 def test_invalid_capability_raises():
     with pytest.raises(ValueError):
         compat.supports('DeepSeek', 'telepatia')
+
+
+def test_claude_oauth_is_documented_as_anthropic_messages():
+    """A2: Claude OAuth fala /messages, não Responses — a matriz não pode mentir."""
+    entry = compat.MATRIX['Claude (OAuth)']
+    assert entry['responses'] is False
+    assert entry['chat'] is False
+    assert 'Anthropic Messages' in entry['notes']
+    assert compat.supports('Claude (OAuth)', 'responses') is False
+    assert compat.supports('Claude (OAuth)', 'streaming') is True

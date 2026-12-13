@@ -1,0 +1,97 @@
+# Publica o pacote `dz23aibridge` no PyPI por Trusted Publishing (OIDC).
+#
+# O NOME DESTE ARQUIVO É FIXO: o PyPI registra o publisher por
+# "workflow filename" (aqui `release-please.yml`, environment `pypi`).
+# Renomear o arquivo quebra a publicação.
+#
+# Nenhum token fica no repositório: o PyPI valida a identidade OIDC do job.
+# Dispara em tag `v*` (publicação de release) ou manualmente em dry-run.
+name: release-please
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Somente construir e validar (não publica)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: '3.12'
+      - name: Instalar ferramentas de build e de teste
+        run: python -m pip install --upgrade pip build twine -r requirements.txt pytest
+      - name: Rodar a suíte antes de publicar (publicação é irreversível)
+        run: python -m pytest tests/ -q
+      - name: Construir sdist e wheel
+        run: python -m build
+      - name: Validar metadados
+        run: python -m twine check dist/*
+      - name: Conferir conteúdo do wheel (UI, registro e subpacotes)
+        run: |
+          python - <<'PY'
+          import zipfile, glob, sys
+          wheel = glob.glob('dist/*.whl')[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          required = ['ai_bridge/ui/index.html', 'ai_bridge/ui/app.js',
+                      'ai_bridge/agent_registry.py', 'entry.py',
+                      'ai_bridge/adapters/execution.py',
+                      'ai_bridge/adapters/process_runner.py',
+                      'ai_bridge/runtime.py', 'ai_bridge/supervisor.py',
+                      'ai_bridge/execution_policy.py']
+          missing = [r for r in required if r not in names]
+          print(f'{wheel}: {len(names)} arquivos')
+          if missing:
+              sys.exit(f'faltando no wheel: {missing}')
+          # descoberta explícita de pacotes já deixou um subpacote de fora uma vez
+          subpackages = sorted({n.split('/')[1] for n in names
+                                if n.startswith('ai_bridge/') and n.count('/') >= 2
+                                and n.endswith('/__init__.py')})
+          print('subpacotes no wheel:', subpackages)
+          if 'adapters' not in subpackages:
+              sys.exit('ai_bridge.adapters não está no wheel')
+          PY
+      - name: Instalar o wheel e usar a CLI (gate de release)
+        run: |
+          python -m venv /tmp/ab-release
+          /tmp/ab-release/bin/pip install --quiet dist/*.whl
+          cd /tmp
+          /tmp/ab-release/bin/python -c "import ai_bridge.adapters, ai_bridge.runtime, ai_bridge.supervisor"
+          AI_BRIDGE_JOBS_DB=/tmp/release.db /tmp/ab-release/bin/ai-bridge doctor --json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    # Publica apenas em tag de release ou quando o operador desmarca dry-run.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/dz23aibridge
+    permissions:
+      id-token: write      # exigido pelo Trusted Publishing
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
+        with:
+          packages-dir: dist/

@@ -1,6 +1,6 @@
 """Integration tests for the proxy Flask routes using the test client."""
 import json
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
@@ -66,9 +66,11 @@ class MockStreamCtx:
 
 
 @pytest.fixture
-def client():
+def client(api_token):
     proxy_app.config['TESTING'] = True
     with proxy_app.test_client() as c:
+        # R1: o proxy exige credencial em toda rota de inferência/modelos.
+        c.environ_base['HTTP_X_BRIDGE_TOKEN'] = api_token
         yield c
 
 
@@ -122,6 +124,38 @@ def test_messages_model_not_found(client):
     assert body['type'] == 'error'
     assert body['error']['type'] == 'not_found_error'
     assert 'ghost-model' in body['error']['message']
+
+
+def test_messages_count_tokens_returns_local_estimate_without_inference(client):
+    auth = MagicMock(protocol='openai', headers={'Authorization': 'Bearer test'},
+                     base_url='https://api.test.example/v1')
+    payload = {
+        'model': 'TestProvider/test-model',
+        'system': 'Be concise',
+        'messages': [{'role': 'user', 'content': 'Count this request'}],
+        'tools': [{'name': 'lookup', 'input_schema': {'type': 'object'}}],
+    }
+
+    with patch('ai_bridge.proxy.cfg.get_provider_for_model', return_value=FAKE_PROVIDER), \
+         patch('ai_bridge.proxy.cfg.get_model_id', return_value='test-model'), \
+         patch('ai_bridge.proxy._resolve', return_value=auth), \
+         patch('ai_bridge.proxy.httpx.post') as mock_post:
+        resp = client.post('/v1/messages/count_tokens', json=payload)
+
+    assert resp.status_code == 200
+    assert isinstance(resp.get_json()['input_tokens'], int)
+    assert resp.get_json()['input_tokens'] > 0
+    mock_post.assert_not_called()
+
+
+def test_messages_count_tokens_requires_messages(client):
+    with patch('ai_bridge.proxy.cfg.get_provider_for_model', return_value=FAKE_PROVIDER), \
+         patch('ai_bridge.proxy.cfg.get_model_id', return_value='test-model'):
+        resp = client.post('/v1/messages/count_tokens',
+                           json={'model': 'TestProvider/test-model'})
+
+    assert resp.status_code == 400
+    assert resp.get_json()['error']['type'] == 'invalid_request_error'
 
 
 def test_messages_text_response(client):
@@ -359,7 +393,6 @@ def test_messages_stream_tool_call(client):
 
     assert resp.status_code == 200
     events = _parse_sse(resp.data.decode('utf-8'))
-    event_types = [e for e, _ in events]
 
     # Tool call block must open
     block_starts = [d for e, d in events if e == 'content_block_start']
@@ -543,13 +576,11 @@ def test_responses_api_non_streaming(client):
 
 
 def test_responses_api_stream_emits_response_events(client):
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = OAI_TEXT_RESPONSE
+    mock_stream = MockStreamCtx(status_code=200, lines=_text_stream_lines())
 
     with patch('ai_bridge.proxy.cfg.get_provider_for_model', return_value=FAKE_PROVIDER), \
          patch('ai_bridge.proxy.cfg.get_model_id', return_value='test-model'), \
-         patch('ai_bridge.proxy.httpx.post', return_value=mock_resp):
+         patch('ai_bridge.proxy.httpx.stream', return_value=mock_stream) as stream:
         resp = client.post('/v1/responses', json={
             'model': 'TestProvider/test-model',
             'input': 'Hello',
@@ -560,3 +591,4 @@ def test_responses_api_stream_emits_response_events(client):
     assert resp.mimetype == 'text/event-stream'
     assert 'response.output_text.delta' in resp.get_data(as_text=True)
     assert 'response.completed' in resp.get_data(as_text=True)
+    assert stream.call_args.kwargs['json']['stream'] is True

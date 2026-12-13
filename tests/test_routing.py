@@ -55,3 +55,44 @@ def test_fallback_candidates_exclude_tried():
     order = routing.resolve_order(_providers())
     remaining = routing.fallback_candidates(order, tried=['Ollama'])
     assert [p['name'] for p in remaining] == ['DeepSeek', 'OpenRouter']
+
+
+# ─── ambiguidade e política inválida (revisão adversarial) ─────────────────
+
+def test_duplicate_names_with_different_destinations_fail_loudly():
+    """Pedido explícito ir para o host errado seria pior que um erro claro."""
+    providers = [
+        {'name': 'X', 'base_url': 'https://a', 'priority': 1},
+        {'name': 'X', 'base_url': 'https://b', 'priority': 2},
+    ]
+    with pytest.raises(routing.RoutingError, match='destinos diferentes'):
+        routing.resolve_order(providers, explicit=['X'])
+
+
+def test_duplicate_names_with_the_same_destination_are_allowed():
+    providers = [
+        {'name': 'X', 'base_url': 'https://a', 'priority': 1},
+        {'name': 'X', 'base_url': 'https://a', 'priority': 2},
+    ]
+    order = routing.resolve_order(providers)
+    assert {p['name'] for p in order} == {'X'}
+
+
+def test_invalid_max_attempts_does_not_raise_and_does_not_amplify():
+    policy = {'allow_fallback': True, 'max_attempts': 'muitas'}
+    assert routing.attempts_allowed(policy, candidates=3) == 1
+
+
+def test_fallback_never_exceeds_candidates():
+    policy = {'allow_fallback': True, 'max_attempts': 9}
+    assert routing.attempts_allowed(policy, candidates=2) == 2
+    assert routing.attempts_allowed(policy, candidates=0) == 0
+
+
+def test_disabled_provider_never_appears_even_explicitly():
+    providers = [
+        {'name': 'A', 'base_url': 'https://a', 'enabled': False},
+        {'name': 'B', 'base_url': 'https://b'},
+    ]
+    order = routing.resolve_order(providers, explicit=['A'])
+    assert [p['name'] for p in order] == ['B']

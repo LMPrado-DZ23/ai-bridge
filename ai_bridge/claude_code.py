@@ -12,6 +12,9 @@ CLAUDE_DIR = Path.home() / ".claude"
 SETTINGS_FILE = CLAUDE_DIR / "settings.json"
 STATE_FILE = Path.home() / ".ai-bridge" / "backups" / "claude-code-settings.json"
 _MANAGED_ENV_KEYS = (
+    # R1: o token do AI Bridge fica nesta chave; desconectar tem de restaurar a
+    # chave original do usuário (ou remover, quando não havia).
+    "ANTHROPIC_API_KEY",
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_MODEL",
     "ANTHROPIC_DEFAULT_OPUS_MODEL",
@@ -54,15 +57,41 @@ def _load_state() -> dict:
 
 def _write_settings(data: dict):
     CLAUDE_DIR.mkdir(parents=True, exist_ok=True)
+    from . import fs_security
+
+    if os.name == 'nt':
+        restricao_dir = fs_security.restrict_to_owner(CLAUDE_DIR)
+        if not restricao_dir.get('ok'):
+            raise RuntimeError('não foi possível restringir o diretório Claude ao dono: '
+                               + str(restricao_dir.get('error') or 'motivo desconhecido'))
     tmp = CLAUDE_DIR / f".ai-bridge-{os.getpid()}.tmp"
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    restricao = fs_security.restrict_to_owner(tmp)
+    if not restricao.get('ok'):
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError('não foi possível restringir settings ao dono: '
+                           + str(restricao.get('error') or 'motivo desconhecido'))
     tmp.replace(SETTINGS_FILE)
 
 
 def _write_state(state: dict):
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    from . import fs_security
+
+    if os.name == 'nt':
+        restricao_dir = fs_security.restrict_to_owner(STATE_FILE.parent)
+        if not restricao_dir.get('ok'):
+            raise RuntimeError('não foi possível restringir o diretório de backup ao dono: '
+                               + str(restricao_dir.get('error') or 'motivo desconhecido'))
     tmp = STATE_FILE.with_name(STATE_FILE.name + ".tmp")
     tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    restricao = fs_security.restrict_to_owner(tmp)
+    if not restricao.get('ok'):
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError('não foi possível restringir backup ao dono: '
+                           + str(restricao.get('error') or 'motivo desconhecido'))
     tmp.replace(STATE_FILE)
 
 
@@ -91,6 +120,11 @@ def connect(port: int, models: list):
     if not default_model:
         raise RuntimeError("O catálogo do Claude Code não contém um identificador de modelo válido.")
 
+    from . import proxy_auth as _auth
+
+    # R1: o proxy exige credencial de cliente. O token do AI Bridge entra no
+    # lugar da chave da Anthropic — o Claude Code não distingue os dois.
+    env["ANTHROPIC_API_KEY"] = _auth.client_token("claude-code", scopes=["inference"])
     env["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{port}"
     env["ANTHROPIC_MODEL"] = default_model
     env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = default_model
@@ -104,9 +138,13 @@ def connect(port: int, models: list):
     }
     state["port"] = port
     state["model_count"] = len(models)
+    state["settings_applied"] = False
 
-    # Write the settings first; if the write fails, the old state file remains valid.
+    # Persist the snapshot first. If settings fail, disconnect still knows how to
+    # restore the original state; no connection is reported without a backup.
+    _write_state(state)
     _write_settings(data)
+    state["settings_applied"] = True
     _write_state(state)
 
 
@@ -128,6 +166,14 @@ def disconnect():
         else:
             env[key] = value
 
+    # Menor privilégio: o token do AI Bridge deixa de valer ao desconectar.
+    try:
+        from . import proxy_auth as _auth
+
+        _auth.revoke_client_token("claude-code")
+    except Exception:      # noqa: BLE001 - restaurar a config é o essencial
+        pass
+
     if env or state.get("original_env_existed"):
         data["env"] = env
     else:
@@ -148,7 +194,7 @@ def state() -> ClaudeState:
         if saved:
             port = saved.get("port")
             return ClaudeState(
-                connected=bool(port),
+                connected=bool(port) and saved.get("settings_applied", True),
                 port=port,
                 model_count=int(saved.get("model_count", 0)),
             )

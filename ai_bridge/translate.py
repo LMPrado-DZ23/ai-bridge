@@ -80,6 +80,11 @@ def _convert_message(role: str, content) -> list:
             msg['content'] = joined
         if tool_calls:
             msg['tool_calls'] = tool_calls
+        if len(msg) == 1:
+            # Turno só com blocos sem equivalente (thinking, redacted_thinking,
+            # server_tool_use). Mandar `{'role': 'assistant'}` sem content nem
+            # tool_calls faz provedores estritos recusarem o pedido inteiro.
+            return []
         return [msg]
 
     if role == 'user':
@@ -87,17 +92,39 @@ def _convert_message(role: str, content) -> list:
         other_blocks = []
         for block in content:
             if block.get('type') == 'tool_result':
-                tool_results.append(block)
+                if str(block.get('tool_use_id') or ''):
+                    tool_results.append(block)
+                else:
+                    # Sem id o provedor não casa a chamada; registrar em texto
+                    # evita descartar o turno inteiro em silêncio.
+                    other_blocks.append({
+                        'type': 'text',
+                        'text': '[resultado de ferramenta sem id omitido]'})
             else:
                 other_blocks.append(block)
 
         msgs = []
 
         for r in tool_results:
+            tool_use_id = str(r.get('tool_use_id') or '')
+            if not tool_use_id:
+                continue          # sem id não há como o provedor casar a chamada
             rc = r.get('content', '')
             if isinstance(rc, list):
-                rc = '\n'.join(b.get('text', '') for b in rc if b.get('type') == 'text')
-            msgs.append({'role': 'tool', 'tool_call_id': r['tool_use_id'], 'content': rc})
+                pieces = []
+                for block in rc:
+                    if block.get('type') == 'text':
+                        pieces.append(block.get('text', ''))
+                    elif block.get('type') == 'image':
+                        # OpenAI não aceita imagem em mensagem de ferramenta;
+                        # registra a omissão em vez de sumir em silêncio.
+                        pieces.append('[imagem do resultado da ferramenta omitida]')
+                rc = '\n'.join(pieces)
+            if r.get('is_error'):
+                # O wire da OpenAI não tem `is_error`: o sinal vai no texto para
+                # o modelo não tratar falha de ferramenta como sucesso.
+                rc = f'Erro: {rc}' if rc else 'Erro na execução da ferramenta'
+            msgs.append({'role': 'tool', 'tool_call_id': tool_use_id, 'content': rc})
 
         if other_blocks:
             parts = []
@@ -114,6 +141,12 @@ def _convert_message(role: str, content) -> list:
                         })
                     elif src.get('type') == 'url':
                         parts.append({'type': 'image_url', 'image_url': {'url': src['url']}})
+            if not parts:
+                # Nenhum bloco tinha equivalente (document, sound, ...): registrar
+                # a omissão em vez de fazer o turno do usuário desaparecer.
+                kinds = sorted({str(block.get('type') or '?') for block in other_blocks})
+                parts = [{'type': 'text',
+                          'text': f"[conteúdo sem equivalente omitido: {', '.join(kinds)}]"}]
             if len(parts) == 1 and parts[0].get('type') == 'text':
                 msgs.append({'role': 'user', 'content': parts[0]['text']})
             elif parts:
@@ -160,10 +193,17 @@ def to_anthropic_response(oai: dict, model: str) -> dict:
 
     for tc in (message.get('tool_calls') or []):
         fn = tc.get('function', {})
+        raw_args = fn.get('arguments')
         try:
-            inp = json.loads(fn.get('arguments', '{}'))
-        except json.JSONDecodeError:
-            inp = {}
+            inp = json.loads(raw_args or '{}')
+        except (json.JSONDecodeError, TypeError):
+            inp = None
+        if not isinstance(inp, dict):
+            # Argumento quebrado (tipicamente resposta cortada no meio do JSON do
+            # stream) não pode virar `{}`: a ferramenta rodaria sem argumento
+            # nenhum, calada. Preservar o texto faz o erro aparecer.
+            inp = {'_unparsed_arguments': raw_args if isinstance(raw_args, str)
+                   else str(raw_args)}
         content.append({
             'type': 'tool_use',
             'id': tc.get('id', f'call_{uuid.uuid4().hex[:8]}'),
@@ -201,7 +241,8 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
     tool_block_map: dict = {}   # oai_idx → {'blk_idx', 'id', 'name', 'args'}
     input_tokens = 0
     output_tokens = 0
-    finish_reason = 'stop'
+    finish_reason = None
+    saw_done = False
 
     for line in oai_lines:
         if isinstance(line, bytes):
@@ -211,6 +252,7 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
             continue
         raw = line[6:]
         if raw == '[DONE]':
+            saw_done = True
             break
         try:
             chunk = json.loads(raw)
@@ -324,13 +366,25 @@ def stream_to_anthropic(oai_lines: Iterator[str], model: str) -> Iterator[str]:
             'index': tool_block_map[oai_idx]['blk_idx'],
         })
 
-    yield _sse('message_delta', {
-        'type': 'message_delta',
-        'delta': {
-            'stop_reason': _STOP_MAP.get(finish_reason, 'end_turn'),
-            'stop_sequence': None,
-        },
-        'usage': {'output_tokens': output_tokens},
-    })
-
-    yield _sse('message_stop', {'type': 'message_stop'})
+    # Terminou de verdade só quando o destino disse como terminou (`finish_reason`)
+    # ou fechou com `[DONE]`. Sem um dos dois, o stream foi cortado: avisar em vez
+    # de inventar `end_turn` (sucesso) para uma resposta incompleta.
+    if finish_reason is None and not saw_done:
+        yield _sse('error', {
+            'type': 'error',
+            'error': {'type': 'api_error',
+                      'message': 'o stream do destino terminou sem finish_reason nem [DONE]'},
+        })
+    else:
+        yield _sse('message_delta', {
+            'type': 'message_delta',
+            'delta': {
+                'stop_reason': _STOP_MAP.get(finish_reason or 'stop', 'end_turn'),
+                'stop_sequence': None,
+            },
+            'usage': {'output_tokens': output_tokens},
+        })
+        # `message_stop` só existe em stream íntegro: emiti-lo depois do erro faria
+        # o cliente ler um corte como fim normal (regressão da correção C25,
+        # encontrada no teste ponta a ponta com upstream real).
+        yield _sse('message_stop', {'type': 'message_stop'})

@@ -1,0 +1,3 @@
+# Ferramentas exclusivas para gerar executáveis; não são dependências de runtime.
+-r requirements.txt
+pyinstaller>=6.0

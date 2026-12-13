@@ -237,6 +237,70 @@ def test_copilot_reads_gh_hosts(tmp_path, monkeypatch):
     assert auth.base_url == 'https://api.githubcopilot.com'
 
 
+def test_oauth_sources_reject_bad_files_and_preserve_safe_headers(tmp_path, monkeypatch):
+    claude_file = tmp_path / 'claude.json'
+    claude_file.write_text('{bad', 'utf-8')
+    monkeypatch.setenv('AI_BRIDGE_CLAUDE_CREDENTIALS', str(claude_file))
+    assert oauth.SOURCES['claude'].load() is None
+
+    gemini_file = tmp_path / 'gemini.json'
+    gemini_file.write_text(json.dumps({'refresh_token': 'only-refresh'}), 'utf-8')
+    monkeypatch.setenv('AI_BRIDGE_GEMINI_CREDENTIALS', str(gemini_file))
+    assert oauth.SOURCES['gemini'].load() is None
+
+    provider = {'name': 'cookie', 'base_url': 'http://127.0.0.1:11434/v1',
+                'auth': {'kind': 'cookie', 'header': 'X-Test'}, 'cookie': 'abc'}
+    resolved = oauth.resolve(provider)
+    assert resolved.headers['X-Test'] == 'abc'
+    assert 'Authorization' not in resolved.headers
+
+
+def test_cloudflare_round_trip_and_invalid_expiration(tmp_path, monkeypatch):
+    config = tmp_path / 'wrangler.toml'
+    monkeypatch.setenv('AI_BRIDGE_WRANGLER_CONFIG', str(config))
+    config.write_text('oauth_token = "cf-token"\nexpiration_time = "not-a-date"\n', 'utf-8')
+    source = oauth.SOURCES['cloudflare']
+    token = source.load()
+    assert token.access_token == 'cf-token'
+    assert token.expires_at == 0
+    source.save(oauth.Token('cf-new', refresh_token='cf-refresh', expires_at=time.time() + 3600))
+    saved = config.read_text('utf-8')
+    assert 'cf-new' in saved and 'cf-refresh' in saved
+    assert 'cf-token' not in saved
+
+
+def test_oauth_refresh_failure_is_explicit_and_cache_can_be_invalidated(monkeypatch):
+    class Source:
+        name = 'fake'
+        login_hint = 'fake login'
+
+        def load(self):
+            return oauth.Token('old', refresh_token='rt', expires_at=time.time() - 10)
+
+        def refresh(self, token, **kwargs):
+            return None
+
+    source = Source()
+    monkeypatch.setitem(oauth.SOURCES, 'fake', source)
+    provider = {'name': 'Fake', 'base_url': 'https://fake.example/v1',
+                'auth': {'kind': 'oauth', 'source': 'fake'}}
+    with pytest.raises(oauth.MissingCredentials) as excinfo:
+        oauth.resolve(provider)
+    assert excinfo.value.reason == 'expired'
+    oauth._CACHE['Fake'] = oauth.Token('cached')
+    oauth.invalidate('Fake')
+    assert 'Fake' not in oauth._CACHE
+
+
+def test_oauth_validation_and_source_errors_are_actionable():
+    for value in ('', 'ftp://example.com', 'https://user:pass@example.com'):
+        with pytest.raises(oauth.DestinationError):
+            oauth.safe_base_url(value)
+    with pytest.raises(ValueError, match='Fonte OAuth desconhecida'):
+        oauth.get_source('not-real')
+    assert oauth.Token('x', expires_at=0).expired() is False
+
+
 def test_config_stores_oauth_provider_without_key(monkeypatch):
     from ai_bridge import config
 

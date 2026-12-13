@@ -1,7 +1,4 @@
 """Proxy routing for OAuth providers: protocol selection and token refresh on 401."""
-import json
-from unittest.mock import MagicMock
-
 import httpx
 import pytest
 
@@ -18,9 +15,11 @@ OAUTH_PROVIDER = {
 
 
 @pytest.fixture
-def client():
+def client(api_token):
     proxy_app.config['TESTING'] = True
     with proxy_app.test_client() as c:
+        # R1: o proxy exige credencial em toda rota de inferência/modelos.
+        c.environ_base['HTTP_X_BRIDGE_TOKEN'] = api_token
         yield c
 
 

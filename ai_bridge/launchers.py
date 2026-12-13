@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 
 def _run_hidden(command, **kwargs):
@@ -26,7 +27,7 @@ def _claude_desktop_processes():
         return []
     script = r"""
 $items = Get-CimInstance Win32_Process -Filter "name='Claude.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' } |
+  Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.ExecutablePath -like '*\AnthropicClaude\app-*\claude.exe' } |
   Select-Object ProcessId, ExecutablePath
 $items | ConvertTo-Json -Compress
 """
@@ -99,6 +100,24 @@ def _launch_msix_app(app_id: str):
 
 def _launch_claude_desktop():
     if sys.platform == "win32":
+        local_app = Path(os.environ.get("LOCALAPPDATA", "")) / "AnthropicClaude"
+        # Squirrel/Anthropic installs expose a stable root launcher.  Starting
+        # a versioned executable directly can select a stale side-by-side
+        # build when more than one Claude shortcut exists on the machine.
+        stable_launcher = local_app / "claude.exe"
+        if stable_launcher.is_file():
+            kwargs = {"close_fds": True}
+            if getattr(subprocess, "CREATE_NO_WINDOW", 0):
+                kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+            subprocess.Popen([str(stable_launcher)], **kwargs)
+            return
+        candidates = sorted(local_app.glob("app-*/claude.exe"), reverse=True)
+        if candidates:
+            kwargs = {"close_fds": True}
+            if getattr(subprocess, "CREATE_NO_WINDOW", 0):
+                kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+            subprocess.Popen([str(candidates[0])], **kwargs)
+            return
         _launch_msix_app("Claude_pzs8sxrjxfjjc!Claude")
         return
     if sys.platform == "darwin":
@@ -114,18 +133,21 @@ def _launch_codex_desktop():
     raise RuntimeError("A abertura automática do Codex Desktop não é suportada neste sistema.")
 
 
-def _wait_for_desktop_main_process(target_id: str, timeout: int = 12):
-    """Do not report a successful launch until the real desktop process exists."""
+def _wait_for_desktop_main_process(target_id: str, timeout: int = 30):
+    """Wait for the real window; first launch/update startup can be slow."""
     if sys.platform != "win32":
         return
+    msix_path_pattern = r"*\WindowsApps\Claude_*\app\Claude.exe"
     if target_id == "claude_desktop":
         process_name = "Claude.exe"
-        path_pattern = r"*\WindowsApps\Claude_*\app\Claude.exe"
+        path_pattern = r"*\AnthropicClaude\app-*\claude.exe"
         app_name = "Claude Desktop"
+        path_clause = f"$_.Path -like '{path_pattern}' -or $_.Path -like '{msix_path_pattern}'"
     elif target_id == "codex":
         process_name = "ChatGPT.exe"
         path_pattern = r"*\WindowsApps\OpenAI.Codex_*\app\ChatGPT.exe"
         app_name = "Codex Desktop"
+        path_clause = f"$_.Path -like '{path_pattern}'"
     else:
         return
 
@@ -133,7 +155,7 @@ def _wait_for_desktop_main_process(target_id: str, timeout: int = 12):
 $deadline = (Get-Date).AddSeconds({int(timeout)})
 do {{
   $app = Get-Process -Name '{process_name.removesuffix(".exe")}' -ErrorAction SilentlyContinue |
-    Where-Object {{ $_.Path -like '{path_pattern}' -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle }}
+    Where-Object {{ ({path_clause}) -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle }}
   if ($app) {{ exit 0 }}
   Start-Sleep -Milliseconds 250
 }} while ((Get-Date) -lt $deadline)
@@ -203,25 +225,25 @@ def _restart_claude_desktop():
 
     script = r"""
 $apps = Get-Process -Name Claude -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.MainWindowHandle -ne 0 }
+  Where-Object { ($_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.Path -like '*\AnthropicClaude\app-*\claude.exe') -and $_.MainWindowHandle -ne 0 }
 foreach ($app in $apps) { [void]$app.CloseMainWindow() }
 $deadline = (Get-Date).AddSeconds(6)
 do {
   Start-Sleep -Milliseconds 250
   $remaining = Get-CimInstance Win32_Process -Filter "name='Claude.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.CommandLine -notmatch '--type=' }
+    Where-Object { ($_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.ExecutablePath -like '*\AnthropicClaude\app-*\claude.exe') -and $_.CommandLine -notmatch '--type=' }
 } while ($remaining -and (Get-Date) -lt $deadline)
 if ($remaining) {
   Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class AiBridgeWindowState { [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd); }'
   $visible = Get-Process -Name Claude -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.MainWindowHandle -ne 0 -and [AiBridgeWindowState]::IsWindowVisible($_.MainWindowHandle) }
+    Where-Object { ($_.Path -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.Path -like '*\AnthropicClaude\app-*\claude.exe') -and $_.MainWindowHandle -ne 0 -and [AiBridgeWindowState]::IsWindowVisible($_.MainWindowHandle) }
   if ($visible) { exit 23 }
   foreach ($root in $remaining) { Stop-Process -Id $root.ProcessId -Force -ErrorAction SilentlyContinue }
   $deadline = (Get-Date).AddSeconds(6)
   do {
     Start-Sleep -Milliseconds 250
     $remaining = Get-CimInstance Win32_Process -Filter "name='Claude.exe'" -ErrorAction SilentlyContinue |
-      Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -and $_.CommandLine -notmatch '--type=' }
+      Where-Object { ($_.ExecutablePath -like '*\WindowsApps\Claude_*\app\Claude.exe' -or $_.ExecutablePath -like '*\AnthropicClaude\app-*\claude.exe') -and $_.CommandLine -notmatch '--type=' }
   } while ($remaining -and (Get-Date) -lt $deadline)
 }
 if ($remaining) { exit 23 }
@@ -258,17 +280,40 @@ def _resolve_cli(command: str):
     return None
 
 
+_CMD_METACHARS = frozenset('&|^<>"()%!')
+
+
+def _console_executable(executable: str) -> str:
+    """Cita o caminho para o `cmd.exe`, não para o `CreateProcess`.
+
+    `Popen([...])` cita pensando no CreateProcess. O `cmd /k` reanalisa a linha
+    com as regras dele: um caminho **sem espaços** mas com `&` (usuário `a&b`)
+    não seria citado e o cmd executaria o resto como outro comando. Dentro de
+    aspas duplas esses caracteres são literais para o cmd.
+    """
+    if any(character in executable for character in _CMD_METACHARS) or any(
+            character.isspace() for character in executable):
+        return '"' + executable.replace('"', '""') + '"'
+    return executable
+
+
 def _launch_cli(command: str, title: str):
     executable = _resolve_cli(command)
     if not executable:
         raise RuntimeError(f"{command} não foi encontrado em um caminho conhecido. Nenhuma janela foi aberta.")
     if sys.platform == "win32":
         wt = shutil.which("wt.exe") or shutil.which("wt")
-        command_line = f'"{executable}"'
+        # Sem aspas manuais: `Popen` já cita cada argumento. Citar aqui gerava
+        # `cmd /k \"C:\...\codex.exe\"`, que o cmd.exe não interpreta — e o
+        # terminal não abria. Passando cru, a citação acontece uma única vez.
         if wt:
-            subprocess.Popen([wt, "new-tab", "--title", title, "cmd.exe", "/k", command_line])
+            # Aqui quem monta a linha é o list2cmdline do Popen: pré-citar
+            # faria ele escapar as aspas (`\"`) e o cmd não abriria.
+            subprocess.Popen([wt, "new-tab", "--title", title, "cmd.exe", "/k", executable])
         else:
-            subprocess.Popen(["cmd.exe", "/k", command_line])
+            # Sem `wt`, o cmd.exe é o próprio processo: a linha é nossa, então o
+            # caminho precisa ser citado com as regras do cmd (metacaractere).
+            subprocess.Popen(f"cmd.exe /k {_console_executable(executable)}")
     else:
         raise RuntimeError(
             f"{command} está instalado, mas a abertura automática de terminal não está configurada neste sistema."
